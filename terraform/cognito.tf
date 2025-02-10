@@ -1,7 +1,7 @@
 resource "aws_cognito_user_pool" "main" {
   name = "c2c-pool"
   
-  alias_attributes = ["email"]
+  username_attributes = ["email"]  # Allow users to use their email as the username
   auto_verified_attributes = ["email"]
 
 
@@ -14,7 +14,7 @@ resource "aws_cognito_user_pool" "main" {
     require_lowercase                = true
     require_uppercase                = true
     require_numbers                  = true
-    require_symbols                  = false
+    require_symbols                  = true
     temporary_password_validity_days = 7
   }
 
@@ -35,7 +35,7 @@ resource "aws_cognito_user_pool_client" "app_client" {
 
   generate_secret = false
 
-  allowed_oauth_flows = ["code", "implicit"]
+  allowed_oauth_flows = ["code"]
   allowed_oauth_flows_user_pool_client = true
   allowed_oauth_scopes = ["email", "openid", "profile"]
 
@@ -44,4 +44,9 @@ resource "aws_cognito_user_pool_client" "app_client" {
   logout_urls   = ["http://localhost:3000/logout"]
 
   supported_identity_providers = ["COGNITO"]
+}
+
+resource "aws_cognito_user_pool_domain" "main_domain" {
+  domain       = "campus2careers"    # Your chosen domain prefix
+  user_pool_id = aws_cognito_user_pool.main.id
 }
