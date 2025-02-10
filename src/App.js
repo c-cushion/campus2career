@@ -6,7 +6,9 @@ import { Authenticator, withAuthenticator } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 import awsExports from './aws-exports';
 
-Amplify.configure(awsExports);
+console.log("🔍 AWS Exports Config:", awsExports); // Debugging output
+
+// Amplify.configure(awsExports);
 
 function App() {
   return (
