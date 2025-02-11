@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import './App.css';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Amplify } from 'aws-amplify';
 import { getCurrentUser, signOut } from '@aws-amplify/auth';
-import { Authenticator } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 import NavigationBar from './components/NavigationBar';
+import Login from './components/Login';
+import Homepage from './components/Homepage';
+import UserWelcome from './components/UserWelcome';
+import Page1 from './components/Page1';
+import Page2 from './components/Page2';
+import Page3 from './components/Page3';
 import awsConfig from './aws-exports';
 
 Amplify.configure(awsConfig);
@@ -13,7 +19,6 @@ function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [user, setUser] = useState(null);
 
-  // Check if user is signed in
   React.useEffect(() => {
     checkUser();
   }, []);
@@ -27,7 +32,6 @@ function App() {
     }
   }
 
-  // Handle sign out
   async function handleSignOut() {
     try {
       await signOut();
@@ -37,52 +41,66 @@ function App() {
     }
   }
 
-  // Handle showing/hiding auth dialog
   const toggleAuth = () => {
     setShowAuth(!showAuth);
   };
 
+  // Protected Route wrapper
+  const ProtectedRoute = ({ children }) => {
+    if (!user) {
+      return <Navigate to="/" replace />;
+    }
+    return children;
+  };
+
   return (
-    <div className="App">
-      {showAuth ? (
-        <div className="auth-container">
-          <div className="auth-content">
-            <Authenticator>
-              {({ user }) => {
-                setUser(user);
-                setShowAuth(false);
-                return null;
-              }}
-            </Authenticator>
-          </div>
-        </div>
-      ) : (
-        <main>
-          <NavigationBar 
-            signOut={user ? handleSignOut : toggleAuth} 
-            username={user?.username}
-            isAuthenticated={!!user}
-          />
-          <div className="max-w-7xl mx-auto px-4 py-6">
-            {!user ? (
-              // Home page content for non-authenticated users
-              <div className="text-center">
-                <h1 className="text-4xl font-bold mb-4">Welcome to Campus2Career</h1>
-                <p className="text-xl mb-6">
-                  Your bridge from academic excellence to professional success.
-                  Start your journey with us today and unlock opportunities for your future career.
-                </p>
-              </div>
-            ) : (
-              // Content for authenticated users
-              <div>
-                <h2>Welcome back, {user.username}!</h2>
-              </div>
-            )}
-          </div>
-        </main>
-      )}
-    </div>
+    <Router>
+      <div className="App">
+        {showAuth ? (
+          <Login setUser={setUser} setShowAuth={setShowAuth} />
+        ) : (
+          <main>
+            <NavigationBar 
+              signOut={user ? handleSignOut : toggleAuth} 
+              username={user?.username}
+              isAuthenticated={!!user}
+            />
+            <div className="max-w-7xl mx-auto px-4 py-6">
+              <Routes>
+                <Route 
+                  path="/" 
+                  element={!user ? <Homepage /> : <UserWelcome username={user.username} />} 
+                />
+                <Route 
+                  path="/page1" 
+                  element={
+                    <ProtectedRoute>
+                      <Page1 />
+                    </ProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/page2" 
+                  element={
+                    <ProtectedRoute>
+                      <Page2 />
+                    </ProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/page3" 
+                  element={
+                    <ProtectedRoute>
+                      <Page3 />
+                    </ProtectedRoute>
+                  } 
+                />
+              </Routes>
+            </div>
+          </main>
+        )}
+      </div>
+    </Router>
   );
 }
 
