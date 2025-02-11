@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button, Flex, Text } from '@aws-amplify/ui-react';
 
 const NavigationBar = ({ signOut, username, isAuthenticated }) => {
-  const [currentPage, setCurrentPage] = useState('home');
+  const navigate = useNavigate();
 
   const handleNavigation = (page) => {
-    setCurrentPage(page);
+    navigate(page);
   };
 
   return (
@@ -23,7 +24,7 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
           variation="primary"
           fontSize="4.5rem"
           fontWeight="bold"
-          onClick={() => handleNavigation('home')}
+          onClick={() => handleNavigation('/')}
           style={{ 
             cursor: 'pointer',
             textAlign: 'center',
@@ -43,7 +44,7 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
             right: '1.5rem'
           }}
         >
-          {isAuthenticated ? 'Sign Out' : 'Login'}
+          {isAuthenticated ? 'Sign Out' : 'Login/Signup'}
         </Button>
       </Flex>
 
@@ -56,25 +57,25 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
           paddingTop="1rem"
         >
           <Button
-            onClick={() => handleNavigation('home')}
+            onClick={() => handleNavigation('/page1')}
             variation="link"
             size="medium"
           >
-            Home
+            PAGE1
           </Button>
           <Button
-            onClick={() => handleNavigation('dashboard')}
+            onClick={() => handleNavigation('/page2')}
             variation="link"
             size="medium"
           >
-            Dashboard
+            PAGE2
           </Button>
           <Button
-            onClick={() => handleNavigation('profile')}
+            onClick={() => handleNavigation('/page3')}
             variation="link"
             size="medium"
           >
-            Profile
+            PAGE3
           </Button>
         </Flex>
       )}
