@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import './App.css';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Amplify } from 'aws-amplify';
 import { getCurrentUser, signOut } from '@aws-amplify/auth';
 import '@aws-amplify/ui-react/styles.css';
@@ -7,6 +8,9 @@ import NavigationBar from './components/NavigationBar';
 import Login from './components/Login';
 import Homepage from './components/Homepage';
 import UserWelcome from './components/UserWelcome';
+import Page1 from './components/Page1';
+import Page2 from './components/Page2';
+import Page3 from './components/Page3';
 import awsConfig from './aws-exports';
 
 Amplify.configure(awsConfig);
@@ -41,27 +45,62 @@ function App() {
     setShowAuth(!showAuth);
   };
 
+  // Protected Route wrapper
+  const ProtectedRoute = ({ children }) => {
+    if (!user) {
+      return <Navigate to="/" replace />;
+    }
+    return children;
+  };
+
   return (
-    <div className="App">
-      {showAuth ? (
-        <Login setUser={setUser} setShowAuth={setShowAuth} />
-      ) : (
-        <main>
-          <NavigationBar 
-            signOut={user ? handleSignOut : toggleAuth} 
-            username={user?.username}
-            isAuthenticated={!!user}
-          />
-          <div className="max-w-7xl mx-auto px-4 py-6">
-            {!user ? (
-              <Homepage />
-            ) : (
-              <UserWelcome username={user.username} />
-            )}
-          </div>
-        </main>
-      )}
-    </div>
+    <Router>
+      <div className="App">
+        {showAuth ? (
+          <Login setUser={setUser} setShowAuth={setShowAuth} />
+        ) : (
+          <main>
+            <NavigationBar 
+              signOut={user ? handleSignOut : toggleAuth} 
+              username={user?.username}
+              isAuthenticated={!!user}
+            />
+            <div className="max-w-7xl mx-auto px-4 py-6">
+              <Routes>
+                <Route 
+                  path="/" 
+                  element={!user ? <Homepage /> : <UserWelcome username={user.username} />} 
+                />
+                <Route 
+                  path="/page1" 
+                  element={
+                    <ProtectedRoute>
+                      <Page1 />
+                    </ProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/page2" 
+                  element={
+                    <ProtectedRoute>
+                      <Page2 />
+                    </ProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/page3" 
+                  element={
+                    <ProtectedRoute>
+                      <Page3 />
+                    </ProtectedRoute>
+                  } 
+                />
+              </Routes>
+            </div>
+          </main>
+        )}
+      </div>
+    </Router>
   );
 }
 
