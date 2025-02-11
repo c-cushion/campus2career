@@ -45,13 +45,17 @@ function App() {
   return (
     <div className="App">
       {showAuth ? (
-        <Authenticator>
-          {({ user }) => {
-            setUser(user);
-            setShowAuth(false);
-            return null;
-          }}
-        </Authenticator>
+        <div className="auth-container">
+          <div className="auth-content">
+            <Authenticator>
+              {({ user }) => {
+                setUser(user);
+                setShowAuth(false);
+                return null;
+              }}
+            </Authenticator>
+          </div>
+        </div>
       ) : (
         <main>
           <NavigationBar 
