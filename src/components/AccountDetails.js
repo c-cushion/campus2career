@@ -5,14 +5,19 @@ import {
  Text, 
  Heading, 
  TextField, 
- Button 
+ Button,
+ Alert
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
-import { fetchUserAttributes } from 'aws-amplify/auth';
+import { fetchUserAttributes, deleteUser } from 'aws-amplify/auth';
+import { useNavigate } from 'react-router-dom';
 
 const UserProfile = () => {
  const [userAttributes, setUserAttributes] = useState(null);
  const [loading, setLoading] = useState(true);
+ const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+ const [deleteError, setDeleteError] = useState(null);
+ const navigate = useNavigate();
 
  useEffect(() => {
    const fetchAttributes = async () => {
@@ -28,6 +33,18 @@ const UserProfile = () => {
 
    fetchAttributes();
  }, []);
+
+ const handleDeleteAccount = async () => {
+   try {
+     await deleteUser();
+     // Redirect to homepage after successful deletion
+     navigate('/');
+   } catch (error) {
+     console.error('Error deleting account:', error);
+     setDeleteError('Failed to delete account. Please try again.');
+     setShowDeleteConfirmation(false);
+   }
+ };
 
  if (loading) {
    return <div>Loading...</div>;
@@ -45,7 +62,6 @@ const UserProfile = () => {
        alignItems="center" 
        padding="1rem"
      >
-        
        <Flex 
          direction="column" 
          width="100%" 
@@ -101,8 +117,48 @@ const UserProfile = () => {
          {/* Action Buttons */}
          <Flex direction="row" justifyContent="space-between" marginTop="1rem" gap="1rem">
            <Button variation="primary" width="50%">Edit Details</Button>
-           <Button variation="destructive" width="50%">Delete Account</Button>
+           <Button 
+             variation="destructive" 
+             width="50%"
+             onClick={() => setShowDeleteConfirmation(true)}
+           >
+             Delete Account
+           </Button>
          </Flex>
+
+         {/* Delete Confirmation */}
+         {showDeleteConfirmation && (
+           <Flex direction="column" gap="1rem" marginTop="1rem">
+             <Alert 
+               variation="warning"
+               isDismissible={false}
+             >
+               Are you sure you want to delete your account? 
+               This action cannot be undone.
+             </Alert>
+             
+             <Flex direction="row" justifyContent="space-between">
+               <Button 
+                 variation="secondary"
+                 onClick={() => setShowDeleteConfirmation(false)}
+               >
+                 Cancel
+               </Button>
+               <Button 
+                 variation="destructive"
+                 onClick={handleDeleteAccount}
+               >
+                 Confirm Delete
+               </Button>
+             </Flex>
+
+             {deleteError && (
+               <Alert variation="error">
+                 {deleteError}
+               </Alert>
+             )}
+           </Flex>
+         )}
        </Flex>
      </Flex>
    </View>
