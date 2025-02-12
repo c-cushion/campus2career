@@ -1,12 +1,112 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { 
+ Flex, 
+ View, 
+ Text, 
+ Heading, 
+ TextField, 
+ Button 
+} from '@aws-amplify/ui-react';
+import '@aws-amplify/ui-react/styles.css';
+import { fetchUserAttributes } from 'aws-amplify/auth';
 
-const AccountDetails = () => {
-  return (
-    <div className="max-w-7xl mx-auto px-4 py-6">
-      <h1 className="text-2xl font-bold">Page 1</h1>
-      <p>This is Account Details content.</p>
-    </div>
-  );
+const UserProfile = () => {
+ const [userAttributes, setUserAttributes] = useState(null);
+ const [loading, setLoading] = useState(true);
+
+ useEffect(() => {
+   const fetchAttributes = async () => {
+     try {
+       const attributes = await fetchUserAttributes();
+       setUserAttributes(attributes);
+     } catch (error) {
+       console.error('Error fetching user attributes:', error);
+     } finally {
+       setLoading(false);
+     }
+   };
+
+   fetchAttributes();
+ }, []);
+
+ if (loading) {
+   return <div>Loading...</div>;
+ }
+
+ if (!userAttributes) {
+   return <div>No user data found</div>;
+ }
+
+ return (
+   <View>
+     <Flex 
+       direction="column" 
+       justifyContent="center" 
+       alignItems="center" 
+       padding="1rem"
+     >
+        
+       <Flex 
+         direction="column" 
+         width="100%" 
+         maxWidth="500px" 
+         gap="1rem"
+       >
+         <Heading level={4}>Your Profile</Heading>
+
+         {/* Email */}
+         <Flex direction="row" alignItems="center" gap="2rem">
+           <Text fontWeight="bold" width="150px">Email</Text>
+           <TextField
+             value={userAttributes.email || ''}
+             isReadOnly
+             placeholder="Enter your Email"
+             width="100%"
+           />
+         </Flex>
+
+         {/* First Name */}
+         <Flex direction="row" alignItems="center" gap="2rem">
+           <Text fontWeight="bold" width="150px">First Name</Text>
+           <TextField
+             value={userAttributes.given_name || ''}
+             isReadOnly
+             placeholder="Enter your first name"
+             width="100%"
+           />
+         </Flex>
+
+         {/* Last Name */}
+         <Flex direction="row" alignItems="center" gap="2rem">
+           <Text fontWeight="bold" width="150px">Last Name</Text>
+           <TextField
+             value={userAttributes.family_name || ''}
+             isReadOnly
+             placeholder="Enter your last name"
+             width="100%"
+           />
+         </Flex>
+
+         {/* Location */}
+         <Flex direction="row" alignItems="center" gap="2rem">
+           <Text fontWeight="bold" width="150px">Location</Text>
+           <TextField
+             value={userAttributes['custom:location'] || ''}
+             isReadOnly
+             placeholder="Enter your location"
+             width="100%"
+           />
+         </Flex>
+
+         {/* Action Buttons */}
+         <Flex direction="row" justifyContent="space-between" marginTop="1rem" gap="1rem">
+           <Button variation="primary" width="50%">Edit Details</Button>
+           <Button variation="destructive" width="50%">Delete Account</Button>
+         </Flex>
+       </Flex>
+     </Flex>
+   </View>
+ );
 };
 
-export default AccountDetails;
+export default UserProfile;
