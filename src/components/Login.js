@@ -6,7 +6,27 @@ const Login = ({ setUser, setShowAuth }) => {
   return (
     <div className="auth-container">
       <div className="auth-content">
-        <Authenticator>
+        <Authenticator
+          formFields={{
+            signUp: {
+              given_name: {
+                label: 'First Name',
+                placeholder: 'Enter your first name',
+                isRequired: true,
+              },
+              family_name: {
+                label: 'Last Name',
+                placeholder: 'Enter your last name',
+                isRequired: true,
+              },
+              'custom:location': {
+                label: 'Location',
+                placeholder: 'Enter your location',
+                isRequired: true,
+              }
+            },
+          }}
+        >
           {({ user }) => {
             setUser(user);
             setShowAuth(false);
@@ -19,3 +39,4 @@ const Login = ({ setUser, setShowAuth }) => {
 };
 
 export default Login;
+

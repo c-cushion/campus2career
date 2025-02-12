@@ -21,6 +21,21 @@ resource "aws_cognito_user_pool" "main" {
   verification_message_template {
     default_email_option = "CONFIRM_WITH_CODE"
   } 
+
+
+  schema {
+    attribute_data_type      = "String"
+    name                     = "location"
+    developer_only_attribute = false
+    mutable                  = true
+    required                 = false
+
+    string_attribute_constraints {
+      min_length = 1
+      max_length = 256
+    }
+  }
+
 }
 
 resource "aws_cognito_user_pool_client" "app_client" {
@@ -47,6 +62,6 @@ resource "aws_cognito_user_pool_client" "app_client" {
 }
 
 resource "aws_cognito_user_pool_domain" "main_domain" {
-  domain       = "campus2careers"    # Your chosen domain prefix
+  domain       = "campus2careers"    
   user_pool_id = aws_cognito_user_pool.main.id
 }
