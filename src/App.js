@@ -8,7 +8,7 @@ import NavigationBar from './components/NavigationBar';
 import Login from './components/Login';
 import Homepage from './components/Homepage';
 import UserWelcome from './components/UserWelcome';
-import AccountDetails from './components/AccountDetails';
+import UserProfile from './components/AccountDetails';
 import Page2 from './components/Page2';
 import Page3 from './components/Page3';
 import awsConfig from './aws-exports';
@@ -73,11 +73,7 @@ function App() {
                 />
                 <Route 
                   path="/AccountDetails" 
-                  element={
-                    <ProtectedRoute>
-                      <AccountDetails />
-                    </ProtectedRoute>
-                  } 
+                  element={<UserProfile setUser={setUser} />} 
                 />
                 <Route 
                   path="/page2" 
