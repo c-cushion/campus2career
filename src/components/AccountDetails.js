@@ -12,7 +12,7 @@ import '@aws-amplify/ui-react/styles.css';
 import { fetchUserAttributes, deleteUser } from 'aws-amplify/auth';
 import { useNavigate } from 'react-router-dom';
 
-const UserProfile = () => {
+const UserProfile = ({ setUser }) => {
  const [userAttributes, setUserAttributes] = useState(null);
  const [loading, setLoading] = useState(true);
  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
@@ -36,9 +36,14 @@ const UserProfile = () => {
 
  const handleDeleteAccount = async () => {
    try {
+     // Delete the user
      await deleteUser();
-     // Redirect to homepage after successful deletion
-     navigate('/');
+     
+     // Clear user state
+     setUser(null);
+     
+     // Redirect to homepage 
+     navigate('/', { replace: true });
    } catch (error) {
      console.error('Error deleting account:', error);
      setDeleteError('Failed to delete account. Please try again.');
