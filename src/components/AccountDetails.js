@@ -1,12 +1,12 @@
 import React from 'react';
 
-const Page1 = () => {
+const AccountDetails = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
       <h1 className="text-2xl font-bold">Page 1</h1>
-      <p>This is page 1 content.</p>
+      <p>This is Account Details content.</p>
     </div>
   );
 };
 
-export default Page1;
+export default AccountDetails;

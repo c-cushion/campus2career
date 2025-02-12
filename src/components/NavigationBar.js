@@ -57,11 +57,11 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
           paddingTop="1rem"
         >
           <Button
-            onClick={() => handleNavigation('/page1')}
+            onClick={() => handleNavigation('/AccountDetails')}
             variation="link"
             size="medium"
           >
-            PAGE1
+            Account Details
           </Button>
           <Button
             onClick={() => handleNavigation('/page2')}
