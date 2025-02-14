@@ -9,30 +9,35 @@ import {
  Alert
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
-import { fetchUserAttributes, deleteUser } from 'aws-amplify/auth';
+import { fetchUserAttributes, deleteUser, updateUserAttributes } from 'aws-amplify/auth';
 import { useNavigate } from 'react-router-dom';
 
 const UserProfile = ({ setUser }) => {
- const [userAttributes, setUserAttributes] = useState(null);
- const [loading, setLoading] = useState(true);
- const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
- const [deleteError, setDeleteError] = useState(null);
- const navigate = useNavigate();
+const [userAttributes, setUserAttributes] = useState(null);
+const [loading, setLoading] = useState(true);
+const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+const [deleteError, setDeleteError] = useState(null);
+const navigate = useNavigate();
+const [editedAttributes, setEditedAttributes] = useState(null);
+const [isEditing, setIsEditing] = useState(false);
+const [updateError, setUpdateError] = useState(null);
+const [updateSuccess, setUpdateSuccess] = useState(false);
 
- useEffect(() => {
-   const fetchAttributes = async () => {
-     try {
-       const attributes = await fetchUserAttributes();
-       setUserAttributes(attributes);
-     } catch (error) {
-       console.error('Error fetching user attributes:', error);
-     } finally {
-       setLoading(false);
-     }
-   };
+useEffect(() => {
+  const fetchAttributes = async () => {
+    try {
+      const attributes = await fetchUserAttributes();
+      setUserAttributes(attributes);
+      setEditedAttributes(attributes);  // Add this line
+    } catch (error) {
+      console.error('Error fetching user attributes:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-   fetchAttributes();
- }, []);
+  fetchAttributes();
+}, []);
 
  const handleDeleteAccount = async () => {
    try {
@@ -58,6 +63,47 @@ const UserProfile = ({ setUser }) => {
  if (!userAttributes) {
    return <div>No user data found</div>;
  }
+ const handleInputChange = (field, value) => {
+  setEditedAttributes(prev => ({
+    ...prev,
+    [field]: value
+  }));
+};
+
+const handleSave = async () => {
+  try {
+    setUpdateError(null);
+    setUpdateSuccess(false);
+
+    const updatableFields = {
+      given_name: editedAttributes.given_name,
+      family_name: editedAttributes.family_name,
+      'custom:location': editedAttributes['custom:location']
+    };
+
+    await updateUserAttributes({
+      userAttributes: updatableFields
+    });
+
+    setUserAttributes(editedAttributes);
+    setIsEditing(false);
+    setUpdateSuccess(true);
+
+    setTimeout(() => {
+      setUpdateSuccess(false);
+    }, 3000);
+
+  } catch (error) {
+    console.error('Error updating user attributes:', error);
+    setUpdateError('Failed to update profile. Please try again.');
+  }
+};
+
+const handleCancel = () => {
+  setEditedAttributes(userAttributes);
+  setIsEditing(false);
+  setUpdateError(null);
+};
 
  return (
    <View>
@@ -90,46 +136,88 @@ const UserProfile = ({ setUser }) => {
          <Flex direction="row" alignItems="center" gap="2rem">
            <Text fontWeight="bold" width="150px">First Name</Text>
            <TextField
-             value={userAttributes.given_name || ''}
-             isReadOnly
-             placeholder="Enter your first name"
-             width="100%"
-           />
+              value={editedAttributes.given_name || ''}
+              onChange={(e) => handleInputChange('given_name', e.target.value)}
+              placeholder="Enter your first name"
+              width="100%"
+              isReadOnly={!isEditing}
+            />
          </Flex>
 
          {/* Last Name */}
          <Flex direction="row" alignItems="center" gap="2rem">
            <Text fontWeight="bold" width="150px">Last Name</Text>
            <TextField
-             value={userAttributes.family_name || ''}
-             isReadOnly
-             placeholder="Enter your last name"
-             width="100%"
-           />
+              value={editedAttributes.family_name || ''}
+              onChange={(e) => handleInputChange('family_name', e.target.value)}
+              placeholder="Enter your last name"
+              width="100%"
+              isReadOnly={!isEditing}
+            />
          </Flex>
 
          {/* Location */}
          <Flex direction="row" alignItems="center" gap="2rem">
            <Text fontWeight="bold" width="150px">Location</Text>
            <TextField
-             value={userAttributes['custom:location'] || ''}
-             isReadOnly
+             value={editedAttributes['custom:location'] || ''}
+             onChange={(e) => handleInputChange('custom:location', e.target.value)}
              placeholder="Enter your location"
              width="100%"
+             isReadOnly={!isEditing}
            />
          </Flex>
+         
+         {updateSuccess && (
+          <Alert variation="success">
+            Profile updated successfully!
+          </Alert>
+        )}
+
+        {updateError && (
+          <Alert variation="error">
+            {updateError}
+          </Alert>
+        )}
 
          {/* Action Buttons */}
-         <Flex direction="row" justifyContent="space-between" marginTop="1rem" gap="1rem">
-           <Button variation="primary" width="50%">Edit Details</Button>
-           <Button 
-             variation="destructive" 
-             width="50%"
-             onClick={() => setShowDeleteConfirmation(true)}
-           >
-             Delete Account
-           </Button>
-         </Flex>
+          <Flex direction="row" justifyContent="space-between" marginTop="1rem" gap="1rem">
+            {isEditing ? (
+              <>
+                <Button 
+                  variation="primary" 
+                  width="50%"
+                  onClick={handleSave}
+                >
+                  Save Changes
+                </Button>
+                <Button 
+                  variation="secondary" 
+                  width="50%"
+                  onClick={handleCancel}
+                >
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button 
+                  variation="primary" 
+                  width="50%"
+                  onClick={() => setIsEditing(true)}
+                >
+                  Edit Details
+                </Button>
+                <Button 
+                  variation="destructive" 
+                  width="50%"
+                  onClick={() => setShowDeleteConfirmation(true)}
+                >
+                  Delete Account
+                </Button>
+              </>
+            )}
+          </Flex>
 
          {/* Delete Confirmation */}
          {showDeleteConfirmation && (
