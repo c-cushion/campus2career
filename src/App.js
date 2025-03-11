@@ -11,9 +11,12 @@ import UserWelcome from './components/UserWelcome';
 import UserProfile from './components/AccountDetails';
 import Page2 from './components/Page2';
 import Page3 from './components/Page3';
+
 import awsConfig from './aws-exports';
 
 Amplify.configure(awsConfig);
+
+
 
 function App() {
   const [showAuth, setShowAuth] = useState(false);
