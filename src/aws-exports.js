@@ -1,15 +1,23 @@
+// Helper function to check for undefined environment variables
+const getEnvVar = (name) => {
+  const value = process.env[name];
+  if (!value) {
+    console.warn(`Environment variable ${name} is not defined`);
+  }
+  return value || '';
+};
 
 const awsConfig = {
-  "aws_project_region": process.env.REACT_APP_AWS_REGION, 
-  "aws_cognito_identity_pool_id": process.env.REACT_APP_IDENTITY_POOL_ID, 
-  "aws_cognito_region": process.env.REACT_APP_AWS_REGION, 
-  "aws_user_pools_id": process.env.REACT_APP_USER_POOL_ID, 
-  "aws_user_pools_web_client_id": process.env.REACT_APP_USER_POOL_CLIENT_ID, 
+  "aws_project_region": getEnvVar('REACT_APP_AWS_REGION'),
+  "aws_cognito_identity_pool_id": getEnvVar('REACT_APP_IDENTITY_POOL_ID'),
+  "aws_cognito_region": getEnvVar('REACT_APP_AWS_REGION'),
+  "aws_user_pools_id": getEnvVar('REACT_APP_USER_POOL_ID'),
+  "aws_user_pools_web_client_id": getEnvVar('REACT_APP_USER_POOL_CLIENT_ID'),
   "oauth": {
-    "domain": process.env.REACT_APP_OAUTH_DOMAIN, 
-    "redirectSignIn": process.env.REACT_APP_OAUTH_REDIRECT_SIGN_IN, 
-    "redirectSignOut": process.env.REACT_APP_OAUTH_REDIRECT_SIGN_OUT, 
-    "responseType": "code" // Hardcoded as "code", you can also use an env variable if needed
+    "domain": getEnvVar('REACT_APP_OAUTH_DOMAIN'),
+    "redirectSignIn": getEnvVar('REACT_APP_OAUTH_REDIRECT_SIGN_IN'),
+    "redirectSignOut": getEnvVar('REACT_APP_OAUTH_REDIRECT_SIGN_OUT'),
+    "responseType": "code"
   },
   "aws_cognito_username_attributes": [
     "EMAIL"
@@ -28,7 +36,17 @@ const awsConfig = {
   },
   "aws_cognito_verification_mechanisms": [
     "EMAIL"
+  ],
+  // API configuration section
+  "aws_cloud_logic_custom": [
+    {
+      "name": "basicexample",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT'),
+      "region": getEnvVar('REACT_APP_AWS_REGION')
+    }
   ]
 };
+
+console.log('AWS Config:', awsConfig);
 
 export default awsConfig;
