@@ -5,3 +5,11 @@ variable "region" {
 variable "vpc_cidr" {
     default = "10.0.0.0/16"
 }
+
+variable "chatgpt_api_key" {
+  description = "API key for ChatGPT"
+  type        = string
+  sensitive   = true
+  default     = ""
+  # Do not provide a default value for sensitive values
+}

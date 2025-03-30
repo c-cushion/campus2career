@@ -9,6 +9,8 @@ const Page2 = () => {
   const [apiResponse, setApiResponse] = useState('');
   const [error, setError] = useState('');
   const [userInfo, setUserInfo] = useState(null);
+  
+  const API_NAME = 'chatgpt';
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -54,16 +56,16 @@ const Page2 = () => {
       }
       
       
-      // Find the API endpoint for 'basicexample'
+      // Find the API endpoint for '${API_NAME}'
       const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-        api => api.name === 'basicexample'
+        api => api.name === API_NAME
       );
       
       if (!apiConfig) {
-        throw new Error("API 'basicexample' not found in aws-exports.js configuration");
+        throw new Error("API '${API_NAME}' not found in aws-exports.js configuration");
       }
       
-      const apiEndpoint = `${apiConfig.endpoint}/basicexample`;
+      const apiEndpoint = `${apiConfig.endpoint}/${API_NAME}`;
       console.log('Using API endpoint:', apiEndpoint);
       
       // Use fetch with the dynamically determined endpoint
