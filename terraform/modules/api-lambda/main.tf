@@ -1,0 +1,282 @@
+# modules/api-lambda/main.tf - API Gateway and Lambda module
+
+# --- Security Group for Lambda ---
+resource "aws_security_group" "lambda_sg" {
+  name        = "${var.name_prefix}_lambda_sg"
+  description = "Security group for ${var.name_prefix} Lambda function"
+  vpc_id      = var.vpc_id
+
+  ingress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]  # Allow outbound internet access for Lambda
+  }
+
+  tags = {
+    Name = "${var.name_prefix}_lambda_sg"
+  }
+}
+
+# --- IAM Role for Lambda ---
+resource "aws_iam_role" "lambda_role" {
+  name = "${var.name_prefix}_lambda_role"
+  assume_role_policy = <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Action": "sts:AssumeRole",
+      "Principal": {
+        "Service": "lambda.amazonaws.com"
+      },
+      "Effect": "Allow",
+      "Sid": ""
+    }
+  ]
+}
+EOF
+}
+
+# Basic Lambda execution role (CloudWatch logging)
+resource "aws_iam_role_policy_attachment" "lambda_policy" {
+  role       = aws_iam_role.lambda_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+}
+
+# VPC access permission (for Lambda in VPC)
+resource "aws_iam_role_policy_attachment" "lambda_vpc_policy" {
+  role       = aws_iam_role.lambda_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+}
+
+# Additional inline policy
+resource "aws_iam_role_policy" "lambda_additional_permissions" {
+  name   = "${var.name_prefix}_lambda_additional_permissions"
+  role   = aws_iam_role.lambda_role.name
+  policy = <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateNetworkInterface",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DeleteNetworkInterface",
+        "ec2:AssignPrivateIpAddresses",
+        "ec2:UnassignPrivateIpAddresses"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+EOF
+}
+
+
+data "archive_file" "lambda_zip" {
+  type = "zip"
+  source_dir  = "${path.root}/lambdacode/src/${var.lambda_src_name}"
+  output_path = "${path.root}/lambdacode/compiled/${var.name_prefix}_lambda.zip"
+
+}
+
+# --- Lambda Function ---
+resource "aws_lambda_function" "lambda_function" {
+  function_name    = "${var.name_prefix}_lambda"
+  role             = aws_iam_role.lambda_role.arn
+  handler          = "index.handler"
+  runtime          = "nodejs18.x"
+  filename         = data.archive_file.lambda_zip.output_path
+  source_code_hash = data.archive_file.lambda_zip.output_base64sha256
+
+  # Enable versioning
+  publish = true
+
+   # Add environment variables for secrets
+  environment {
+    variables = {
+      CHATGPT_SECRET_NAME = var.chatgpt_secret_name
+    }
+  }
+
+  # Attach Lambda to VPC
+  vpc_config {
+    subnet_ids         = [var.subnet_id]
+    security_group_ids = [aws_security_group.lambda_sg.id]
+  }
+}
+
+# --- API Gateway REST API with REGIONAL Endpoint ---
+resource "aws_api_gateway_rest_api" "api" {
+  name        = "${var.name_prefix}_api"
+  description = "API Gateway for invoking ${var.name_prefix} Lambda function"
+  endpoint_configuration {
+    types = ["REGIONAL"]
+  }
+}
+
+# --- API Gateway Resource ---
+resource "aws_api_gateway_resource" "resource" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_rest_api.api.root_resource_id
+  path_part   = var.api_name
+}
+
+# --- API Gateway Cognito Authorizer ---
+resource "aws_api_gateway_authorizer" "cognito_auth" {
+  name            = "${var.name_prefix}_cognito_authorizer"
+  rest_api_id     = aws_api_gateway_rest_api.api.id
+  identity_source = "method.request.header.Authorization"
+  provider_arns   = [var.cognito_user_pool_arn]
+  type            = "COGNITO_USER_POOLS"
+}
+
+# --- API Gateway Method (secured by Cognito) ---
+resource "aws_api_gateway_method" "get_method" {
+  rest_api_id   = aws_api_gateway_rest_api.api.id
+  resource_id   = aws_api_gateway_resource.resource.id
+  http_method   = "GET"
+  authorization = "COGNITO_USER_POOLS"
+  authorizer_id = aws_api_gateway_authorizer.cognito_auth.id
+  
+  request_parameters = {
+    "method.request.header.Authorization" = true
+  }
+}
+
+# --- Method Response for the GET method ---
+resource "aws_api_gateway_method_response" "get_200" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = aws_api_gateway_resource.resource.id
+  http_method = aws_api_gateway_method.get_method.http_method
+  status_code = "200"
+  
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"      = true,
+    "method.response.header.Access-Control-Allow-Headers"     = true,
+    "method.response.header.Access-Control-Allow-Methods"     = true,
+    "method.response.header.Access-Control-Allow-Credentials" = true
+  }
+}
+
+# --- API Gateway Integration with Lambda (AWS_PROXY) ---
+resource "aws_api_gateway_integration" "lambda_integration" {
+  rest_api_id             = aws_api_gateway_rest_api.api.id
+  resource_id             = aws_api_gateway_resource.resource.id
+  http_method             = aws_api_gateway_method.get_method.http_method
+  integration_http_method = "POST"
+  type                    = "AWS_PROXY"
+  uri                     = aws_lambda_function.lambda_function.invoke_arn
+}
+
+# --- Integration Response ---
+resource "aws_api_gateway_integration_response" "get_integration_response" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = aws_api_gateway_resource.resource.id
+  http_method = aws_api_gateway_method.get_method.http_method
+  status_code = aws_api_gateway_method_response.get_200.status_code
+  
+  depends_on = [
+    aws_api_gateway_integration.lambda_integration
+  ]
+}
+
+# --- OPTIONS Method for CORS ---
+resource "aws_api_gateway_method" "options_method" {
+  rest_api_id   = aws_api_gateway_rest_api.api.id
+  resource_id   = aws_api_gateway_resource.resource.id
+  http_method   = "OPTIONS"
+  authorization = "NONE"
+}
+
+# --- Method Response for OPTIONS method ---
+resource "aws_api_gateway_method_response" "options_200" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = aws_api_gateway_resource.resource.id
+  http_method = aws_api_gateway_method.options_method.http_method
+  status_code = "200"
+  
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"      = true,
+    "method.response.header.Access-Control-Allow-Headers"     = true,
+    "method.response.header.Access-Control-Allow-Methods"     = true,
+    "method.response.header.Access-Control-Allow-Credentials" = true
+  }
+}
+
+# --- Mock Integration for OPTIONS method ---
+resource "aws_api_gateway_integration" "options_integration" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = aws_api_gateway_resource.resource.id
+  http_method = aws_api_gateway_method.options_method.http_method
+  type        = "MOCK"
+  
+  request_templates = {
+    "application/json" = "{\"statusCode\": 200}"
+  }
+}
+
+# --- Integration Response for OPTIONS method ---
+resource "aws_api_gateway_integration_response" "options_integration_response" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = aws_api_gateway_resource.resource.id
+  http_method = aws_api_gateway_method.options_method.http_method
+  status_code = aws_api_gateway_method_response.options_200.status_code
+  
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"      = "'${var.cors_origin}'",
+    "method.response.header.Access-Control-Allow-Headers"     = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
+    "method.response.header.Access-Control-Allow-Methods"     = "'GET,OPTIONS'",
+    "method.response.header.Access-Control-Allow-Credentials" = "'true'"
+  }
+  
+  depends_on = [
+    aws_api_gateway_integration.options_integration
+  ]
+}
+
+# --- Lambda Permission for API Gateway Invocation ---
+resource "aws_lambda_permission" "apigw_lambda" {
+  statement_id  = "AllowAPIGatewayInvoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.lambda_function.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_api_gateway_rest_api.api.execution_arn}/*/*"
+}
+
+# --- API Gateway Deployment ---
+resource "aws_api_gateway_deployment" "api_deployment" {
+  depends_on = [
+    aws_api_gateway_integration.lambda_integration,
+    aws_api_gateway_integration.options_integration,
+    aws_api_gateway_integration_response.options_integration_response,
+    aws_api_gateway_method_response.get_200,
+    aws_api_gateway_method_response.options_200
+  ]
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  # Stage name removed to avoid deprecation warning
+}
+
+# --- API Gateway Stage (explicit stage replaces deprecated stage_name) ---
+resource "aws_api_gateway_stage" "api_stage" {
+  deployment_id = aws_api_gateway_deployment.api_deployment.id
+  rest_api_id   = aws_api_gateway_rest_api.api.id
+  stage_name    = var.stage_name
+}
+
+
+# Add this to modules/api-lambda/main.tf
+resource "aws_iam_role_policy_attachment" "secrets_policy_attachment" {
+
+  role       = aws_iam_role.lambda_role.name
+  policy_arn = var.chatgpt_secret_policy_arn
+}

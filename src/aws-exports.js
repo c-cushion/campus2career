@@ -40,8 +40,8 @@ const awsConfig = {
   // API configuration section
   "aws_cloud_logic_custom": [
     {
-      "name": "basicexample",
-      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT'),
+      "name": "chatgpt",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_CHATGPT'),
       "region": getEnvVar('REACT_APP_AWS_REGION')
     }
   ]

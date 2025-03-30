@@ -70,3 +70,72 @@ This section has moved here: [https://facebook.github.io/create-react-app/docs/d
 This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
 
 
+LATEST UPDATES 
+
+30/3/2025
+
+Key Changes Implemented in Our AWS Infrastructure
+
+Created a modular structure for Lambda/API Gateway deployment:
+
+Developed an api-lambda module to package Lambda function and API Gateway together
+Used naming variables to avoid resource naming conflicts
+
+
+Implemented user authentication:
+
+Secured API Gateway with Cognito User Pool authorizer
+Configured Lambda to verify and extract user claims
+Added authorization checks that prevent unauthenticated API access
+
+
+Implemented unique resource naming:
+
+Added random suffix to resource names to prevent naming collisions
+Separated internal resource names from API endpoint paths
+
+
+Addressed AWS resource dependencies:
+
+Fixed deprecated stage_name in API Gateway deployment
+Added proper AWS API Gateway stage resource
+
+
+Created secrets management solution:
+
+Developed a separate module for AWS Secrets Manager
+Implemented secure secret creation without storing values in code
+Configured IAM policies for Lambda to access secrets
+
+
+Solved Lambda code update issues:
+
+Implemented Lambda versioning with publish = true
+Used description with timestamp to force updates
+
+
+Enhanced VPC connectivity for Lambda:
+
+Added VPC endpoint for Secrets Manager
+Configured security groups for proper service access
+
+
+Implemented proper Lambda code bundling:
+
+Created proper Node.js project structure with dependencies
+Bundled AWS SDK v3 with Lambda code
+Configured Lambda to access Secrets Manager from within VPC
+
+
+Added security features:
+
+Implemented separate security groups for Lambda functions
+Used IAM role with least privilege principles
+Configured CORS headers for API Gateway
+Ensured APIs require valid authentication tokens
+
+
+Improved deployment workflow:
+
+Organized resource outputs for cross-module references
+Created clean directory structure for Lambda code
