@@ -6,7 +6,7 @@ module "chatgpt_api" {
   name_prefix           = "chatgpt-${random_id.suffix.hex}"
   vpc_id                = aws_vpc.main.id
   vpc_cidr              = var.vpc_cidr
-  subnet_id             = aws_subnet.public_subnet.id
+  subnet_id             = aws_subnet.private_subnet.id
   cognito_user_pool_arn = aws_cognito_user_pool.main.arn
   cors_origin           = "http://localhost:3000"
   stage_name            = "prod"

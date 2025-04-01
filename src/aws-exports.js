@@ -42,7 +42,8 @@ const awsConfig = {
     {
       "name": "chatgpt",
       "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_CHATGPT'),
-      "region": getEnvVar('REACT_APP_AWS_REGION')
+      "region": getEnvVar('REACT_APP_AWS_REGION'),
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"  // Add this line 
     }
   ]
 };
