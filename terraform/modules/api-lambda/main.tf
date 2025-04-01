@@ -97,6 +97,7 @@ resource "aws_lambda_function" "lambda_function" {
   runtime          = "nodejs18.x"
   filename         = data.archive_file.lambda_zip.output_path
   source_code_hash = data.archive_file.lambda_zip.output_base64sha256
+  timeout          = 30
 
   # Enable versioning
   publish = true
@@ -153,6 +154,8 @@ resource "aws_api_gateway_method" "get_method" {
   }
 }
 
+
+
 # --- Method Response for the GET method ---
 resource "aws_api_gateway_method_response" "get_200" {
   rest_api_id = aws_api_gateway_rest_api.api.id
@@ -187,6 +190,56 @@ resource "aws_api_gateway_integration_response" "get_integration_response" {
   
   depends_on = [
     aws_api_gateway_integration.lambda_integration
+  ]
+}
+
+# --- API Gateway POST Method (secured by Cognito) ---
+resource "aws_api_gateway_method" "post_method" {
+  rest_api_id   = aws_api_gateway_rest_api.api.id
+  resource_id   = aws_api_gateway_resource.resource.id
+  http_method   = "POST"
+  authorization = "COGNITO_USER_POOLS"
+  authorizer_id = aws_api_gateway_authorizer.cognito_auth.id
+  
+  request_parameters = {
+    "method.request.header.Authorization" = true
+  }
+}
+
+# --- Method Response for the POST method ---
+resource "aws_api_gateway_method_response" "post_200" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = aws_api_gateway_resource.resource.id
+  http_method = aws_api_gateway_method.post_method.http_method
+  status_code = "200"
+  
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"      = true,
+    "method.response.header.Access-Control-Allow-Headers"     = true,
+    "method.response.header.Access-Control-Allow-Methods"     = true,
+    "method.response.header.Access-Control-Allow-Credentials" = true
+  }
+}
+
+# --- API Gateway Integration with Lambda for POST method (AWS_PROXY) ---
+resource "aws_api_gateway_integration" "post_lambda_integration" {
+  rest_api_id             = aws_api_gateway_rest_api.api.id
+  resource_id             = aws_api_gateway_resource.resource.id
+  http_method             = aws_api_gateway_method.post_method.http_method
+  integration_http_method = "POST"
+  type                    = "AWS_PROXY"
+  uri                     = aws_lambda_function.lambda_function.invoke_arn
+}
+
+# --- Integration Response for POST method ---
+resource "aws_api_gateway_integration_response" "post_integration_response" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = aws_api_gateway_resource.resource.id
+  http_method = aws_api_gateway_method.post_method.http_method
+  status_code = aws_api_gateway_method_response.post_200.status_code
+  
+  depends_on = [
+    aws_api_gateway_integration.post_lambda_integration
   ]
 }
 
@@ -235,7 +288,7 @@ resource "aws_api_gateway_integration_response" "options_integration_response" {
   response_parameters = {
     "method.response.header.Access-Control-Allow-Origin"      = "'${var.cors_origin}'",
     "method.response.header.Access-Control-Allow-Headers"     = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
-    "method.response.header.Access-Control-Allow-Methods"     = "'GET,OPTIONS'",
+    "method.response.header.Access-Control-Allow-Methods"     = "'GET,POST,OPTIONS'",
     "method.response.header.Access-Control-Allow-Credentials" = "'true'"
   }
   
@@ -257,13 +310,33 @@ resource "aws_lambda_permission" "apigw_lambda" {
 resource "aws_api_gateway_deployment" "api_deployment" {
   depends_on = [
     aws_api_gateway_integration.lambda_integration,
+    aws_api_gateway_integration.post_lambda_integration,
     aws_api_gateway_integration.options_integration,
     aws_api_gateway_integration_response.options_integration_response,
     aws_api_gateway_method_response.get_200,
+    aws_api_gateway_method_response.post_200,
     aws_api_gateway_method_response.options_200
   ]
   rest_api_id = aws_api_gateway_rest_api.api.id
   # Stage name removed to avoid deprecation warning
+
+  # Add a trigger to force a new deployment when methods change
+  triggers = {
+    # This will cause a new deployment to be created whenever you apply changes
+    redeployment = sha1(jsonencode([
+      aws_api_gateway_method.get_method,
+      aws_api_gateway_method.post_method,
+      aws_api_gateway_method.options_method,
+      aws_api_gateway_integration.lambda_integration,
+      aws_api_gateway_integration.post_lambda_integration,
+      aws_api_gateway_integration.options_integration,
+    ]))
+  }
+
+  # Add this lifecycle block to create before destroy
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # --- API Gateway Stage (explicit stage replaces deprecated stage_name) ---
@@ -276,7 +349,6 @@ resource "aws_api_gateway_stage" "api_stage" {
 
 # Add this to modules/api-lambda/main.tf
 resource "aws_iam_role_policy_attachment" "secrets_policy_attachment" {
-
   role       = aws_iam_role.lambda_role.name
   policy_arn = var.chatgpt_secret_policy_arn
 }

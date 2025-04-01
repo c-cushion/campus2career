@@ -13,7 +13,7 @@ resource "aws_api_gateway_gateway_response" "unauthorized" {
   response_parameters = {
     "gatewayresponse.header.Access-Control-Allow-Origin"      = "'${var.cors_origin}'",
     "gatewayresponse.header.Access-Control-Allow-Headers"     = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
-    "gatewayresponse.header.Access-Control-Allow-Methods"     = "'GET,OPTIONS'",
+    "gatewayresponse.header.Access-Control-Allow-Methods"     = "'GET,POST,OPTIONS'",
     "gatewayresponse.header.Access-Control-Allow-Credentials" = "'true'"
   }
 }
@@ -31,7 +31,7 @@ resource "aws_api_gateway_gateway_response" "access_denied" {
   response_parameters = {
     "gatewayresponse.header.Access-Control-Allow-Origin"      = "'${var.cors_origin}'",
     "gatewayresponse.header.Access-Control-Allow-Headers"     = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
-    "gatewayresponse.header.Access-Control-Allow-Methods"     = "'GET,OPTIONS'",
+    "gatewayresponse.header.Access-Control-Allow-Methods"     = "'GET,POST,OPTIONS'",
     "gatewayresponse.header.Access-Control-Allow-Credentials" = "'true'"
   }
 }
@@ -48,7 +48,7 @@ resource "aws_api_gateway_gateway_response" "default_4xx" {
   response_parameters = {
     "gatewayresponse.header.Access-Control-Allow-Origin"      = "'${var.cors_origin}'",
     "gatewayresponse.header.Access-Control-Allow-Headers"     = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
-    "gatewayresponse.header.Access-Control-Allow-Methods"     = "'GET,OPTIONS'",
+    "gatewayresponse.header.Access-Control-Allow-Methods"     = "'GET,POST,OPTIONS'",
     "gatewayresponse.header.Access-Control-Allow-Credentials" = "'true'"
   }
 }
@@ -65,7 +65,7 @@ resource "aws_api_gateway_gateway_response" "default_5xx" {
   response_parameters = {
     "gatewayresponse.header.Access-Control-Allow-Origin"      = "'${var.cors_origin}'",
     "gatewayresponse.header.Access-Control-Allow-Headers"     = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
-    "gatewayresponse.header.Access-Control-Allow-Methods"     = "'GET,OPTIONS'",
+    "gatewayresponse.header.Access-Control-Allow-Methods"     = "'GET,POST,OPTIONS'",
     "gatewayresponse.header.Access-Control-Allow-Credentials" = "'true'"
   }
 }

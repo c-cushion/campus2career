@@ -1,0 +1,103 @@
+resource "aws_vpc" "main" {
+    cidr_block = var.vpc_cidr
+    enable_dns_support = true
+    enable_dns_hostnames = true
+    tags = { Name = "custom-vpc" }
+}
+
+
+resource "aws_subnet" "public_subnet" {
+    vpc_id = aws_vpc.main.id
+    cidr_block = "10.0.1.0/24"
+    map_public_ip_on_launch = true
+    availability_zone = "eu-west-2a"
+    tags = { Name = "public-subnet" }
+}
+
+
+# Internet Gateway
+resource "aws_internet_gateway" "igw" {
+  vpc_id = aws_vpc.main.id
+  tags = { Name = "custom-vpc-igw" }
+}
+
+
+# Private Subnet (for Lambda)
+resource "aws_subnet" "private_subnet" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.0.2.0/24"  # Different CIDR from your public subnet
+  availability_zone       = "eu-west-2a"   # Same AZ as your public subnet
+  tags = { Name = "private-subnet" }
+}
+
+# Elastic IP for NAT Gateway
+resource "aws_eip" "nat_eip" {
+  domain = "vpc"
+  tags = { Name = "nat-eip" }
+}
+
+# NAT Gateway in your existing public subnet
+resource "aws_nat_gateway" "nat_gw" {
+  allocation_id = aws_eip.nat_eip.id
+  subnet_id     = aws_subnet.public_subnet.id  # Your existing public subnet
+  tags = { Name = "custom-nat-gw" }
+  
+  # NAT Gateway depends on Internet Gateway
+  depends_on = [aws_internet_gateway.igw]
+}
+
+
+# Route Table for Public Subnet
+resource "aws_route_table" "public_rt" {
+  vpc_id = aws_vpc.main.id
+  tags = { Name = "public-rt" }
+}
+
+# Route to Internet via IGW for Public Subnet
+resource "aws_route" "public_internet" {
+  route_table_id         = aws_route_table.public_rt.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_internet_gateway.igw.id
+}
+
+# Route Table for Private Subnet
+resource "aws_route_table" "private_rt" {
+  vpc_id = aws_vpc.main.id
+  tags = { Name = "private-rt" }
+}
+
+# Route to Internet via NAT Gateway for Private Subnet
+resource "aws_route" "private_internet" {
+  route_table_id         = aws_route_table.private_rt.id
+  destination_cidr_block = "0.0.0.0/0"
+  nat_gateway_id         = aws_nat_gateway.nat_gw.id
+}
+
+# Associate Public Subnet with Public Route Table
+resource "aws_route_table_association" "public_rta" {
+  subnet_id      = aws_subnet.public_subnet.id  # Your existing public subnet
+  route_table_id = aws_route_table.public_rt.id
+}
+
+# Associate Private Subnet with Private Route Table
+resource "aws_route_table_association" "private_rta" {
+  subnet_id      = aws_subnet.private_subnet.id
+  route_table_id = aws_route_table.private_rt.id
+}
+
+resource "aws_vpc_endpoint" "secretsmanager" {
+  vpc_id              = aws_vpc.main.id
+  service_name        = "com.amazonaws.${var.region}.secretsmanager"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = [aws_subnet.public_subnet.id]
+  private_dns_enabled = true
+  
+  security_group_ids = [
+    module.chatgpt_api.lambda_security_group_id
+  ]
+}
+
+resource "random_id" "suffix" {
+  byte_length = 4
+}
+
