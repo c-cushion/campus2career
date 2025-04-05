@@ -159,3 +159,7 @@ Added Lambda permissions for Secrets Manager to securely access OpenAI API keys
 Added lambda to cognito that will create a folder in a specific s3 bucket linked to the user when creating account
 the bucket is locked down to that user using a specifly permissions policy
 the data in the folder is encrypted via aws KMS
+
+challenge faced is that the terraform had a script run to attached a lambda to cognito that would create a folder in s3 for the new user
+this script it was found after a few hours was overwriting other cognito configuration that then woudl not allow new users to be created
+after debugging by looking in the logs and running commands manually
