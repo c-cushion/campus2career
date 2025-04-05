@@ -108,6 +108,7 @@ resource "null_resource" "cognito_lambda_trigger" {
   #     aws cognito-idp update-user-pool --user-pool-id "${aws_cognito_user_pool.main.id}" --lambda-config file://${path.module}/lambda_config.json
   #   EOT
   # }
+  
   provisioner "local-exec" {
     interpreter = ["PowerShell", "-Command"]
     command = <<-EOT
