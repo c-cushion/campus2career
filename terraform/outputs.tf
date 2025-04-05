@@ -22,3 +22,4 @@ output "cognito_full_domain" {
   value       = "${aws_cognito_user_pool_domain.main_domain.domain}.auth.eu-west-2.amazoncognito.com"
   description = "The fully qualified domain for the Cognito hosted UI"
 }
+

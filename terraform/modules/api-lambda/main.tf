@@ -103,10 +103,16 @@ resource "aws_lambda_function" "lambda_function" {
   publish = true
 
    # Add environment variables for secrets
+    # Merge default and custom environment variables
   environment {
-    variables = {
-      CHATGPT_SECRET_NAME = var.chatgpt_secret_name
-    }
+    variables = merge(
+      # Default environment variables
+      {
+        CHATGPT_SECRET_NAME = var.chatgpt_secret_name
+      },
+      # Custom environment variables (from variable input)
+      var.environment_variables
+    )
   }
 
   # Attach Lambda to VPC
@@ -118,6 +124,7 @@ resource "aws_lambda_function" "lambda_function" {
 
 # --- API Gateway REST API with REGIONAL Endpoint ---
 resource "aws_api_gateway_rest_api" "api" {
+  count       = var.add_api ? 1 : 0
   name        = "${var.name_prefix}_api"
   description = "API Gateway for invoking ${var.name_prefix} Lambda function"
   endpoint_configuration {
@@ -127,15 +134,17 @@ resource "aws_api_gateway_rest_api" "api" {
 
 # --- API Gateway Resource ---
 resource "aws_api_gateway_resource" "resource" {
-  rest_api_id = aws_api_gateway_rest_api.api.id
-  parent_id   = aws_api_gateway_rest_api.api.root_resource_id
+  count       = var.add_api ? 1 : 0
+  rest_api_id = aws_api_gateway_rest_api.api[0].id
+  parent_id   = aws_api_gateway_rest_api.api[0].root_resource_id
   path_part   = var.api_name
 }
 
 # --- API Gateway Cognito Authorizer ---
 resource "aws_api_gateway_authorizer" "cognito_auth" {
+  count           = var.add_api ? 1 : 0
   name            = "${var.name_prefix}_cognito_authorizer"
-  rest_api_id     = aws_api_gateway_rest_api.api.id
+  rest_api_id     = aws_api_gateway_rest_api.api[0].id
   identity_source = "method.request.header.Authorization"
   provider_arns   = [var.cognito_user_pool_arn]
   type            = "COGNITO_USER_POOLS"
@@ -143,24 +152,24 @@ resource "aws_api_gateway_authorizer" "cognito_auth" {
 
 # --- API Gateway Method (secured by Cognito) ---
 resource "aws_api_gateway_method" "get_method" {
-  rest_api_id   = aws_api_gateway_rest_api.api.id
-  resource_id   = aws_api_gateway_resource.resource.id
+  count         = var.add_api ? 1 : 0
+  rest_api_id   = aws_api_gateway_rest_api.api[0].id
+  resource_id   = aws_api_gateway_resource.resource[0].id
   http_method   = "GET"
   authorization = "COGNITO_USER_POOLS"
-  authorizer_id = aws_api_gateway_authorizer.cognito_auth.id
+  authorizer_id = aws_api_gateway_authorizer.cognito_auth[0].id
   
   request_parameters = {
     "method.request.header.Authorization" = true
   }
 }
 
-
-
 # --- Method Response for the GET method ---
 resource "aws_api_gateway_method_response" "get_200" {
-  rest_api_id = aws_api_gateway_rest_api.api.id
-  resource_id = aws_api_gateway_resource.resource.id
-  http_method = aws_api_gateway_method.get_method.http_method
+  count       = var.add_api ? 1 : 0
+  rest_api_id = aws_api_gateway_rest_api.api[0].id
+  resource_id = aws_api_gateway_resource.resource[0].id
+  http_method = aws_api_gateway_method.get_method[0].http_method
   status_code = "200"
   
   response_parameters = {
@@ -173,9 +182,10 @@ resource "aws_api_gateway_method_response" "get_200" {
 
 # --- API Gateway Integration with Lambda (AWS_PROXY) ---
 resource "aws_api_gateway_integration" "lambda_integration" {
-  rest_api_id             = aws_api_gateway_rest_api.api.id
-  resource_id             = aws_api_gateway_resource.resource.id
-  http_method             = aws_api_gateway_method.get_method.http_method
+  count                   = var.add_api ? 1 : 0
+  rest_api_id             = aws_api_gateway_rest_api.api[0].id
+  resource_id             = aws_api_gateway_resource.resource[0].id
+  http_method             = aws_api_gateway_method.get_method[0].http_method
   integration_http_method = "POST"
   type                    = "AWS_PROXY"
   uri                     = aws_lambda_function.lambda_function.invoke_arn
@@ -183,10 +193,11 @@ resource "aws_api_gateway_integration" "lambda_integration" {
 
 # --- Integration Response ---
 resource "aws_api_gateway_integration_response" "get_integration_response" {
-  rest_api_id = aws_api_gateway_rest_api.api.id
-  resource_id = aws_api_gateway_resource.resource.id
-  http_method = aws_api_gateway_method.get_method.http_method
-  status_code = aws_api_gateway_method_response.get_200.status_code
+  count       = var.add_api ? 1 : 0
+  rest_api_id = aws_api_gateway_rest_api.api[0].id
+  resource_id = aws_api_gateway_resource.resource[0].id
+  http_method = aws_api_gateway_method.get_method[0].http_method
+  status_code = aws_api_gateway_method_response.get_200[0].status_code
   
   depends_on = [
     aws_api_gateway_integration.lambda_integration
@@ -195,11 +206,12 @@ resource "aws_api_gateway_integration_response" "get_integration_response" {
 
 # --- API Gateway POST Method (secured by Cognito) ---
 resource "aws_api_gateway_method" "post_method" {
-  rest_api_id   = aws_api_gateway_rest_api.api.id
-  resource_id   = aws_api_gateway_resource.resource.id
+  count         = var.add_api ? 1 : 0
+  rest_api_id   = aws_api_gateway_rest_api.api[0].id
+  resource_id   = aws_api_gateway_resource.resource[0].id
   http_method   = "POST"
   authorization = "COGNITO_USER_POOLS"
-  authorizer_id = aws_api_gateway_authorizer.cognito_auth.id
+  authorizer_id = aws_api_gateway_authorizer.cognito_auth[0].id
   
   request_parameters = {
     "method.request.header.Authorization" = true
@@ -208,9 +220,10 @@ resource "aws_api_gateway_method" "post_method" {
 
 # --- Method Response for the POST method ---
 resource "aws_api_gateway_method_response" "post_200" {
-  rest_api_id = aws_api_gateway_rest_api.api.id
-  resource_id = aws_api_gateway_resource.resource.id
-  http_method = aws_api_gateway_method.post_method.http_method
+  count       = var.add_api ? 1 : 0
+  rest_api_id = aws_api_gateway_rest_api.api[0].id
+  resource_id = aws_api_gateway_resource.resource[0].id
+  http_method = aws_api_gateway_method.post_method[0].http_method
   status_code = "200"
   
   response_parameters = {
@@ -223,9 +236,10 @@ resource "aws_api_gateway_method_response" "post_200" {
 
 # --- API Gateway Integration with Lambda for POST method (AWS_PROXY) ---
 resource "aws_api_gateway_integration" "post_lambda_integration" {
-  rest_api_id             = aws_api_gateway_rest_api.api.id
-  resource_id             = aws_api_gateway_resource.resource.id
-  http_method             = aws_api_gateway_method.post_method.http_method
+  count                   = var.add_api ? 1 : 0
+  rest_api_id             = aws_api_gateway_rest_api.api[0].id
+  resource_id             = aws_api_gateway_resource.resource[0].id
+  http_method             = aws_api_gateway_method.post_method[0].http_method
   integration_http_method = "POST"
   type                    = "AWS_PROXY"
   uri                     = aws_lambda_function.lambda_function.invoke_arn
@@ -233,10 +247,11 @@ resource "aws_api_gateway_integration" "post_lambda_integration" {
 
 # --- Integration Response for POST method ---
 resource "aws_api_gateway_integration_response" "post_integration_response" {
-  rest_api_id = aws_api_gateway_rest_api.api.id
-  resource_id = aws_api_gateway_resource.resource.id
-  http_method = aws_api_gateway_method.post_method.http_method
-  status_code = aws_api_gateway_method_response.post_200.status_code
+  count       = var.add_api ? 1 : 0
+  rest_api_id = aws_api_gateway_rest_api.api[0].id
+  resource_id = aws_api_gateway_resource.resource[0].id
+  http_method = aws_api_gateway_method.post_method[0].http_method
+  status_code = aws_api_gateway_method_response.post_200[0].status_code
   
   depends_on = [
     aws_api_gateway_integration.post_lambda_integration
@@ -245,17 +260,19 @@ resource "aws_api_gateway_integration_response" "post_integration_response" {
 
 # --- OPTIONS Method for CORS ---
 resource "aws_api_gateway_method" "options_method" {
-  rest_api_id   = aws_api_gateway_rest_api.api.id
-  resource_id   = aws_api_gateway_resource.resource.id
+  count         = var.add_api ? 1 : 0
+  rest_api_id   = aws_api_gateway_rest_api.api[0].id
+  resource_id   = aws_api_gateway_resource.resource[0].id
   http_method   = "OPTIONS"
   authorization = "NONE"
 }
 
 # --- Method Response for OPTIONS method ---
 resource "aws_api_gateway_method_response" "options_200" {
-  rest_api_id = aws_api_gateway_rest_api.api.id
-  resource_id = aws_api_gateway_resource.resource.id
-  http_method = aws_api_gateway_method.options_method.http_method
+  count       = var.add_api ? 1 : 0
+  rest_api_id = aws_api_gateway_rest_api.api[0].id
+  resource_id = aws_api_gateway_resource.resource[0].id
+  http_method = aws_api_gateway_method.options_method[0].http_method
   status_code = "200"
   
   response_parameters = {
@@ -268,9 +285,10 @@ resource "aws_api_gateway_method_response" "options_200" {
 
 # --- Mock Integration for OPTIONS method ---
 resource "aws_api_gateway_integration" "options_integration" {
-  rest_api_id = aws_api_gateway_rest_api.api.id
-  resource_id = aws_api_gateway_resource.resource.id
-  http_method = aws_api_gateway_method.options_method.http_method
+  count       = var.add_api ? 1 : 0
+  rest_api_id = aws_api_gateway_rest_api.api[0].id
+  resource_id = aws_api_gateway_resource.resource[0].id
+  http_method = aws_api_gateway_method.options_method[0].http_method
   type        = "MOCK"
   
   request_templates = {
@@ -280,10 +298,11 @@ resource "aws_api_gateway_integration" "options_integration" {
 
 # --- Integration Response for OPTIONS method ---
 resource "aws_api_gateway_integration_response" "options_integration_response" {
-  rest_api_id = aws_api_gateway_rest_api.api.id
-  resource_id = aws_api_gateway_resource.resource.id
-  http_method = aws_api_gateway_method.options_method.http_method
-  status_code = aws_api_gateway_method_response.options_200.status_code
+  count       = var.add_api ? 1 : 0
+  rest_api_id = aws_api_gateway_rest_api.api[0].id
+  resource_id = aws_api_gateway_resource.resource[0].id
+  http_method = aws_api_gateway_method.options_method[0].http_method
+  status_code = aws_api_gateway_method_response.options_200[0].status_code
   
   response_parameters = {
     "method.response.header.Access-Control-Allow-Origin"      = "'${var.cors_origin}'",
@@ -299,15 +318,17 @@ resource "aws_api_gateway_integration_response" "options_integration_response" {
 
 # --- Lambda Permission for API Gateway Invocation ---
 resource "aws_lambda_permission" "apigw_lambda" {
+  count         = var.add_api ? 1 : 0
   statement_id  = "AllowAPIGatewayInvoke"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.lambda_function.function_name
   principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_api_gateway_rest_api.api.execution_arn}/*/*"
+  source_arn    = "${aws_api_gateway_rest_api.api[0].execution_arn}/*/*"
 }
 
 # --- API Gateway Deployment ---
 resource "aws_api_gateway_deployment" "api_deployment" {
+  count      = var.add_api ? 1 : 0
   depends_on = [
     aws_api_gateway_integration.lambda_integration,
     aws_api_gateway_integration.post_lambda_integration,
@@ -317,19 +338,18 @@ resource "aws_api_gateway_deployment" "api_deployment" {
     aws_api_gateway_method_response.post_200,
     aws_api_gateway_method_response.options_200
   ]
-  rest_api_id = aws_api_gateway_rest_api.api.id
-  # Stage name removed to avoid deprecation warning
+  rest_api_id = aws_api_gateway_rest_api.api[0].id
 
   # Add a trigger to force a new deployment when methods change
   triggers = {
     # This will cause a new deployment to be created whenever you apply changes
     redeployment = sha1(jsonencode([
-      aws_api_gateway_method.get_method,
-      aws_api_gateway_method.post_method,
-      aws_api_gateway_method.options_method,
-      aws_api_gateway_integration.lambda_integration,
-      aws_api_gateway_integration.post_lambda_integration,
-      aws_api_gateway_integration.options_integration,
+      aws_api_gateway_method.get_method[0],
+      aws_api_gateway_method.post_method[0],
+      aws_api_gateway_method.options_method[0],
+      aws_api_gateway_integration.lambda_integration[0],
+      aws_api_gateway_integration.post_lambda_integration[0],
+      aws_api_gateway_integration.options_integration[0],
     ]))
   }
 
@@ -341,14 +361,15 @@ resource "aws_api_gateway_deployment" "api_deployment" {
 
 # --- API Gateway Stage (explicit stage replaces deprecated stage_name) ---
 resource "aws_api_gateway_stage" "api_stage" {
-  deployment_id = aws_api_gateway_deployment.api_deployment.id
-  rest_api_id   = aws_api_gateway_rest_api.api.id
+  count         = var.add_api ? 1 : 0
+  deployment_id = aws_api_gateway_deployment.api_deployment[0].id
+  rest_api_id   = aws_api_gateway_rest_api.api[0].id
   stage_name    = var.stage_name
 }
 
-
 # Add this to modules/api-lambda/main.tf
 resource "aws_iam_role_policy_attachment" "secrets_policy_attachment" {
+  count      = var.chatgpt_secret_policy_arn != "" ? 1 : 0
   role       = aws_iam_role.lambda_role.name
   policy_arn = var.chatgpt_secret_policy_arn
 }
