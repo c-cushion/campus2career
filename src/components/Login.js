@@ -23,8 +23,19 @@ const Login = ({ setUser, setShowAuth }) => {
                 label: 'Location',
                 placeholder: 'Enter your location',
                 isRequired: true,
-              }
+              },
+              // Completely remove phone_number from form fields
+              phone_number: {
+                isRequired: false,
+                display: 'none'  // Try to hide it
+              },
             },
+            confirmSignUp: {
+              confirmation_code: {
+                label: 'Email Verification Code',
+                placeholder: 'Enter the code sent to your email'
+              }
+            }
           }}
         >
           {({ user }) => {
@@ -39,4 +50,3 @@ const Login = ({ setUser, setShowAuth }) => {
 };
 
 export default Login;
-

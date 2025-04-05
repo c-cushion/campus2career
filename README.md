@@ -152,3 +152,10 @@ Fixed deployment issues to ensure new API endpoints are properly published
 Created a React UI component with text input for translation requests
 Implemented detailed error handling and debugging for the Lambda and React application
 Added Lambda permissions for Secrets Manager to securely access OpenAI API keys
+
+
+05/04/2025
+
+Added lambda to cognito that will create a folder in a specific s3 bucket linked to the user when creating account
+the bucket is locked down to that user using a specifly permissions policy
+the data in the folder is encrypted via aws KMS

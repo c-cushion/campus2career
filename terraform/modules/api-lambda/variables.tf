@@ -5,6 +5,11 @@ variable "name_prefix" {
   type        = string
 }
 
+variable "add_api" {
+  type        = bool
+  default     = true
+}
+
 variable "api_name" {
   description = "Name to use for the API path"
   type        = string
@@ -62,4 +67,10 @@ variable "chatgpt_secret_policy_arn" {
 
 variable "lambda_src_name" {
   type = string
+}
+
+variable "environment_variables" {
+  description = "Environment variables for the Lambda function"
+  type        = map(string)
+  default     = {}
 }
