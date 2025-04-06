@@ -16,7 +16,17 @@ resource "aws_s3_bucket" "user_files" {
   }
 }
 
+resource "aws_s3_bucket_cors_configuration" "user_files" {
+  bucket =  aws_s3_bucket.user_files.bucket
 
+  cors_rule {
+    allowed_headers = ["*"]
+    allowed_methods = ["GET", "PUT", "POST", "DELETE", "HEAD"]
+    allowed_origins = ["http://localhost:3000"] 
+    expose_headers  = ["ETag"]
+    max_age_seconds = 3000
+  }
+}
 
 
 # The second API Gateway and Lambda (user_folder)
@@ -156,9 +166,4 @@ resource "null_resource" "cognito_lambda_trigger" {
   ]
 }
 
-
-# Output the S3 bucket name and API endpoints
-output "user_files_bucket" {
-  value = aws_s3_bucket.user_files.bucket
-}
 

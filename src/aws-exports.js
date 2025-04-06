@@ -45,7 +45,11 @@ const awsConfig = {
       "region": getEnvVar('REACT_APP_AWS_REGION'),
       "authorizationType": "AMAZON_COGNITO_USER_POOLS"  // Add this line 
     }
-  ]
+  ],
+  "aws_user_files_s3_bucket": getEnvVar('REACT_APP_S3_BUCKET'),
+  "aws_user_files_s3_bucket_region": getEnvVar('REACT_APP_AWS_REGION'),
+
+  "aws_cognito_identity_pool_id": getEnvVar('REACT_APP_IDENTITY_POOL_ID')
 };
 
 console.log('AWS Config:', awsConfig);

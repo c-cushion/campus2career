@@ -71,11 +71,11 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
             PAGE2
           </Button>
           <Button
-            onClick={() => handleNavigation('/page3')}
+            onClick={() => handleNavigation('/fileManager')}
             variation="link"
             size="medium"
           >
-            PAGE3
+            File Manager
           </Button>
         </Flex>
       )}
