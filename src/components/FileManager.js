@@ -31,17 +31,15 @@ function FileManager() {
   
   async function listFiles() {
     try {
-      const session = await fetchAuthSession();
-      const identityId = session.identityId;
-      const prefix = `private/${identityId}/`;
-  
-      const result = await list(prefix, {
+      const result = await list({
         options: {
           accessLevel: 'private'
         }
       });
-  
+
       console.log('Files listed:', result);
+      
+      // Just use the items directly - Amplify will handle the user's private folder
       setFiles(result.items || []);
     } catch (error) {
       console.error('Error listing files:', error);
@@ -55,15 +53,17 @@ function FileManager() {
     try {
       setUploading(true);
       
+      // Use the file name directly - Amplify will add the private/[identityId]/ prefix
       await uploadData({
-        key: file.name,
+        key: file.name, // Just use the filename directly
         data: file,
         options: {
-          accessLevel: 'private',
+          accessLevel: 'private', // This tells Amplify to use the private/[identityId]/ path
           contentType: file.type
         }
       });
       
+      console.log(`File uploaded: ${file.name}`);
       await listFiles();
     } catch (error) {
       console.error('Error uploading file:', error);
@@ -86,7 +86,11 @@ function FileManager() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = fileName.split('/').pop();
+      
+      // Extract just the filename without the path
+      const actualFileName = fileName.split('/').pop();
+      a.download = actualFileName;
+      
       a.click();
       URL.revokeObjectURL(url);
     } catch (error) {
@@ -127,6 +131,39 @@ function FileManager() {
     }
   }
 
+  // Debugging function that can be called from a button in the UI
+  async function debugAuth() {
+    try {
+      const user = await getCurrentUser();
+      const session = await fetchAuthSession();
+      
+      console.log("=== AUTH DEBUGGING ===");
+      console.log("User:", user);
+      console.log("Auth session:", session);
+      console.log("Identity ID:", session.identityId);
+      
+      console.log("=== S3 LIST ATTEMPT ===");
+      try {
+        const result = await list({
+          options: {
+            accessLevel: 'private'
+          }
+        });
+        console.log("List result:", result);
+        
+        // Check buckets
+        console.log("List of buckets and paths in result:");
+        result.items.forEach((item, index) => {
+          console.log(`Item ${index}: ${item.key}`);
+        });
+      } catch (listError) {
+        console.error("List error:", listError);
+      }
+    } catch (error) {
+      console.error("Debug error:", error);
+    }
+  }
+
   if (authStatus === "checking") {
     return (
       <View padding="1rem">
@@ -157,6 +194,9 @@ function FileManager() {
         />
         {uploading && <Text>Uploading...</Text>}
       </View>
+      
+      {/* Debug button - can be removed in production */}
+      <Button onClick={debugAuth} marginBottom="1rem">Debug Auth</Button>
       
       <Flex direction="column" gap="0.5rem">
         {files.length === 0 ? (
