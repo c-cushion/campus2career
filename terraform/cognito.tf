@@ -104,3 +104,96 @@ resource "aws_cognito_user_pool_domain" "main_domain" {
   domain       = "campus2careers"    
   user_pool_id = aws_cognito_user_pool.main.id
 }
+
+resource "aws_cognito_identity_pool" "main" {
+  identity_pool_name = "c2c-identity-pool"
+  allow_unauthenticated_identities = false
+  
+  cognito_identity_providers {
+    client_id = aws_cognito_user_pool_client.app_client.id
+    provider_name = "cognito-idp.eu-west-2.amazonaws.com/${aws_cognito_user_pool.main.id}"
+    server_side_token_check = true
+  }
+}
+
+resource "aws_iam_role" "authenticated" {
+  name = "cognito_authenticated_role"
+  
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Principal = {
+          Federated = "cognito-identity.amazonaws.com"
+        }
+        Action = "sts:AssumeRoleWithWebIdentity"
+        Condition = {
+          StringEquals = {
+            "cognito-identity.amazonaws.com:aud" = aws_cognito_identity_pool.main.id
+          }
+          "ForAnyValue:StringLike" = {
+            "cognito-identity.amazonaws.com:amr" = "authenticated"
+          }
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_policy" "authenticated_policy" {
+  name = "cognito_authenticated_policy"
+  
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject",
+          "s3:ListObjects"
+        ]
+        Resource = [
+          "arn:aws:s3:::campus2career/private/$${cognito-identity.amazonaws.com:sub}/*"
+        ]
+      },
+      {
+        Effect = "Allow"
+        Action = "s3:ListBucket"
+        Resource = "arn:aws:s3:::campus2career"
+        Condition = {
+          StringLike = {
+            "s3:prefix" = [
+              "private/$${cognito-identity.amazonaws.com:sub}",
+              "private/$${cognito-identity.amazonaws.com:sub}/*",
+              "public/",
+              "public/*"
+            ]
+          }
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "authenticated_policy_attachment" {
+  role       = aws_iam_role.authenticated.name
+  policy_arn = aws_iam_policy.authenticated_policy.arn
+}
+
+resource "aws_cognito_identity_pool_roles_attachment" "main" {
+  identity_pool_id = aws_cognito_identity_pool.main.id
+  
+  roles = {
+    "authenticated" = aws_iam_role.authenticated.arn
+  }
+  
+  # Enable principal tags to pass through the Cognito ID
+  role_mapping {
+    identity_provider = "cognito-idp.eu-west-2.amazonaws.com/${aws_cognito_user_pool.main.id}:${aws_cognito_user_pool_client.app_client.id}"
+    type = "Token"
+    ambiguous_role_resolution = "AuthenticatedRole"
+  }
+}

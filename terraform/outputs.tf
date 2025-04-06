@@ -23,3 +23,7 @@ output "cognito_full_domain" {
   description = "The fully qualified domain for the Cognito hosted UI"
 }
 
+output "cognito_identity_pool_id" {
+  description = "ID of the Cognito Identity Pool"
+  value       = aws_cognito_identity_pool.main.id
+}
