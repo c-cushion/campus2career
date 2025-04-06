@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Flex, View, Button, Text, Heading, Card } from '@aws-amplify/ui-react';
+import { Flex, View, Button, Text, Heading, Card, Alert } from '@aws-amplify/ui-react';
 import { uploadData, downloadData, list, remove, getUrl } from 'aws-amplify/storage';
 import { fetchAuthSession, getCurrentUser } from 'aws-amplify/auth';
 
@@ -7,11 +7,22 @@ function FileManager() {
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [authStatus, setAuthStatus] = useState("checking");
+  const [notification, setNotification] = useState({ show: false, message: '', type: 'info' });
   
   useEffect(() => {
     // Check authentication status first
     checkAuth();
   }, []);
+  
+  // Function to show a notification with auto-dismiss
+  const showNotification = (message, type = 'info') => {
+    setNotification({ show: true, message, type });
+    
+    // Auto-dismiss after 5 seconds
+    setTimeout(() => {
+      setNotification({ show: false, message: '', type: 'info' });
+    }, 5000);
+  };
   
   async function checkAuth() {
     try {
@@ -43,6 +54,7 @@ function FileManager() {
       setFiles(result.items || []);
     } catch (error) {
       console.error('Error listing files:', error);
+      showNotification('Failed to refresh file list: ' + error.message, 'error');
     }
   }
   
@@ -52,6 +64,9 @@ function FileManager() {
     
     try {
       setUploading(true);
+      showNotification(`Uploading ${file.name}...`, 'info');
+      
+      const uploadStartTime = Date.now();
       
       // Use the file name directly - Amplify will add the private/[identityId]/ prefix
       await uploadData({
@@ -64,10 +79,26 @@ function FileManager() {
       });
       
       console.log(`File uploaded: ${file.name}`);
+      
+      // Calculate how long the upload took
+      const uploadDuration = Date.now() - uploadStartTime;
+      
+      // If upload was quick, wait until at least 3 seconds have passed before continuing
+      if (uploadDuration < 3000) {
+        await new Promise(resolve => setTimeout(resolve, 3000 - uploadDuration));
+      }
+      
+      // Clear the file input
+      event.target.value = null;
+      
+      // Refresh the file list to show the new file
       await listFiles();
+      
+      // Show success notification after the list is refreshed
+      showNotification(`${file.name} was uploaded successfully!`, 'success');
     } catch (error) {
       console.error('Error uploading file:', error);
-      alert('Upload failed: ' + error.message);
+      showNotification('Upload failed: ' + error.message, 'error');
     } finally {
       setUploading(false);
     }
@@ -75,6 +106,8 @@ function FileManager() {
   
   async function handleDownload(fileName) {
     try {
+      showNotification(`Downloading ${fileName.split('/').pop()}...`);
+      
       const result = await downloadData({
         key: fileName,
         options: {
@@ -93,14 +126,18 @@ function FileManager() {
       
       a.click();
       URL.revokeObjectURL(url);
+      
+      showNotification(`${actualFileName} downloaded successfully!`, 'success');
     } catch (error) {
       console.error('Error downloading file:', error);
-      alert('Download failed: ' + error.message);
+      showNotification('Download failed: ' + error.message, 'error');
     }
   }
   
   async function handleGetSignedUrl(fileName) {
     try {
+      showNotification(`Creating share link...`);
+      
       const { url } = await getUrl({
         key: fileName,
         options: {
@@ -110,28 +147,41 @@ function FileManager() {
       });
       
       window.open(url, '_blank');
+      showNotification(`Share link created and opened!`, 'success');
     } catch (error) {
       console.error('Error generating signed URL:', error);
-      alert('Failed to generate URL: ' + error.message);
+      showNotification('Failed to generate URL: ' + error.message, 'error');
     }
   }
   
   async function handleDelete(fileName) {
     try {
+      const actualFileName = fileName.split('/').pop();
+      showNotification(`Deleting ${actualFileName}...`);
+      
       await remove({ 
         key: fileName,
         options: {
           accessLevel: 'private'
         }
       });
+      
+      showNotification(`${actualFileName} deleted successfully!`, 'success');
       await listFiles();
     } catch (error) {
       console.error('Error deleting file:', error);
-      alert('Delete failed: ' + error.message);
+      showNotification('Delete failed: ' + error.message, 'error');
     }
   }
 
-  // Debugging function that can be called from a button in the UI
+  // Refresh file list manually
+  const refreshFiles = async () => {
+    showNotification('Refreshing file list...');
+    await listFiles();
+    showNotification('File list refreshed!', 'success');
+  };
+  
+  // Debugging function
   async function debugAuth() {
     try {
       const user = await getCurrentUser();
@@ -164,6 +214,22 @@ function FileManager() {
     }
   }
 
+  // Render notification alert
+  const renderNotification = () => {
+    if (!notification.show) return null;
+    
+    return (
+      <Alert 
+        variation={notification.type === 'error' ? 'error' : notification.type === 'success' ? 'success' : 'info'}
+        isDismissible={true}
+        onDismiss={() => setNotification({ show: false, message: '', type: 'info' })}
+        marginBottom="1rem"
+      >
+        {notification.message}
+      </Alert>
+    );
+  };
+
   if (authStatus === "checking") {
     return (
       <View padding="1rem">
@@ -186,17 +252,19 @@ function FileManager() {
     <View padding="1rem">
       <Heading level={2}>Your Files</Heading>
       
-      <View marginTop="1rem" marginBottom="1rem">
-        <input 
-          type="file" 
-          onChange={handleFileUpload}
-          disabled={uploading} 
-        />
-        {uploading && <Text>Uploading...</Text>}
-      </View>
+      {/* Notification area */}
+      {renderNotification()}
       
-      {/* Debug button - can be removed in production */}
-      <Button onClick={debugAuth} marginBottom="1rem">Debug Auth</Button>
+      <View marginTop="1rem" marginBottom="1rem">
+        <Flex alignItems="center" gap="1rem">
+          <input 
+            type="file" 
+            onChange={handleFileUpload}
+            disabled={uploading} 
+          />
+          {uploading && <Text>Uploading...</Text>}
+        </Flex>
+      </View>
       
       <Flex direction="column" gap="0.5rem">
         {files.length === 0 ? (
