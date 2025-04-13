@@ -72,14 +72,14 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
                 variation="primary"
                 onClick={handleLogin}
               >
-                Log In
+                Sign In
               </Button>
               <Button
                 variation="primary"
                 backgroundColor="#3498DB"
                 onClick={handleSignUp}
               >
-                Sign Up
+                Create Account
               </Button>
             </Flex>
           </div>

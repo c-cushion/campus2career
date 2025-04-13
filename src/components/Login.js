@@ -25,22 +25,10 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
     };
   }, []);
 
-  // Custom components to display the title
+  // Custom components to display the title with blue background
   const components = {
     Header() {
-      return (
-        <div style={{ 
-          padding: '1rem 2rem', 
-          textAlign: 'center',
-          borderBottom: '1px solid #eaeaea'
-        }}>
-          {initialAuthMode === 'signin' ? (
-            <h1>Sign In</h1>
-          ) : (
-            <h1>Create Account</h1>
-          )}
-        </div>
-      );
+      return null; // Remove the default header
     },
   };
 
@@ -83,6 +71,22 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         }}>
           Campus2Career
         </span>
+      </div>
+
+      {/* Custom title with blue background */}
+      <div style={{ 
+        backgroundColor: '#E3F2FD', 
+        padding: '2rem 1rem',
+        textAlign: 'center',
+        width: '100%'
+      }}>
+        <h1 style={{ 
+          fontSize: '2rem',
+          fontWeight: 'bold',
+          margin: 0
+        }}>
+          {initialAuthMode === 'signin' ? 'Sign In' : 'Create Account'}
+        </h1>
       </div>
 
       {/* Auth Container */}
