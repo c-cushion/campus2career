@@ -3,7 +3,29 @@ import { Authenticator, useAuthenticator } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 
 const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
-  // Custom components to disable tab switching
+  // Add CSS to hide the specific tabs element
+  useEffect(() => {
+    // Create a style element
+    const style = document.createElement('style');
+    
+    // CSS to specifically hide the tabs list
+    style.textContent = `
+      /* Hide the tabs list */
+      .amplify-tabs__list {
+        display: none !important;
+      }
+    `;
+    
+    // Append the style to the document head
+    document.head.appendChild(style);
+    
+    // Clean up function
+    return () => {
+      document.head.removeChild(style);
+    };
+  }, []);
+
+  // Custom components to display the title
   const components = {
     Header() {
       return (
