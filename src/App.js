@@ -54,7 +54,7 @@ function App() {
 
   const toggleAuth = (isSignUp = false) => {
     setAuthMode(isSignUp ? 'signup' : 'signin');
-    setShowAuth(!showAuth);
+    setShowAuth(true);
   };
 
   // Protected Route wrapper
@@ -81,7 +81,7 @@ function App() {
               <Routes>
                 <Route 
                   path="/" 
-                  element={!user ? <Homepage /> : <UserWelcome username={user.username} />} 
+                  element={!user ? <Homepage toggleAuth={toggleAuth} /> : <UserWelcome username={user.username} />} 
                 />
                 <Route 
                   path="/AccountDetails" 

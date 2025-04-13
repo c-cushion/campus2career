@@ -1,22 +1,26 @@
 import React, { useEffect } from 'react';
-import { Authenticator } from '@aws-amplify/ui-react';
+import { Authenticator, useAuthenticator } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 
 const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
-  // Set the initial auth state based on the initialAuthMode prop
-  useEffect(() => {
-    // This is a workaround to set the initial auth state
-    const authContainer = document.querySelector('.amplify-authenticator');
-    if (authContainer && initialAuthMode === 'signup') {
-      // Find and click the "Create Account" button to switch to signup
-      setTimeout(() => {
-        const createAccountButton = authContainer.querySelector('button[data-variation="link"]');
-        if (createAccountButton) {
-          createAccountButton.click();
-        }
-      }, 100);
-    }
-  }, [initialAuthMode]);
+  // Custom components to disable tab switching
+  const components = {
+    Header() {
+      return (
+        <div style={{ 
+          padding: '1rem 2rem', 
+          textAlign: 'center',
+          borderBottom: '1px solid #eaeaea'
+        }}>
+          {initialAuthMode === 'signin' ? (
+            <h1>Sign In</h1>
+          ) : (
+            <h1>Create Account</h1>
+          )}
+        </div>
+      );
+    },
+  };
 
   // Function to handle cancel button styling
   const buttonStyle = {
@@ -38,14 +42,18 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      {/* Header - using Flex for better alignment */}
-      <div style={{ 
-        backgroundColor: '#2C3E50', 
-        padding: '1rem 2rem',
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center'
-      }}>
+      {/* Header - using Flex for better alignment, clickable to cancel */}
+      <div 
+        style={{ 
+          backgroundColor: '#2C3E50', 
+          padding: '1rem 2rem',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          cursor: 'pointer' // Add cursor pointer to indicate it's clickable
+        }}
+        onClick={() => setShowAuth(false)} // Add onClick handler to close auth screen
+      >
         <span style={{ 
           fontSize: '2.5rem',
           fontWeight: 'bold',
@@ -67,6 +75,9 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         <div className="auth-content">
           <Authenticator
             initialState={initialAuthMode === 'signup' ? 'signUp' : 'signIn'}
+            components={components}
+            hideSignUp={initialAuthMode === 'signin'}
+            socialProviders={[]}
             formFields={{
               signUp: {
                 given_name: {
