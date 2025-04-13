@@ -9,11 +9,12 @@ import {
 import '@aws-amplify/ui-react/styles.css';
 import { useNavigate } from 'react-router-dom';
 
-const Homepage = () => {
+const Homepage = ({ toggleAuth }) => {
   const navigate = useNavigate();
 
   const handleGetStarted = () => {
-    navigate('/signup');
+    // Call toggleAuth with true to indicate sign-up mode
+    toggleAuth(true);
   };
 
   return (
