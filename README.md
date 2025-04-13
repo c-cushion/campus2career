@@ -167,4 +167,15 @@ after debugging by looking in the logs and running commands manually
 
 13/04/2025
 
-updated home screen / nav and login 
+Added a new homepage to your Campus2Career web app that matches the design from your reference image
+Created a separate Footer component to appear consistently across all pages
+Modified the NavigationBar component to center the Campus2Career text
+Updated the App.js file to include the Footer component and handle authentication state
+Made the "Get Started" button trigger the sign-up authentication flow
+Made the Campus2Career text in the login screen clickable to cancel the authentication process
+Fixed issues with the Amplify Authenticator to hide the tab navigation between Sign In and Create Account modes
+Added CSS to target and hide the specific tab list element while keeping the form fields visible
+Added a light blue background bar behind the authentication screen title for better visual design
+Ensured consistent styling between the login/signup screens and the main application
+Implemented conditional rendering based on authentication state throughout the app
+Added proper user flow navigation between screens with cancel buttons and navigation handlers
