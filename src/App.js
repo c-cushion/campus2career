@@ -5,6 +5,7 @@ import { Amplify } from 'aws-amplify';
 import { getCurrentUser, signOut } from '@aws-amplify/auth';
 import '@aws-amplify/ui-react/styles.css';
 import NavigationBar from './components/NavigationBar';
+import Footer from './components/Footer'; 
 import Login from './components/Login';
 import Homepage from './components/Homepage';
 import UserWelcome from './components/UserWelcome';
@@ -19,6 +20,7 @@ Amplify.configure(awsConfig);
 
 function App() {
   const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState('signin'); // 'signin' or 'signup'
   const [user, setUser] = useState(null);
 
   React.useEffect(() => {
@@ -34,16 +36,24 @@ function App() {
     }
   }
 
-  async function handleSignOut() {
+  async function handleSignOut(isSignUp = false) {
     try {
-      await signOut();
-      setUser(null);
+      if (user) {
+        await signOut();
+        setUser(null);
+      } else {
+        // Toggle auth UI
+        setShowAuth(true);
+        // Set the auth mode based on which button was clicked
+        setAuthMode(isSignUp ? 'signup' : 'signin');
+      }
     } catch (error) {
       console.log('error signing out:', error);
     }
   }
 
-  const toggleAuth = () => {
+  const toggleAuth = (isSignUp = false) => {
+    setAuthMode(isSignUp ? 'signup' : 'signin');
     setShowAuth(!showAuth);
   };
 
@@ -57,17 +67,17 @@ function App() {
 
   return (
     <Router>
-      <div className="App">
+      <div className="App" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
         {showAuth ? (
-          <Login setUser={setUser} setShowAuth={setShowAuth} />
+          <Login setUser={setUser} setShowAuth={setShowAuth} initialAuthMode={authMode} />
         ) : (
-          <main>
+          <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             <NavigationBar 
               signOut={user ? handleSignOut : toggleAuth} 
               username={user?.username}
               isAuthenticated={!!user}
             />
-            <div className="max-w-7xl mx-auto px-4 py-6">
+            <div className="max-w-7xl mx-auto px-4 py-6" style={{ flex: 1 }}>
               <Routes>
                 <Route 
                   path="/" 
@@ -95,6 +105,7 @@ function App() {
                 />
               </Routes>
             </div>
+            <Footer />
           </main>
         )}
       </div>

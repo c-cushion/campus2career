@@ -9,43 +9,81 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
     navigate(page);
   };
 
+  const handleLogin = () => {
+    // Call the toggleAuth function from props to show the Amplify auth UI
+    signOut(); // Use the existing signOut prop which toggles auth when user is not authenticated
+  };
+
+  const handleSignUp = () => {
+    // Call the toggleAuth function from props to show the Amplify auth UI
+    // We can add a parameter to indicate signup mode if needed
+    signOut(true); // Pass true to indicate signup mode
+  };
+
   return (
     <Flex direction="column" width="100%">
-      {/* Top bar with Brand and Sign Out/Login */}
+      {/* Top bar with Brand and Sign Out/Login - Updated to match login screen */}
       <Flex 
         direction="row" 
         justifyContent="center"
         alignItems="center"
-        padding="1.5rem"
+        padding="1rem 2rem"
+        backgroundColor="#2C3E50"
+        width="100%"
         position="relative"
       >
-        {/* Brand Name */}
+        {/* Brand Name - Centered */}
         <Text
           variation="primary"
-          fontSize="4.5rem"
+          fontSize="2.5rem"
           fontWeight="bold"
           onClick={() => handleNavigation('/')}
           style={{ 
             cursor: 'pointer',
-            textAlign: 'center',
-            color: '#008296'
+            color: 'white'
           }}
         >
           Campus2Career
         </Text>
 
-        {/* Sign Out/Login button positioned absolutely */}
-        <Button
-          onClick={signOut}
-          variation="primary"
-          size="small"
-          style={{
-            position: 'absolute',
-            right: '1.5rem'
-          }}
-        >
-          {isAuthenticated ? 'Sign Out' : 'Login/Signup'}
-        </Button>
+        {/* Authentication Buttons - Positioned absolutely */}
+        {isAuthenticated ? (
+          <div style={{ 
+            position: 'absolute', 
+            right: '2rem',
+            zIndex: 5
+          }}>
+            <Button
+              onClick={signOut}
+              variation="primary"
+              size="small"
+            >
+              Sign Out
+            </Button>
+          </div>
+        ) : (
+          <div style={{ 
+            position: 'absolute', 
+            right: '2rem',
+            zIndex: 5
+          }}>
+            <Flex direction="row" gap="1rem">
+              <Button
+                variation="primary"
+                onClick={handleLogin}
+              >
+                Log In
+              </Button>
+              <Button
+                variation="primary"
+                backgroundColor="#3498DB"
+                onClick={handleSignUp}
+              >
+                Sign Up
+              </Button>
+            </Flex>
+          </div>
+        )}
       </Flex>
 
       {/* Navigation Links - Only show if authenticated */}
@@ -54,7 +92,9 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
           direction="row" 
           justifyContent="center"
           gap="3rem"
-          paddingTop="1rem"
+          padding="1rem"
+          backgroundColor="#f8f9fa"
+          borderBottom="1px solid #e9ecef"
         >
           <Button
             onClick={() => handleNavigation('/AccountDetails')}
