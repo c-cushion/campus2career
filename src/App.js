@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './App.css';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Amplify } from 'aws-amplify';
-import { getCurrentUser, signOut } from '@aws-amplify/auth';
+import { getCurrentUser, signOut, fetchUserAttributes } from '@aws-amplify/auth';
 import '@aws-amplify/ui-react/styles.css';
 import NavigationBar from './components/NavigationBar';
 import Footer from './components/Footer'; 
 import Login from './components/Login';
 import Homepage from './components/Homepage';
+import HomepageLoggedIn from './components/HomepageLoggedIn';
 import UserWelcome from './components/UserWelcome';
 import UserProfile from './components/AccountDetails';
 import Page2 from './components/Page2';
@@ -17,15 +18,30 @@ import awsConfig from './aws-exports';
 
 Amplify.configure(awsConfig);
 
-
 function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [authMode, setAuthMode] = useState('signin'); // 'signin' or 'signup'
   const [user, setUser] = useState(null);
+  const [userAttributes, setUserAttributes] = useState(null);
 
   React.useEffect(() => {
     checkUser();
   }, []);
+
+  React.useEffect(() => {
+    if (user) {
+      getUserAttributes();
+    }
+  }, [user]);
+  
+  async function getUserAttributes() {
+    try {
+      const attributes = await fetchUserAttributes();
+      setUserAttributes(attributes);
+    } catch (error) {
+      console.log('Error fetching user attributes:', error);
+    }
+  }
 
   async function checkUser() {
     try {
@@ -74,14 +90,14 @@ function App() {
           <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             <NavigationBar 
               signOut={user ? handleSignOut : toggleAuth} 
-              username={user?.username}
+              username={userAttributes?.given_name || user?.username}
               isAuthenticated={!!user}
             />
             <div className="max-w-7xl mx-auto px-4 py-6" style={{ flex: 1 }}>
               <Routes>
                 <Route 
                   path="/" 
-                  element={!user ? <Homepage toggleAuth={toggleAuth} /> : <UserWelcome username={user.username} />} 
+                  element={!user ? <Homepage toggleAuth={toggleAuth} /> : <HomepageLoggedIn userAttributes={userAttributes} />} 
                 />
                 <Route 
                   path="/AccountDetails" 
