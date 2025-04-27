@@ -179,3 +179,18 @@ Added a light blue background bar behind the authentication screen title for bet
 Ensured consistent styling between the login/signup screens and the main application
 Implemented conditional rendering based on authentication state throughout the app
 Added proper user flow navigation between screens with cancel buttons and navigation handlers
+
+27/04/2025
+
+Components Developed
+1. Dashboard/HomepageLoggedIn
+Created a personalized homepage for authenticated users. Displays user's name, CV score, activity metrics (applications, CV uploads, saved jobs). Shows recommended internships with match percentages. Provides CV improvement tips. Features a responsive layout with mobile and desktop views.
+
+2. CvAssistance
+Built a CV analysis tool that allows users to upload their CV for AI-powered feedback. Includes drag & drop file upload functionality. Displays AI feedback including structure, content, and keyword recommendations. Shows CV score with visual progress indicator. Lists recently uploaded documents with status.
+
+Routing Setup
+Configured React Router with appropriate routes. The root path shows landing page for visitors and dashboard for logged-in users. The CV assistance path provides access to the CV analysis tool. Account details path leads to user profile management. Added several other protected routes for authenticated users.
+
+User Authentication Flow
+Set up conditional rendering to show appropriate UI based on login state. Added functionality to access and display user's given_name from Cognito. Integrated sign-out capability throughout the application.
