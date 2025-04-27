@@ -167,7 +167,7 @@ after debugging by looking in the logs and running commands manually
 
 13/04/2025
 
-Added a new homepage to your Campus2Career web app that matches the design from your reference image
+Added a new LandingPage to your Campus2Career web app that matches the design from your reference image
 Created a separate Footer component to appear consistently across all pages
 Modified the NavigationBar component to center the Campus2Career text
 Updated the App.js file to include the Footer component and handle authentication state

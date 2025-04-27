@@ -7,12 +7,13 @@ import '@aws-amplify/ui-react/styles.css';
 import NavigationBar from './components/NavigationBar';
 import Footer from './components/Footer'; 
 import Login from './components/Login';
-import Homepage from './components/Homepage';
-import HomepageLoggedIn from './components/HomepageLoggedIn';
+import LandingPage from './components/LandingPage';
+import HomePage from './components/HomePage';
 import UserWelcome from './components/UserWelcome';
 import UserProfile from './components/AccountDetails';
-import Page2 from './components/Page2';
+import Test from './components/Test';
 import FileManager from './components/FileManager';
+import CvAssistance from './components/CvAssistance';
 
 import awsConfig from './aws-exports';
 
@@ -97,17 +98,17 @@ function App() {
               <Routes>
                 <Route 
                   path="/" 
-                  element={!user ? <Homepage toggleAuth={toggleAuth} /> : <HomepageLoggedIn userAttributes={userAttributes} />} 
+                  element={!user ? <LandingPage toggleAuth={toggleAuth} /> : <HomePage userAttributes={userAttributes} />} 
                 />
                 <Route 
                   path="/AccountDetails" 
                   element={<UserProfile setUser={setUser} />} 
                 />
                 <Route 
-                  path="/page2" 
+                  path="/Test" 
                   element={
                     <ProtectedRoute>
-                      <Page2 />
+                      <Test />
                     </ProtectedRoute>
                   } 
                 />
@@ -116,6 +117,14 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <FileManager />
+                    </ProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/CvAssistance" 
+                  element={
+                    <ProtectedRoute>
+                      <CvAssistance />
                     </ProtectedRoute>
                   } 
                 />
