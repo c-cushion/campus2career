@@ -104,11 +104,11 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
             Account Details
           </Button>
           <Button
-            onClick={() => handleNavigation('/page2')}
+            onClick={() => handleNavigation('/Test')}
             variation="link"
             size="medium"
           >
-            PAGE2
+            Test
           </Button>
           <Button
             onClick={() => handleNavigation('/fileManager')}
@@ -116,6 +116,13 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
             size="medium"
           >
             File Manager
+            </Button>
+          <Button
+            onClick={() => handleNavigation('/CvAssistance')}
+            variation="link"
+            size="medium"
+          >
+            CV Assistance
           </Button>
         </Flex>
       )}

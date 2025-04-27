@@ -47,7 +47,7 @@ useEffect(() => {
      // Clear user state
      setUser(null);
      
-     // Redirect to homepage 
+     // Redirect to LandingPage 
      navigate('/', { replace: true });
    } catch (error) {
      console.error('Error deleting account:', error);
