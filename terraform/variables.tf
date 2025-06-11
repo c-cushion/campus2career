@@ -13,3 +13,9 @@ variable "chatgpt_api_key" {
   default     = ""
   # Do not provide a default value for sensitive values
 }
+
+variable "enable_nat_gateway" {
+ description = "Enable NAT Gateway for external API calls"
+ type        = bool
+ default     = true
+}

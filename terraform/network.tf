@@ -5,7 +5,6 @@ resource "aws_vpc" "main" {
     tags = { Name = "custom-vpc" }
 }
 
-
 resource "aws_subnet" "public_subnet" {
     vpc_id = aws_vpc.main.id
     cidr_block = "10.0.1.0/24"
@@ -32,18 +31,18 @@ resource "aws_subnet" "private_subnet" {
 
 # Elastic IP for NAT Gateway
 resource "aws_eip" "nat_eip" {
+  count  = var.enable_nat_gateway ? 1 : 0
   domain = "vpc"
   tags = { Name = "nat-eip" }
 }
 
 # NAT Gateway in your existing public subnet
 resource "aws_nat_gateway" "nat_gw" {
-  allocation_id = aws_eip.nat_eip.id
-  subnet_id     = aws_subnet.public_subnet.id  # Your existing public subnet
-  tags = { Name = "custom-nat-gw" }
-  
-  # NAT Gateway depends on Internet Gateway
-  depends_on = [aws_internet_gateway.igw]
+  count         = var.enable_nat_gateway ? 1 : 0
+  allocation_id = aws_eip.nat_eip[0].id
+  subnet_id     = aws_subnet.public_subnet.id
+  tags          = { Name = "custom-nat-gw" }
+  depends_on    = [aws_internet_gateway.igw]
 }
 
 
@@ -68,9 +67,10 @@ resource "aws_route_table" "private_rt" {
 
 # Route to Internet via NAT Gateway for Private Subnet
 resource "aws_route" "private_internet" {
+  count                  = var.enable_nat_gateway ? 1 : 0
   route_table_id         = aws_route_table.private_rt.id
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = aws_nat_gateway.nat_gw.id
+  nat_gateway_id         = aws_nat_gateway.nat_gw[0].id
 }
 
 # Associate Public Subnet with Public Route Table

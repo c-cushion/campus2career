@@ -65,6 +65,12 @@ variable "chatgpt_secret_policy_arn" {
   default     = ""
 }
 
+variable "is_chatgpt_lambda" {
+  description = "Whether this Lambda is for ChatGPT functionality"
+  type        = bool
+  default     = false
+}
+
 variable "lambda_src_name" {
   type = string
 }

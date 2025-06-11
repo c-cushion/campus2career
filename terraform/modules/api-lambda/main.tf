@@ -369,7 +369,7 @@ resource "aws_api_gateway_stage" "api_stage" {
 
 # Add this to modules/api-lambda/main.tf
 resource "aws_iam_role_policy_attachment" "secrets_policy_attachment" {
-  count      = var.chatgpt_secret_policy_arn != "" ? 1 : 0
+  count      = var.is_chatgpt_lambda ? 1 : 0
   role       = aws_iam_role.lambda_role.name
   policy_arn = var.chatgpt_secret_policy_arn
 }

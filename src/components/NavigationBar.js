@@ -28,10 +28,30 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
         justifyContent="center"
         alignItems="center"
         padding="1rem 2rem"
-        backgroundColor="#2C3E50"
+        backgroundColor="#2e3a46"
         width="100%"
         position="relative"
       >
+        {/* Logo - Positioned absolutely on the left */}
+        <div style={{ 
+          position: 'absolute', 
+          left: '2rem',
+          display: 'flex',
+          alignItems: 'center',
+          cursor: 'pointer'
+        }}
+        onClick={() => handleNavigation('/')}
+        >
+          <img 
+            src="/campus2career_logo.png" 
+            alt="Campus2Career Logo" 
+            style={{ 
+              height: '90px',
+              width: 'auto'
+            }}
+          />
+        </div>
+
         {/* Brand Name - Centered */}
         <Text
           variation="primary"
@@ -116,7 +136,7 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
             size="medium"
           >
             File Manager
-            </Button>
+          </Button>
           <Button
             onClick={() => handleNavigation('/CvAssistance')}
             variation="link"
