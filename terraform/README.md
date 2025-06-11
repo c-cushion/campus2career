@@ -10,3 +10,8 @@ apikey   =    value
 then 
 
 terraform apply
+
+# enable/diable nat gateway
+terraform apply -var="enable_nat_gateway=false"
+
+terraform apply -var="enable_nat_gateway=true"

@@ -14,6 +14,7 @@ module "chatgpt_api" {
   api_name              = "chatgpt"
 
    # Pass the secrets information
+  is_chatgpt_lambda         = true  # Add this line
   chatgpt_secret_name       = module.secrets.secret_name
   chatgpt_secret_policy_arn = module.secrets.access_policy_arn
 

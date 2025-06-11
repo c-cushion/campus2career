@@ -194,3 +194,86 @@ Configured React Router with appropriate routes. The root path shows landing pag
 
 User Authentication Flow
 Set up conditional rendering to show appropriate UI based on login state. Added functionality to access and display user's given_name from Cognito. Integrated sign-out capability throughout the application.
+
+11/06/2025
+
+I've updated the header bar color to #2e3a46. Here's a summary of what you've done in this chat:
+
+Added a logo to the NavigationBar component - Positioned on the far left of the header bar
+Placed the logo file - Added campus2career_logo.png to the public folder
+Configured logo styling - Set to 50px height with clickable functionality to navigate home
+Maintained existing layout - Logo on left, "Campus2Career" text centered, auth buttons on right
+Corrected the header color - Changed from #2C3E50 to #2e3a46 (your correct dark blue-gray color)
+Logo is permanently visible - Shows regardless of authentication state
+
+The NavigationBar now has a professional look with your logo always visible in the top left corner of the dark header bar.
+
+AWS Secrets Manager Error
+
+You encountered a 500 error when trying to use ChatGPT from your React app in AWS
+Error message: "Secrets Manager can't find the specified secret value for staging label: AWSCURRENT"
+I provided troubleshooting steps:
+
+Verify secret exists in AWS Secrets Manager
+Check for exact secret name match in code
+Ensure correct AWS region configuration
+Verify IAM permissions for the service role
+Check if secret was deleted but not restored
+
+
+Included example code snippets for retrieving secrets and IAM policy configuration
+Suggested debugging commands using AWS CLI
+
+Terraform NAT Gateway Boolean Variable
+
+You asked how to pass a boolean value (false) for NAT Gateway creation via command line
+I provided the correct command: terraform apply -var="create_nat_gateway=false"
+Also covered alternative methods:
+
+Using multiple -var flags
+Using terraform.tfvars files
+Using environment variables (TF_VAR_)
+Using -auto-approve flag
+
+
+Included example Terraform variable definition and usage in resource configuration
+
+Initial Issue: Invalid Count Argument
+
+Problem: count value in aws_iam_role_policy_attachment couldn't be determined until apply
+Cause: module.secrets.access_policy_arn was a computed value not known during plan phase
+Solution: Added a boolean flag is_chatgpt_lambda to control policy attachment instead of checking ARN value
+
+NAT Gateway Cost Issue
+
+Problem: NAT Gateway costs £50/month but only needed 5% of the time
+Current Setup: NAT Gateway used for Lambda functions to call external IPs
+Solutions Discussed:
+
+Manual on/off with Terraform variables
+NAT Instance alternative (£3.80/month)
+Automated scripts for starting/stopping
+Lambda-based auto-shutdown
+SSM Session Manager (for SSH only)
+
+
+
+Implementation of Boolean Flag for NAT Gateway
+
+Added enable_nat_gateway variable (defaults to true)
+Modified resources to use conditional count:
+
+aws_eip.nat_eip
+aws_nat_gateway.nat_gw
+aws_route.private_internet
+
+
+Key Finding: Resources automatically use new NAT Gateway after recreation without manual changes
+Note: VPC Endpoint for Secrets Manager continues working without NAT
+
+Usage Pattern
+
+terraform apply -var="enable_nat_gateway=false" to destroy NAT (save money)
+terraform apply -var="enable_nat_gateway=true" to recreate NAT when needed
+Route tables automatically update with new NAT Gateway ID
+Lambda functions regain internet access without modification
