@@ -277,3 +277,65 @@ terraform apply -var="enable_nat_gateway=false" to destroy NAT (save money)
 terraform apply -var="enable_nat_gateway=true" to recreate NAT when needed
 Route tables automatically update with new NAT Gateway ID
 Lambda functions regain internet access without modification
+
+19/06/2025
+
+Session Summary - CV Assistance Component Development
+Initial Requirements
+
+Merged two separate components (FileManager.js and CvAssistance.js) into a single unified component
+Maintained all existing CV Analysis functionality without alterations
+Integrated file management features below the CV analysis section
+
+Key Features Implemented
+1. Unified Upload Flow
+
+Removed duplicate file upload functionality from File Manager
+CV drag & drop area now handles all file uploads
+Clear visual feedback when file is selected (green checkmark + filename display)
+Files automatically appear in "Your Files" section after "Upload & Analyse" button is clicked
+
+2. File Type Validation
+
+Restricted uploads to PDF and Word documents only (.pdf, .doc, .docx)
+Added file size validation (5MB limit)
+Error notifications for invalid file types or oversized files
+Validation works for both drag & drop and file selection
+
+3. File Management Integration
+
+Replaced "Recently Uploaded" section with integrated "Your Files" list
+Made file list scrollable with 200px max height
+Added alternating row colors for better readability
+Removed unnecessary "Share Link" functionality
+
+4. AWS S3 Download Fix
+
+Diagnosed and fixed download functionality issue
+Updated code to work with AWS Amplify v6 API structure
+Changed from result.body.blob() to downloadData().result pattern
+Successfully implemented file downloads with proper blob handling
+
+5. UI/UX Improvements
+
+Consistent styling throughout (colors, padding, borders)
+Added upload date/time display for each file (format: "19 Jun 2025, 19:23")
+Maintained original color scheme (#3498DB for primary, #E74C3C for delete, etc.)
+Clean, professional appearance matching the original CV Assistance design
+
+6. Code Cleanup
+
+Removed all S3 connection testing code and debug logs
+Fixed component structure and function ordering
+Resolved ESLint errors and compilation issues
+Cleaned up unnecessary console logs for production readiness
+
+Final Result
+A fully functional CV Assistance page where users can:
+
+Drag & drop or select CV files (PDF/Word only)
+See selected file before upload
+Upload and analyze CVs with one click
+View all uploaded files with timestamps
+Download or delete files from S3 storage
+All within a single, cohesive interface
