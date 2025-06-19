@@ -131,13 +131,6 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
             Test
           </Button>
           <Button
-            onClick={() => handleNavigation('/fileManager')}
-            variation="link"
-            size="medium"
-          >
-            File Manager
-          </Button>
-          <Button
             onClick={() => handleNavigation('/CvAssistance')}
             variation="link"
             size="medium"
