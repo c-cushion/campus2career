@@ -27,16 +27,49 @@ const CvAssistance = () => {
     checkAuth();
   }, []);
   
-  // CV Analysis handlers
-  const handleFileChange = (e) => {
-    if (e.target.files[0]) {
-      const file = e.target.files[0];
-      if (validateFileType(file)) {
-        setSelectedFile(file);
-      }
-    }
+  // File Manager functions
+  const showNotification = (message, type = 'info') => {
+    setNotification({ show: true, message, type });
+    
+    // Auto-dismiss after 5 seconds
+    setTimeout(() => {
+      setNotification({ show: false, message: '', type: 'info' });
+    }, 5000);
   };
   
+  async function checkAuth() {
+    try {
+      // Verify the user is authenticated
+      const user = await getCurrentUser();
+      const session = await fetchAuthSession();
+      console.log("Auth session:", session);
+      console.log("Current user:", user);
+      
+      setAuthStatus("authenticated");
+      listFiles();
+    } catch (error) {
+      console.error("Authentication error:", error);
+      setAuthStatus("unauthenticated");
+    }
+  }
+  
+  async function listFiles() {
+    try {
+      const result = await list({
+        options: {
+          accessLevel: 'private'
+        }
+      });
+
+      console.log('Files listed:', result);
+      setFiles(result.items || []);
+    } catch (error) {
+      console.error('Error listing files:', error);
+      showNotification('Failed to refresh file list: ' + error.message, 'error');
+    }
+  }
+  
+  // CV Analysis handlers
   const validateFileType = (file) => {
     const acceptedTypes = [
       'application/pdf',
@@ -60,6 +93,15 @@ const CvAssistance = () => {
     }
     
     return true;
+  };
+  
+  const handleFileChange = (e) => {
+    if (e.target.files[0]) {
+      const file = e.target.files[0];
+      if (validateFileType(file)) {
+        setSelectedFile(file);
+      }
+    }
   };
   
   const handleDragOver = (e) => {
@@ -122,79 +164,44 @@ const CvAssistance = () => {
     }
   };
   
-  // File Manager functions
-  const showNotification = (message, type = 'info') => {
-    setNotification({ show: true, message, type });
-    
-    // Auto-dismiss after 5 seconds
-    setTimeout(() => {
-      setNotification({ show: false, message: '', type: 'info' });
-    }, 5000);
-  };
-  
-  async function checkAuth() {
+  const handleDownloadFile = async (fileName) => {
     try {
-      const user = await getCurrentUser();
-      const session = await fetchAuthSession();
-      console.log("Auth session:", session);
-      console.log("Current user:", user);
+      console.log('Attempting to download file:', fileName);
+      showNotification(`Downloading ${fileName}...`);
       
-      setAuthStatus("authenticated");
-      listFiles();
-    } catch (error) {
-      console.error("Authentication error:", error);
-      setAuthStatus("unauthenticated");
-    }
-  }
-  
-  async function listFiles() {
-    try {
-      const result = await list({
-        options: {
-          accessLevel: 'private'
-        }
-      });
-
-      console.log('Files listed:', result);
-      setFiles(result.items || []);
-    } catch (error) {
-      console.error('Error listing files:', error);
-      showNotification('Failed to refresh file list: ' + error.message, 'error');
-    }
-  }
-  
-  async function handleDownload(fileName) {
-    try {
-      showNotification(`Downloading ${fileName.split('/').pop()}...`);
-      
-      const result = await downloadData({
+      // In Amplify v6, downloadData returns an object with a result property
+      const downloadResult = await downloadData({
         key: fileName,
         options: {
           accessLevel: 'private'
         }
-      });
+      }).result;
       
-      const blob = await result.body.blob();
+      console.log('Download completed, result:', downloadResult);
+      
+      // Create blob from the downloaded data
+      const blob = new Blob([downloadResult.body], { type: downloadResult.contentType });
+      
+      // Create download link
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      
-      const actualFileName = fileName.split('/').pop();
-      a.download = actualFileName;
-      
+      a.download = fileName;
+      document.body.appendChild(a);
       a.click();
+      
+      // Cleanup
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
       
-      showNotification(`${actualFileName} downloaded successfully!`, 'success');
+      showNotification(`${fileName} downloaded successfully!`, 'success');
     } catch (error) {
       console.error('Error downloading file:', error);
       showNotification('Download failed: ' + error.message, 'error');
     }
-  }
+  };
   
-
-  
-  async function handleDelete(fileName) {
+  const handleDelete = async (fileName) => {
     try {
       const actualFileName = fileName.split('/').pop();
       showNotification(`Deleting ${actualFileName}...`);
@@ -212,7 +219,7 @@ const CvAssistance = () => {
       console.error('Error deleting file:', error);
       showNotification('Delete failed: ' + error.message, 'error');
     }
-  }
+  };
   
   // Render notification alert
   const renderNotification = () => {
@@ -366,43 +373,59 @@ const CvAssistance = () => {
                   </Card>
                 ) : (
                   <Flex direction="column">
-                    {files.map((file, index) => (
-                      <Card 
-                        key={file.key} 
-                        borderRadius="0" 
-                        padding="0.75rem 1rem" 
-                        backgroundColor={index % 2 === 0 ? "#FFFFFF" : "#F8F9FA"}
-                        borderBottom="1px solid #E0E0E0"
-                      >
-                        <Flex justifyContent="space-between" alignItems="center" gap="0.5rem">
-                          <Text fontWeight="bold" fontSize="0.9rem" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {file.key.split('/').pop()}
-                          </Text>
-                          <Flex gap="0.25rem" flexShrink="0">
-                            <Button 
-                              size="small" 
-                              onClick={() => handleDownload(file.key)}
-                              backgroundColor="#3498DB"
-                              color="white"
-                              padding="0.25rem 0.75rem"
-                              fontSize="0.875rem"
-                            >
-                              Download
-                            </Button>
-                            <Button 
-                              size="small" 
-                              onClick={() => handleDelete(file.key)}
-                              backgroundColor="#E74C3C"
-                              color="white"
-                              padding="0.25rem 0.75rem"
-                              fontSize="0.875rem"
-                            >
-                              Delete
-                            </Button>
+                    {files.map((file, index) => {
+                      const uploadDate = file.lastModified ? new Date(file.lastModified) : null;
+                      const formattedDate = uploadDate ? uploadDate.toLocaleDateString('en-GB', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      }) : 'Unknown';
+                      
+                      return (
+                        <Card 
+                          key={file.key} 
+                          borderRadius="0" 
+                          padding="0.75rem 1rem" 
+                          backgroundColor={index % 2 === 0 ? "#FFFFFF" : "#F8F9FA"}
+                          borderBottom="1px solid #E0E0E0"
+                        >
+                          <Flex justifyContent="space-between" alignItems="center" gap="0.5rem">
+                            <Flex direction="column" style={{ flex: 1, overflow: 'hidden' }}>
+                              <Text fontWeight="bold" fontSize="0.9rem" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {file.key.split('/').pop()}
+                              </Text>
+                              <Text color="#647686" fontSize="0.75rem">
+                                {formattedDate}
+                              </Text>
+                            </Flex>
+                            <Flex gap="0.25rem" flexShrink="0">
+                              <Button 
+                                size="small" 
+                                onClick={() => handleDownloadFile(file.key)}
+                                backgroundColor="#3498DB"
+                                color="white"
+                                padding="0.25rem 0.75rem"
+                                fontSize="0.875rem"
+                              >
+                                Download
+                              </Button>
+                              <Button 
+                                size="small" 
+                                onClick={() => handleDelete(file.key)}
+                                backgroundColor="#E74C3C"
+                                color="white"
+                                padding="0.25rem 0.75rem"
+                                fontSize="0.875rem"
+                              >
+                                Delete
+                              </Button>
+                            </Flex>
                           </Flex>
-                        </Flex>
-                      </Card>
-                    ))}
+                        </Card>
+                      );
+                    })}
                   </Flex>
                 )}
               </View>
