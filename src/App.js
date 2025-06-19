@@ -12,7 +12,6 @@ import HomePage from './components/HomePage';
 import UserWelcome from './components/UserWelcome';
 import UserProfile from './components/AccountDetails';
 import Test from './components/Test';
-import FileManager from './components/FileManager';
 import CvAssistance from './components/CvAssistance';
 
 import awsConfig from './aws-exports';
@@ -109,14 +108,6 @@ function App() {
                   element={
                     <ProtectedRoute>
                       <Test />
-                    </ProtectedRoute>
-                  } 
-                />
-                <Route 
-                  path="/fileManager" 
-                  element={
-                    <ProtectedRoute>
-                      <FileManager />
                     </ProtectedRoute>
                   } 
                 />
