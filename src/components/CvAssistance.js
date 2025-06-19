@@ -30,8 +30,36 @@ const CvAssistance = () => {
   // CV Analysis handlers
   const handleFileChange = (e) => {
     if (e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
+      const file = e.target.files[0];
+      if (validateFileType(file)) {
+        setSelectedFile(file);
+      }
     }
+  };
+  
+  const validateFileType = (file) => {
+    const acceptedTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ];
+    
+    const acceptedExtensions = ['.pdf', '.doc', '.docx'];
+    const fileExtension = file.name.toLowerCase().substring(file.name.lastIndexOf('.'));
+    
+    if (!acceptedTypes.includes(file.type) && !acceptedExtensions.includes(fileExtension)) {
+      showNotification('Invalid file type. Please upload a PDF or Word document (.pdf, .doc, .docx)', 'error');
+      return false;
+    }
+    
+    // Check file size (5MB limit)
+    const maxSize = 5 * 1024 * 1024; // 5MB in bytes
+    if (file.size > maxSize) {
+      showNotification('File size exceeds 5MB limit. Please upload a smaller file.', 'error');
+      return false;
+    }
+    
+    return true;
   };
   
   const handleDragOver = (e) => {
@@ -48,7 +76,10 @@ const CvAssistance = () => {
     e.preventDefault();
     e.currentTarget.style.backgroundColor = '#F8F9FA';
     if (e.dataTransfer.files[0]) {
-      setSelectedFile(e.dataTransfer.files[0]);
+      const file = e.dataTransfer.files[0];
+      if (validateFileType(file)) {
+        setSelectedFile(file);
+      }
     }
   };
   
@@ -296,7 +327,7 @@ const CvAssistance = () => {
                 <input
                   type="file"
                   id="cv-file-upload"
-                  accept=".pdf,.docx"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                   style={{ display: 'none' }}
                   onChange={handleFileChange}
                 />
@@ -318,24 +349,63 @@ const CvAssistance = () => {
                 Accepted formats: PDF, DOCX (Max 5MB)
               </Text>
               
-              <Heading level={4} marginTop="1rem">Recently Uploaded</Heading>
+              <Heading level={4} marginTop="1rem">Your Files</Heading>
               
-              {/* Recent Upload Item */}
-              <Card borderRadius="8px" padding="1rem" backgroundColor="#F8F9FA">
-                <Flex justifyContent="space-between" alignItems="center">
-                  <Text fontWeight="bold">CHANGE ME</Text>
-                  <Text color="#647686">Today</Text>
-                </Flex>
-                <Flex marginTop="0.5rem" alignItems="center" gap="0.5rem">
-                  <View 
-                    backgroundColor="#F39C12" 
-                    width="40%" 
-                    height="8px" 
-                    borderRadius="4px"
-                  />
-                  <Text color="#647686" fontSize="0.9rem">Processing...</Text>
-                </Flex>
-              </Card>
+              {/* File list with scroll */}
+              <View 
+                style={{ 
+                  maxHeight: '200px', 
+                  overflowY: 'auto',
+                  borderRadius: '8px',
+                  border: '1px solid #E0E0E0'
+                }}
+              >
+                {files.length === 0 ? (
+                  <Card borderRadius="0" padding="1rem" backgroundColor="#F8F9FA" textAlign="center" border="none">
+                    <Text color="#647686">No files uploaded yet</Text>
+                  </Card>
+                ) : (
+                  <Flex direction="column">
+                    {files.map((file, index) => (
+                      <Card 
+                        key={file.key} 
+                        borderRadius="0" 
+                        padding="0.75rem 1rem" 
+                        backgroundColor={index % 2 === 0 ? "#FFFFFF" : "#F8F9FA"}
+                        borderBottom="1px solid #E0E0E0"
+                      >
+                        <Flex justifyContent="space-between" alignItems="center" gap="0.5rem">
+                          <Text fontWeight="bold" fontSize="0.9rem" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {file.key.split('/').pop()}
+                          </Text>
+                          <Flex gap="0.25rem" flexShrink="0">
+                            <Button 
+                              size="small" 
+                              onClick={() => handleDownload(file.key)}
+                              backgroundColor="#3498DB"
+                              color="white"
+                              padding="0.25rem 0.75rem"
+                              fontSize="0.875rem"
+                            >
+                              Download
+                            </Button>
+                            <Button 
+                              size="small" 
+                              onClick={() => handleDelete(file.key)}
+                              backgroundColor="#E74C3C"
+                              color="white"
+                              padding="0.25rem 0.75rem"
+                              fontSize="0.875rem"
+                            >
+                              Delete
+                            </Button>
+                          </Flex>
+                        </Flex>
+                      </Card>
+                    ))}
+                  </Flex>
+                )}
+              </View>
             </Flex>
             
             {/* Feedback Area */}
@@ -388,78 +458,6 @@ const CvAssistance = () => {
                 </Flex>
               </Card>
             </Flex>
-          </Flex>
-        </Flex>
-      </Card>
-      
-      {/* File Manager Section */}
-      <Card borderRadius="8px" padding="2rem" marginTop="2rem">
-        <Flex direction="column" gap="1.5rem">
-          <Heading level={2}>File Manager</Heading>
-          <Text color="#647686" fontSize="1.1rem">
-            Your uploaded CVs
-          </Text>
-          
-          <Flex direction="column" gap="0.5rem" marginTop="1rem">
-            {files.length === 0 ? (
-              <Card borderRadius="8px" padding="2rem" backgroundColor="#F8F9FA" textAlign="center">
-                <View
-                  backgroundColor="#E3F2FD"
-                  width="60px"
-                  height="60px"
-                  borderRadius="50%"
-                  display="flex"
-                  justifyContent="center"
-                  alignItems="center"
-                  margin="0 auto 1rem"
-                >
-                  <Text color="#3498DB" fontSize="1.5rem">📄</Text>
-                </View>
-                <Text color="#647686" fontSize="1.1rem">No files uploaded yet</Text>
-                <Text color="#647686" fontSize="0.9rem" marginTop="0.5rem">
-                  Upload your first CV above to get started
-                </Text>
-              </Card>
-            ) : (
-              files.map(file => (
-                <Card key={file.key} borderRadius="8px" padding="1rem" backgroundColor="#F8F9FA">
-                  <Flex justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="1rem">
-                    <Flex alignItems="center" gap="0.5rem">
-                      <View
-                        backgroundColor="#E3F2FD"
-                        width="40px"
-                        height="40px"
-                        borderRadius="50%"
-                        display="flex"
-                        justifyContent="center"
-                        alignItems="center"
-                      >
-                        <Text color="#3498DB">📄</Text>
-                      </View>
-                      <Text fontWeight="bold" fontSize="1rem">{file.key.split('/').pop()}</Text>
-                    </Flex>
-                    <Flex gap="0.5rem" flexWrap="wrap">
-                      <Button 
-                        size="small" 
-                        onClick={() => handleDownload(file.key)}
-                        backgroundColor="#3498DB"
-                        color="white"
-                      >
-                        Download
-                      </Button>
-                      <Button 
-                        size="small" 
-                        onClick={() => handleDelete(file.key)}
-                        backgroundColor="#E74C3C"
-                        color="white"
-                      >
-                        Delete
-                      </Button>
-                    </Flex>
-                  </Flex>
-                </Card>
-              ))
-            )}
           </Flex>
         </Flex>
       </Card>
