@@ -339,3 +339,69 @@ Upload and analyze CVs with one click
 View all uploaded files with timestamps
 Download or delete files from S3 storage
 All within a single, cohesive interface
+
+21/06/2025
+
+Session Summary - CV Assistance Implementation
+Lambda Function Development
+
+Created Lambda function for CV analysis using ChatGPT API
+Integrated AWS SDK v3 for Secrets Manager and S3 access
+Added support for parsing multiple file formats:
+
+PDF files using pdf-parse library
+Word documents (.docx) using mammoth library
+Limited support for older .doc files
+
+
+Implemented UK English spelling and grammar in ChatGPT prompts
+Added structured response format (STRUCTURE, CONTENT, KEYWORDS, SCORE)
+Updated Lambda to handle both legacy format and new S3 URI format for flexibility
+
+Terraform Infrastructure Updates
+
+Modified the api-lambda module to support conditional S3 permissions
+Created separate iam.tf file to organize IAM policies
+Added enable_s3_read_access flag to control S3 permissions per Lambda
+Configured Lambda to use private subnet for VPC routing through NAT Gateway
+Set up proper IAM policies for S3 bucket access (s3:GetObject on private/* path)
+
+Frontend CV Assistance Integration
+
+Successfully merged FileManager and CV Assistance components
+Implemented single upload flow where CV analysis happens through the main drag & drop area
+Added real-time CV analysis feedback display with:
+
+Structure assessment
+Content quality evaluation
+Keywords and ATS optimization tips
+Dynamic ATS score (0-100) with visual progress bar
+
+
+Updated to use S3 URI format for better file tracking
+Fixed API endpoint configuration to use chatgpt_analysis API
+Resolved environment variable issues for API endpoint URL
+
+File Processing Workflow
+
+Established complete flow: Upload → S3 → Lambda → ChatGPT → Feedback Display
+Added file type validation (PDF, .doc, .docx only, 5MB limit)
+Implemented proper error handling and user notifications
+Files are stored in S3 with proper user isolation (private/identityId/filename)
+
+Bug Fixes & Improvements
+
+Fixed download functionality for AWS Amplify v6
+Resolved file reading issues by adding document parsing libraries
+Fixed CORS and API Gateway 404 errors
+Added comprehensive error logging for debugging
+Implemented backwards compatibility for different request formats
+
+Final Result
+A fully functional CV analysis system where users can:
+
+Upload CVs through drag & drop interface
+Receive AI-powered feedback on structure, content, and keywords
+Get an ATS compatibility score
+Manage uploaded files (view, download, delete)
+All with UK English feedback and proper security/authentication
