@@ -79,23 +79,45 @@ exports.handler = async (event) => {
     try {
       // Parse the request body
       const body = JSON.parse(event.body || '{}');
-      const fileName = body.fileName;
-      const bucketName = body.bucketName;
-      const userIdentityId = body.identityId;
       
-      // Validate input
-      if (!fileName || !bucketName || !userIdentityId) {
+      // Handle both old format (for backwards compatibility) and new S3 URI format
+      let s3Key, bucketName, fileName;
+      
+      if (body.s3Uri) {
+        // New format with S3 URI
+        const s3Match = body.s3Uri.match(/^s3:\/\/([^\/]+)\/(.+)$/);
+        if (!s3Match) {
+          return {
+            statusCode: 400,
+            headers,
+            body: JSON.stringify({ 
+              error: "Invalid S3 URI format" 
+            })
+          };
+        }
+        bucketName = body.bucketName || s3Match[1];
+        s3Key = body.s3Key || s3Match[2];
+        fileName = body.fileName || s3Key.split('/').pop();
+        
+        console.log('Using S3 URI format:', { bucket: bucketName, key: s3Key, fileName: fileName });
+      } else if (body.fileName && body.bucketName && body.identityId) {
+        // Old format - construct the key
+        fileName = body.fileName;
+        bucketName = body.bucketName;
+        const userIdentityId = body.identityId;
+        s3Key = `private/${userIdentityId}/${fileName}`;
+        
+        console.log('Using legacy format:', { bucket: bucketName, key: s3Key });
+      } else {
         return {
           statusCode: 400,
           headers,
           body: JSON.stringify({ 
-            error: "Missing required fields: fileName, bucketName, or identityId" 
+            error: "Missing required fields: either s3Uri or (fileName, bucketName, and identityId)" 
           })
         };
       }
       
-      // Construct the S3 key (Amplify uses private/identityId/filename format)
-      const s3Key = `private/${userIdentityId}/${fileName}`;
       console.log('Attempting to read file from S3:', { bucket: bucketName, key: s3Key });
       
       // Read file from S3

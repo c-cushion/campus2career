@@ -43,12 +43,19 @@ const awsConfig = {
       "name": "chatgpt",
       "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_CHATGPT'),
       "region": getEnvVar('REACT_APP_AWS_REGION'),
-      "authorizationType": "AMAZON_COGNITO_USER_POOLS"  // Add this line 
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"
     },
    {
       "name": "nat-controller",
       "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_NATCONTROLLER'),
       "region": getEnvVar('REACT_APP_AWS_REGION')
+    },
+
+    {
+      "name": "chatgpt_analysis",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_CHATGPT_ANALYSIS'),
+      "region": getEnvVar('REACT_APP_AWS_REGION'),
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"
     }
   ],
   "aws_user_files_s3_bucket": getEnvVar('REACT_APP_S3_BUCKET'),

@@ -25,13 +25,13 @@ const CvAssistance = () => {
   
   // AI Feedback state
   const [cvFeedback, setCvFeedback] = useState({
-    structure: 'Your CV structure will be analyzed...',
+    structure: 'Your CV structure will be analysed...',
     content: 'Content quality assessment will appear here...',
-    keywords: 'Industry keywords and ATS optimization tips...',
+    keywords: 'Industry keywords and ATS optimisation tips...',
     score: 0
   });
   
-  const API_NAME = 'chatgpt';
+  const API_NAME = 'chatgpt_analysis';
   
   useEffect(() => {
     // Check authentication status first
@@ -143,8 +143,17 @@ const CvAssistance = () => {
       setIsAnalyzing(true);
       showNotification(`Uploading ${selectedFile.name}...`, 'info');
       
+      // Get the identity ID and bucket name
+      const session = await fetchAuthSession();
+      const identityId = session.identityId;
+      const bucketName = awsConfig.aws_user_files_s3_bucket;
+      
+      if (!identityId || !bucketName) {
+        throw new Error('Unable to get S3 configuration');
+      }
+      
       // First upload the file to S3
-      await uploadData({
+      const uploadResult = await uploadData({
         key: selectedFile.name,
         data: selectedFile,
         options: {
@@ -153,14 +162,18 @@ const CvAssistance = () => {
         }
       });
       
+      // Construct the S3 URI
+      const s3Key = `private/${identityId}/${selectedFile.name}`;
+      const s3Uri = `s3://${bucketName}/${s3Key}`;
+      
+      console.log('File uploaded to:', s3Uri);
       showNotification(`${selectedFile.name} uploaded. Analyzing...`, 'info');
       
       // Wait a moment to ensure S3 consistency
       await new Promise(resolve => setTimeout(resolve, 1000));
       
-      // Now send file info to Lambda for analysis
-      // Lambda will read the file directly from S3
-      await analyzeCVWithChatGPT(null, selectedFile.name);
+      // Now send S3 URI to Lambda for analysis
+      await analyzeCVWithChatGPT(s3Uri, selectedFile.name);
       
       // Clear the selected file
       const currentFileName = selectedFile.name;
@@ -190,19 +203,14 @@ const CvAssistance = () => {
     }
   };
   
-  const analyzeCVWithChatGPT = async (cvContent, fileName) => {
+  const analyzeCVWithChatGPT = async (s3Uri, fileName) => {
     try {
-      // Get the current auth session to extract the token and identity ID
+      // Get the current auth session to extract the token
       const session = await fetchAuthSession();
       const idToken = session.tokens?.idToken;
-      const identityId = session.identityId;
       
       if (!idToken) {
         throw new Error('No authentication token available');
-      }
-      
-      if (!identityId) {
-        throw new Error('No identity ID available');
       }
       
       // Find the API endpoint for the API
@@ -216,17 +224,21 @@ const CvAssistance = () => {
       
       const apiEndpoint = `${apiConfig.endpoint}/${API_NAME}`;
       
-      // Get the bucket name from aws-exports
-      const bucketName = awsConfig.aws_user_files_s3_bucket;
-      
-      if (!bucketName) {
-        throw new Error('S3 bucket name not found in configuration');
+      // Parse the S3 URI to extract bucket and key
+      // Format: s3://bucket-name/path/to/file
+      const s3Match = s3Uri.match(/^s3:\/\/([^\/]+)\/(.+)$/);
+      if (!s3Match) {
+        throw new Error('Invalid S3 URI format');
       }
       
-      console.log('Sending file info to Lambda:', {
-        fileName: fileName,
+      const bucketName = s3Match[1];
+      const s3Key = s3Match[2];
+      
+      console.log('Sending S3 URI info to Lambda:', {
+        s3Uri: s3Uri,
         bucketName: bucketName,
-        identityId: identityId
+        s3Key: s3Key,
+        fileName: fileName
       });
       
       const response = await fetch(apiEndpoint, {
@@ -236,9 +248,10 @@ const CvAssistance = () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ 
-          fileName: fileName,
+          s3Uri: s3Uri,
           bucketName: bucketName,
-          identityId: identityId
+          s3Key: s3Key,
+          fileName: fileName
         })
       });
       
@@ -624,7 +637,7 @@ const CvAssistance = () => {
                         borderRadius="5px"
                       />
                     </View>
-                    <Text fontWeight="bold">CV Score: {cvFeedback.score}/100</Text>
+                    <Text fontWeight="bold">ATS Score: {cvFeedback.score}/100</Text>
                   </Flex>
                 </Flex>
               </Card>
