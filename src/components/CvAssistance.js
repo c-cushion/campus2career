@@ -11,6 +11,7 @@ import {
 import '@aws-amplify/ui-react/styles.css';
 import { uploadData, downloadData, list, remove } from 'aws-amplify/storage';
 import { fetchAuthSession, getCurrentUser } from 'aws-amplify/auth';
+import awsConfig from '../aws-exports';
 
 const CvAssistance = () => {
   // CV Analysis state
@@ -21,6 +22,16 @@ const CvAssistance = () => {
   const [files, setFiles] = useState([]);
   const [authStatus, setAuthStatus] = useState("checking");
   const [notification, setNotification] = useState({ show: false, message: '', type: 'info' });
+  
+  // AI Feedback state
+  const [cvFeedback, setCvFeedback] = useState({
+    structure: 'Your CV structure will be analyzed...',
+    content: 'Content quality assessment will appear here...',
+    keywords: 'Industry keywords and ATS optimization tips...',
+    score: 0
+  });
+  
+  const API_NAME = 'chatgpt';
   
   useEffect(() => {
     // Check authentication status first
@@ -130,9 +141,9 @@ const CvAssistance = () => {
     
     try {
       setIsAnalyzing(true);
-      showNotification(`Uploading and analyzing ${selectedFile.name}...`, 'info');
+      showNotification(`Uploading ${selectedFile.name}...`, 'info');
       
-      // Upload the file
+      // First upload the file to S3
       await uploadData({
         key: selectedFile.name,
         data: selectedFile,
@@ -142,10 +153,17 @@ const CvAssistance = () => {
         }
       });
       
-      // Simulate analysis time
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      showNotification(`${selectedFile.name} uploaded. Analyzing...`, 'info');
+      
+      // Wait a moment to ensure S3 consistency
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      // Now send file info to Lambda for analysis
+      // Lambda will read the file directly from S3
+      await analyzeCVWithChatGPT(null, selectedFile.name);
       
       // Clear the selected file
+      const currentFileName = selectedFile.name;
       setSelectedFile(null);
       
       // Clear the file input
@@ -155,13 +173,140 @@ const CvAssistance = () => {
       // Refresh the file list
       await listFiles();
       
-      showNotification(`${selectedFile.name} uploaded and analyzed successfully!`, 'success');
+      showNotification(`${currentFileName} analyzed successfully!`, 'success');
     } catch (error) {
-      console.error('Error uploading file:', error);
-      showNotification('Upload failed: ' + error.message, 'error');
+      console.error('Error:', error);
+      showNotification('Failed to process CV: ' + error.message, 'error');
+      
+      // Reset feedback on error
+      setCvFeedback({
+        structure: 'Unable to analyze CV structure. Please try again.',
+        content: 'Unable to analyze CV content. Please try again.',
+        keywords: 'Unable to analyze keywords. Please try again.',
+        score: 0
+      });
     } finally {
       setIsAnalyzing(false);
     }
+  };
+  
+  const analyzeCVWithChatGPT = async (cvContent, fileName) => {
+    try {
+      // Get the current auth session to extract the token and identity ID
+      const session = await fetchAuthSession();
+      const idToken = session.tokens?.idToken;
+      const identityId = session.identityId;
+      
+      if (!idToken) {
+        throw new Error('No authentication token available');
+      }
+      
+      if (!identityId) {
+        throw new Error('No identity ID available');
+      }
+      
+      // Find the API endpoint for the API
+      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
+        api => api.name === API_NAME
+      );
+      
+      if (!apiConfig) {
+        throw new Error(`API '${API_NAME}' not found in aws-exports.js configuration`);
+      }
+      
+      const apiEndpoint = `${apiConfig.endpoint}/${API_NAME}`;
+      
+      // Get the bucket name from aws-exports
+      const bucketName = awsConfig.aws_user_files_s3_bucket;
+      
+      if (!bucketName) {
+        throw new Error('S3 bucket name not found in configuration');
+      }
+      
+      console.log('Sending file info to Lambda:', {
+        fileName: fileName,
+        bucketName: bucketName,
+        identityId: identityId
+      });
+      
+      const response = await fetch(apiEndpoint, {
+        method: 'POST',
+        headers: {
+          'Authorization': idToken.toString(),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          fileName: fileName,
+          bucketName: bucketName,
+          identityId: identityId
+        })
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || `HTTP error! Status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      // Parse the ChatGPT response
+      if (data.translated) {
+        const feedback = parseCVFeedback(data.translated);
+        setCvFeedback(feedback);
+      }
+      
+    } catch (error) {
+      console.error('CV Analysis error:', error);
+      showNotification('Failed to analyze CV: ' + error.message, 'error');
+      
+      // Set default feedback on error
+      setCvFeedback({
+        structure: 'Unable to analyze CV structure at this time.',
+        content: 'Unable to analyze CV content at this time.',
+        keywords: 'Unable to analyze keywords at this time.',
+        score: 0
+      });
+    }
+  };
+  
+  const parseCVFeedback = (response) => {
+    // Parse the response to extract different sections
+    const feedback = {
+      structure: 'No structure feedback available',
+      content: 'No content feedback available',
+      keywords: 'No keyword feedback available',
+      score: 0
+    };
+    
+    try {
+      // Extract STRUCTURE section
+      const structureMatch = response.match(/STRUCTURE:\s*(.+?)(?=\n\n|CONTENT:|$)/s);
+      if (structureMatch) {
+        feedback.structure = structureMatch[1].trim();
+      }
+      
+      // Extract CONTENT section
+      const contentMatch = response.match(/CONTENT:\s*(.+?)(?=\n\n|KEYWORDS:|$)/s);
+      if (contentMatch) {
+        feedback.content = contentMatch[1].trim();
+      }
+      
+      // Extract KEYWORDS section
+      const keywordsMatch = response.match(/KEYWORDS:\s*(.+?)(?=\n\n|SCORE:|$)/s);
+      if (keywordsMatch) {
+        feedback.keywords = keywordsMatch[1].trim();
+      }
+      
+      // Extract SCORE
+      const scoreMatch = response.match(/SCORE:\s*(\d+)/);
+      if (scoreMatch) {
+        feedback.score = parseInt(scoreMatch[1], 10);
+      }
+    } catch (error) {
+      console.error('Error parsing CV feedback:', error);
+    }
+    
+    return feedback;
   };
   
   const handleDownloadFile = async (fileName) => {
@@ -400,7 +545,7 @@ const CvAssistance = () => {
                                 {formattedDate}
                               </Text>
                             </Flex>
-                            <Flex gap="0.25rem" flexShrink="0">
+                            <Flex gap="0.25rem" style={{ flexShrink: 0 }}>
                               <Button 
                                 size="small" 
                                 onClick={() => handleDownloadFile(file.key)}
@@ -440,26 +585,29 @@ const CvAssistance = () => {
                 backgroundColor="#F8F9FA"
               >
                 <Flex direction="column" gap="1.5rem">
-                  <Heading level={3} textAlign="center">AI Feedback Preview</Heading>
+                  <Heading level={3} textAlign="center">
+                    AI Feedback Preview
+                    {isAnalyzing && <Text fontSize="0.8rem" color="#647686"> - Analyzing...</Text>}
+                  </Heading>
                   
                   <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
                     <Flex direction="column" gap="0.5rem">
                       <Text fontWeight="bold">Structure:</Text>
-                      <Text color="#647686">CHANGE ME</Text>
+                      <Text color="#647686">{cvFeedback.structure}</Text>
                     </Flex>
                   </Card>
                   
                   <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
                     <Flex direction="column" gap="0.5rem">
                       <Text fontWeight="bold">Content:</Text>
-                      <Text color="#647686">CHANGE ME</Text>
+                      <Text color="#647686">{cvFeedback.content}</Text>
                     </Flex>
                   </Card>
                   
                   <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
                     <Flex direction="column" gap="0.5rem">
                       <Text fontWeight="bold">Keywords:</Text>
-                      <Text color="#647686">CHANGE ME</Text>
+                      <Text color="#647686">{cvFeedback.keywords}</Text>
                     </Flex>
                   </Card>
                   
@@ -472,11 +620,11 @@ const CvAssistance = () => {
                       <View 
                         backgroundColor="#2ECC71" 
                         height="10px" 
-                        width="65%" 
+                        width={`${cvFeedback.score}%`}
                         borderRadius="5px"
                       />
                     </View>
-                    <Text fontWeight="bold">CV Score: CHANGE ME</Text>
+                    <Text fontWeight="bold">CV Score: {cvFeedback.score}/100</Text>
                   </Flex>
                 </Flex>
               </Card>
