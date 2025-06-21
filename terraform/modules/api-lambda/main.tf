@@ -25,68 +25,11 @@ resource "aws_security_group" "lambda_sg" {
   }
 }
 
-# --- IAM Role for Lambda ---
-resource "aws_iam_role" "lambda_role" {
-  name = "${var.name_prefix}_lambda_role"
-  assume_role_policy = <<EOF
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Action": "sts:AssumeRole",
-      "Principal": {
-        "Service": "lambda.amazonaws.com"
-      },
-      "Effect": "Allow",
-      "Sid": ""
-    }
-  ]
-}
-EOF
-}
-
-# Basic Lambda execution role (CloudWatch logging)
-resource "aws_iam_role_policy_attachment" "lambda_policy" {
-  role       = aws_iam_role.lambda_role.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
-}
-
-# VPC access permission (for Lambda in VPC)
-resource "aws_iam_role_policy_attachment" "lambda_vpc_policy" {
-  role       = aws_iam_role.lambda_role.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
-}
-
-# Additional inline policy
-resource "aws_iam_role_policy" "lambda_additional_permissions" {
-  name   = "${var.name_prefix}_lambda_additional_permissions"
-  role   = aws_iam_role.lambda_role.name
-  policy = <<EOF
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": [
-        "ec2:CreateNetworkInterface",
-        "ec2:DescribeNetworkInterfaces",
-        "ec2:DeleteNetworkInterface",
-        "ec2:AssignPrivateIpAddresses",
-        "ec2:UnassignPrivateIpAddresses"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-EOF
-}
-
-
+# --- Lambda ZIP Archive ---
 data "archive_file" "lambda_zip" {
-  type = "zip"
+  type        = "zip"
   source_dir  = "${path.root}/lambdacode/src/${var.lambda_src_name}"
   output_path = "${path.root}/lambdacode/compiled/${var.name_prefix}_lambda.zip"
-
 }
 
 # --- Lambda Function ---
@@ -102,8 +45,7 @@ resource "aws_lambda_function" "lambda_function" {
   # Enable versioning
   publish = true
 
-   # Add environment variables for secrets
-    # Merge default and custom environment variables
+  # Merge default and custom environment variables
   environment {
     variables = merge(
       # Default environment variables
@@ -365,11 +307,4 @@ resource "aws_api_gateway_stage" "api_stage" {
   deployment_id = aws_api_gateway_deployment.api_deployment[0].id
   rest_api_id   = aws_api_gateway_rest_api.api[0].id
   stage_name    = var.stage_name
-}
-
-# Add this to modules/api-lambda/main.tf
-resource "aws_iam_role_policy_attachment" "secrets_policy_attachment" {
-  count      = var.is_chatgpt_lambda ? 1 : 0
-  role       = aws_iam_role.lambda_role.name
-  policy_arn = var.chatgpt_secret_policy_arn
 }

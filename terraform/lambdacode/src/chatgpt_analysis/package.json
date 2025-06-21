@@ -1,0 +1,9 @@
+{
+    "name": "chatgpt-lambda",
+    "version": "1.0.0",
+    "dependencies": {
+        "@aws-sdk/client-secrets-manager": "^3.370.0",
+        "mammoth": "^1.6.0",
+        "pdf-parse": "^1.1.1"
+    }
+}

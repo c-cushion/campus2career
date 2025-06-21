@@ -86,3 +86,15 @@ variable "timeout" {
   type        = number
   default     = 3
 }
+
+variable "enable_s3_read_access" {
+  description = "Enable S3 read access for the Lambda function"
+  type        = bool
+  default     = false
+}
+
+variable "s3_bucket_arn" {
+  description = "ARN of the S3 bucket to grant read access to"
+  type        = string
+  default     = ""
+}
