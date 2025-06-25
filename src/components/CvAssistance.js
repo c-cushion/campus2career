@@ -167,7 +167,7 @@ const CvAssistance = () => {
       const s3Uri = `s3://${bucketName}/${s3Key}`;
       
       console.log('File uploaded to:', s3Uri);
-      showNotification(`${selectedFile.name} uploaded. Analyzing...`, 'info');
+      showNotification(`${selectedFile.name} uploaded. Analysing...`, 'info');
       
       // Wait a moment to ensure S3 consistency
       await new Promise(resolve => setTimeout(resolve, 1000));
@@ -186,16 +186,16 @@ const CvAssistance = () => {
       // Refresh the file list
       await listFiles();
       
-      showNotification(`${currentFileName} analyzed successfully!`, 'success');
+      showNotification(`${currentFileName} analysed successfully!`, 'success');
     } catch (error) {
       console.error('Error:', error);
       showNotification('Failed to process CV: ' + error.message, 'error');
       
       // Reset feedback on error
       setCvFeedback({
-        structure: 'Unable to analyze CV structure. Please try again.',
-        content: 'Unable to analyze CV content. Please try again.',
-        keywords: 'Unable to analyze keywords. Please try again.',
+        structure: 'Unable to analyse CV structure. Please try again.',
+        content: 'Unable to analyse CV content. Please try again.',
+        keywords: 'Unable to analyse keywords. Please try again.',
         score: 0
       });
     } finally {
@@ -270,13 +270,13 @@ const CvAssistance = () => {
       
     } catch (error) {
       console.error('CV Analysis error:', error);
-      showNotification('Failed to analyze CV: ' + error.message, 'error');
+      showNotification('Failed to analyse CV: ' + error.message, 'error');
       
       // Set default feedback on error
       setCvFeedback({
-        structure: 'Unable to analyze CV structure at this time.',
-        content: 'Unable to analyze CV content at this time.',
-        keywords: 'Unable to analyze keywords at this time.',
+        structure: 'Unable to analyse CV structure at this time.',
+        content: 'Unable to analyse CV content at this time.',
+        keywords: 'Unable to analyse keywords at this time.',
         score: 0
       });
     }
@@ -518,12 +518,14 @@ const CvAssistance = () => {
               
               {/* File list with scroll */}
               <View 
-                style={{ 
-                  maxHeight: '200px', 
-                  overflowY: 'auto',
-                  borderRadius: '8px',
-                  border: '1px solid #E0E0E0'
-                }}
+              style={{ 
+                height: files.length <= 3 ? 'auto' : undefined,
+                maxHeight: files.length > 3 ? 'calc(100vh - 600px)' : 'auto',
+                minHeight: '120px',
+                overflowY: files.length > 3 ? 'auto' : 'visible',
+                borderRadius: '8px',
+                border: '1px solid #E0E0E0'
+              }}
               >
                 {files.length === 0 ? (
                   <Card borderRadius="0" padding="1rem" backgroundColor="#F8F9FA" textAlign="center" border="none">
@@ -600,29 +602,8 @@ const CvAssistance = () => {
                 <Flex direction="column" gap="1.5rem">
                   <Heading level={3} textAlign="center">
                     AI Feedback Preview
-                    {isAnalyzing && <Text fontSize="0.8rem" color="#647686"> - Analyzing...</Text>}
+                    {isAnalyzing && <Text fontSize="0.8rem" color="#647686"> - Analysing...</Text>}
                   </Heading>
-                  
-                  <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
-                    <Flex direction="column" gap="0.5rem">
-                      <Text fontWeight="bold">Structure:</Text>
-                      <Text color="#647686">{cvFeedback.structure}</Text>
-                    </Flex>
-                  </Card>
-                  
-                  <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
-                    <Flex direction="column" gap="0.5rem">
-                      <Text fontWeight="bold">Content:</Text>
-                      <Text color="#647686">{cvFeedback.content}</Text>
-                    </Flex>
-                  </Card>
-                  
-                  <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
-                    <Flex direction="column" gap="0.5rem">
-                      <Text fontWeight="bold">Keywords:</Text>
-                      <Text color="#647686">{cvFeedback.keywords}</Text>
-                    </Flex>
-                  </Card>
                   
                   <Flex direction="column" gap="0.5rem" marginTop="1rem">
                     <View 
@@ -639,6 +620,32 @@ const CvAssistance = () => {
                     </View>
                     <Text fontWeight="bold">ATS Score: {cvFeedback.score}/100</Text>
                   </Flex>
+                  <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
+                    <Flex direction="column" gap="0.5rem">
+                      <Text fontWeight="bold">Structure:</Text>
+                      <Text color="#647686" textAlign="left" style={{ whiteSpace: 'pre-line' }}>
+                        {cvFeedback.structure.replace(/\. /g, '.\n\n')}
+                      </Text>
+                    </Flex>
+                  </Card>
+                  
+                  <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
+                    <Flex direction="column" gap="0.5rem">
+                      <Text fontWeight="bold">Content:</Text>
+                      <Text color="#647686" textAlign="left" style={{ whiteSpace: 'pre-line' }}>
+                        {cvFeedback.structure.replace(/\. /g, '.\n\n')}
+                      </Text>                    
+                    </Flex>
+                  </Card>
+                  
+                  <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
+                    <Flex direction="column" gap="0.5rem">
+                      <Text fontWeight="bold">Keywords:</Text>
+                      <Text color="#647686" textAlign="left" style={{ whiteSpace: 'pre-line' }}>
+                        {cvFeedback.structure.replace(/\. /g, '.\n\n')}
+                      </Text>                    
+                    </Flex>
+                  </Card>
                 </Flex>
               </Card>
             </Flex>
