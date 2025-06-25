@@ -405,3 +405,31 @@ Receive AI-powered feedback on structure, content, and keywords
 Get an ATS compatibility score
 Manage uploaded files (view, download, delete)
 All with UK English feedback and proper security/authentication
+
+25/06/2025
+
+Summary of Changes to CV Assistance Component
+Changes Made:
+
+Left-aligned feedback text - Added textAlign="left" to feedback text components for better readability
+Structure feedback with line breaks - Modified the structure feedback display to show each sentence on a new line:
+
+Added style={{ whiteSpace: 'pre-line' }} to preserve line breaks
+Used .replace(/\. /g, '.\n\n') to add double line breaks after each sentence
+Complete change: <Text color="#647686" textAlign="left" style={{ whiteSpace: 'pre-line' }}>{cvFeedback.structure.replace(/\. /g, '.\n\n')}</Text>
+
+
+Dynamic file manager scroll behavior - Made the file list container responsive to prevent layout issues:
+
+Problem solved: When AI feedback is displayed, it expands the page height, leaving a large empty space below the file manager
+Solution: Implemented dynamic height calculation that adapts to available viewport space
+Key features:
+
+Uses calc(100vh - 600px) to automatically calculate available height based on screen size
+Shows up to 3 files without scrolling when space is limited
+Enables scrollbar only when needed (more than 3 files)
+Includes minHeight: '120px' to ensure minimum visibility
+The 600px offset accounts for header, upload area, and feedback sections
+
+
+Result: File manager expands/contracts based on screen size and content, eliminating awkward blank spaces
