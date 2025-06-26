@@ -11,8 +11,8 @@ import LandingPage from './components/LandingPage';
 import HomePage from './components/HomePage';
 import UserWelcome from './components/UserWelcome';
 import UserProfile from './components/AccountDetails';
-import Test from './components/Test';
 import CvAssistance from './components/CvAssistance';
+import ListingsPage from './components/ListingsPage';
 
 import awsConfig from './aws-exports';
 
@@ -104,18 +104,18 @@ function App() {
                   element={<UserProfile setUser={setUser} />} 
                 />
                 <Route 
-                  path="/Test" 
-                  element={
-                    <ProtectedRoute>
-                      <Test />
-                    </ProtectedRoute>
-                  } 
-                />
-                <Route 
                   path="/CvAssistance" 
                   element={
                     <ProtectedRoute>
                       <CvAssistance />
+                    </ProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/Listings" 
+                  element={
+                    <ProtectedRoute>
+                      <ListingsPage />
                     </ProtectedRoute>
                   } 
                 />
