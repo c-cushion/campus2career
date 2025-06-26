@@ -8,7 +8,7 @@ import NavigationBar from './components/NavigationBar';
 import Footer from './components/Footer'; 
 import Login from './components/Login';
 import LandingPage from './components/LandingPage';
-import HomePage from './components/HomePage';
+import HomePage from './components/Homepage';
 import UserWelcome from './components/UserWelcome';
 import UserProfile from './components/AccountDetails';
 import CvAssistance from './components/CvAssistance';
