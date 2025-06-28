@@ -433,3 +433,233 @@ The 600px offset accounts for header, upload area, and feedback sections
 
 
 Result: File manager expands/contracts based on screen size and content, eliminating awkward blank spaces
+
+26/06/2025
+Navigation Bar Enhancements
+
+Added gradient background (changed back to solid #2e3a46 to match logo)
+Added hover effects on logo and brand text with scale animations
+Enhanced authentication buttons with rounded corners and transitions
+Sign In button: transparent with white border
+Create Account button: purple gradient with shadow
+Navigation links: hover effects with color change to purple and subtle lift
+
+Footer Enhancements
+
+Changed color to match header (#2e3a46)
+Added gradient purple decorative line
+Added "Privacy Policy" and "Terms of Service" links with hover effects
+Enhanced typography with better spacing
+Removed "Contact Us" link and gradient text on "OpenAI GPT-4o"
+
+HomePage Enhancements
+
+Welcome card with purple gradient background and white text
+ATS Score card with color-coded progress bar (green/orange/red)
+Activity cards with emoji icons and hover lift effects
+Recommended internships with colored borders and enhanced hover animations
+CV Tips with emoji icons and slide animations
+Changed "Your CV Score" to "Your ATS Score"
+Updated navigation to redirect to CV Assistance page
+
+Account Details Page Enhancements
+
+Profile header with purple gradient and larger avatar (90px)
+Emoji icons for form fields (📧, 👤, 👥, 📍)
+Responsive grid layout (side-by-side on desktop, stacked on mobile)
+Account Information cards with individual styling
+Enhanced delete account section with professional warnings
+Centered Save/Cancel buttons
+Loading state with spinner
+Smooth animations and transitions throughout
+
+Landing Page Enhancements
+
+Hero section with purple gradient and floating animated circles
+Added two CTA buttons: "Get Started" and "Learn More"
+Enhanced "How It Works" cards with gradient top borders and hover effects
+Emoji icons in gradient circles for each step
+Removed statistics section (500+ Internships, etc.)
+Removed "Ready to Start Your Journey?" CTA section
+
+Login/Create Account Page Enhancements
+
+Added logo to header with click functionality
+Title section with purple gradient ("Welcome Back!" / "Join Campus2Career")
+Enhanced form styling with purple focus states
+Fixed password show/hide button positioning and styling
+Cancel button changed to gray color for better visibility
+Footer matching other pages with links
+Custom CSS for all Amplify components
+Help text directing users to switch between sign in/create account
+
+Listings Page Creation
+
+Complete internship listings page with search and filters
+Industry and location dropdowns
+Sort by Relevance/Most Recent
+Internship cards with company info, salary, and match percentage
+Color-coded match scores (green/orange/red)
+Apply Now buttons
+Responsive design
+
+General Improvements Across All Pages
+
+Consistent color scheme (purple gradients: #667eea to #764ba2)
+Modern rounded corners (8px-30px)
+Professional shadows and depth effects
+Smooth transitions (0.2-0.3s)
+Responsive layouts
+Consistent spacing and padding
+No emojis in navigation bar
+All components use AWS Amplify UI React
+
+Technical Updates
+
+Fixed imports and component names
+Added Grid component imports where needed
+Updated routing in App.js
+Removed Test page/component
+Fixed gap between header and navigation (attempted but kept original)
+
+28/06/2025
+Landing Page Enhancements
+
+✅ Animated Background: Added full-page purple gradient (#667eea to #764ba2) with 5 floating animated bubbles
+✅ Hero Section: Added glassmorphism hero box behind "AI-Powered Internship Platform" text
+✅ Visual Consistency: Extended animated background to cover entire page while maintaining transparent sections
+✅ Enhanced Cards: Made "How It Works" cards semi-transparent with backdrop blur effects
+
+Login/Sign-Up Page Major Overhaul
+
+✅ Animated Background: Implemented same purple gradient with floating bubbles as landing page
+✅ Glassmorphism Effects: Added semi-transparent header, title section, and footer with backdrop blur
+✅ Enhanced Styling: Improved form container with better spacing (increased width to 500px)
+✅ Visual Cohesion: Matched design language with landing page for consistent user experience
+
+Form Field Improvements
+
+✅ Consistent Input Styling: Applied uniform styling to ALL input types (email, password, first name, last name, location, verification code)
+✅ Thicker Borders: Upgraded all inputs from 2px to 3px borders for better visibility
+✅ Enhanced Curves: Increased border radius from 8px to 12px for modern appearance
+✅ Purple Focus States: Implemented consistent purple border and shadow effects on focus
+✅ Cross-Page Compatibility: Ensured styling works on both sign-in and sign-up screens
+
+Password Field Enhancements
+
+✅ Height Consistency: Standardized password input and show/hide button to 52px height
+✅ Border Alignment: Fixed border connection between password field and visibility toggle
+✅ Curved Edges: Added proper border radius (12px left/right) to both password elements
+✅ Thickness Matching: Ensured show/hide button border matches input field thickness (3px)
+✅ State Consistency: Fixed styling to remain identical whether password is hidden or visible
+
+UI/UX Fixes
+
+✅ Double Border Removal: Eliminated internal Amplify container borders creating nested box appearance
+✅ No Animation Conflicts: Prevented unwanted "springing" or transform effects on focus
+✅ Form Container: Added 3px white border to main form for better definition against animated background
+✅ Z-Index Management: Proper layering to ensure content appears above animated background
+✅ Responsive Design: Maintained mobile compatibility throughout all enhancements
+
+Technical Improvements
+
+✅ CSS Optimization: Comprehensive CSS overrides for Amplify UI components
+✅ Cross-Browser Compatibility: Ensured consistent appearance across different browsers
+✅ Performance: Lightweight animations that don't impact page performance
+✅ Maintainability: Clean, organized CSS structure for future updates
+
+Visual Design System
+
+✅ Color Consistency: Purple gradient theme (#667eea to #764ba2) throughout
+✅ Typography: Consistent font sizing and weights across all form elements
+✅ Spacing: Uniform padding and margins for professional appearance
+✅ Modern Aesthetics: Glassmorphism effects, rounded corners, and smooth transitions
+
+UI/UX Improvements
+Login Page
+
+Fixed double border issue around form inputs
+Unified password field design - Extended password input to meet show/hide button with a clear border distinction
+Fixed input field spacing - Equalized left/right padding for all form fields
+Updated header/footer colors - Changed to solid #2e3a46 to match other pages
+Centered form elements - Adjusted positioning with -1.25rem margin to properly center email/password fields
+Updated cancel button - Matched styling with sign-in button (purple gradient)
+Updated bottom text background - Changed to translucent white (rgba(255,255,255,0.1)) to match welcome text
+
+Landing Page
+
+Enhanced card gradient lines - Updated to vibrant colors with glow effects for better visibility:
+
+Card 1: Gold-to-coral gradient
+Card 2: Cyan-to-blue gradient
+Card 3: Pink-to-red gradient
+
+
+Reduced spacing - Decreased gap between hero section and "How It Works" section
+
+Homepage
+
+Added animated bubble background - Implemented purple gradient background with floating bubble animations
+Updated card themes - Changed all cards to dark semi-transparent theme (rgba(30, 35, 45, 0.85))
+Fixed welcome card visibility - Resolved contrast issues against purple background
+Updated ATS score card - Dark theme with purple gradient "Improve" button
+Styled activity cards - Added translucent colored backgrounds matching icon colors
+Updated internship cards - Dark backgrounds with hover effects
+Enhanced CV tips cards - Blue translucent backgrounds with interactive elements
+
+Navigation Bar
+
+Updated background color - Changed from white to #2e3a46 to match header
+Styled navigation buttons - Added purple gradient effect matching "Improve" button style
+Fixed header/nav gap - Wrapped both sections in single container to eliminate purple strip
+Maintained consistent dark theme throughout navigation elements
+
+Technical Fixes
+
+Resolved CSS specificity issues with Amplify components
+Fixed JSX structure errors in NavigationBar component
+Improved component nesting and proper tag closures
+
+NavigationBar Component Changelog
+Initial Issues Fixed
+
+Fixed syntax errors: removed duplicate "Internship Listings" text and extra > symbol
+Corrected mismatched JSX tags: changed </View> to </Flex> to properly close component
+
+Design Consolidation
+
+Combined header and navigation into single bar: Merged the previously separated header (logo, brand name, auth buttons) and navigation links into one unified navigation bar
+Removed visual gap: Eliminated unnecessary spacing between header and navigation sections
+
+Layout Restructuring
+
+Restored original button styling: Kept gradient backgrounds, shadows, and hover effects on navigation buttons
+Repositioned navigation buttons: Moved page navigation buttons (Account Details, CV Assistance, Internship Listings) to display underneath the Campus2Career brand name
+Centered brand name: Campus2Career text is centered in the navigation bar
+
+Logo Adjustments
+
+Increased logo size: Changed from 90px to 120px height (later adjusted to 100px)
+Added vertical positioning: Implemented top: 22.5px for logo placement
+Moved auth buttons further from edge: Changed right position from 2rem to 4rem
+
+Responsive Design Implementation (Later Removed)
+
+Initially added responsive behavior for mobile/half-screen views
+Implemented window width detection and dynamic styling
+Later removed all responsive logic per user request
+
+Tagline Addition
+
+Added tagline: "Smarten Your Search. Sharpen Your CV."
+Final positioning: Text displays to the right of the logo in a stacked format (two lines)
+Consistent display: Tagline always shows in the same position regardless of screen size
+
+Final State
+
+Single unified navigation bar with fixed layout
+Logo (100px height) on the left with tagline to its right
+Campus2Career centered
+Navigation buttons below the brand name
+Sign Out/Sign In buttons on the right
+No responsive behavior - same layout on all screen sizes

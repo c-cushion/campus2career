@@ -20,22 +20,20 @@ const LandingPage = ({ toggleAuth }) => {
   };
 
   return (
-    <View>
-      {/* Hero Section with gradient background */}
-      <Flex 
-        direction="column" 
-        justifyContent="center" 
-        alignItems="center"
-        padding="4rem 1rem"
-        width="100%"
+    <View style={{ position: 'relative', overflow: 'hidden' }}>
+      {/* Full page animated background */}
+      <View
         style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
           background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-          position: 'relative',
-          overflow: 'hidden',
-          minHeight: '500px'
+          zIndex: -1
         }}
       >
-        {/* Decorative circles */}
+        {/* Animated bubbles covering entire background */}
         <View
           style={{
             position: 'absolute',
@@ -60,13 +58,75 @@ const LandingPage = ({ toggleAuth }) => {
             animation: 'float 8s ease-in-out infinite reverse'
           }}
         />
+        <View
+          style={{
+            position: 'absolute',
+            top: '40%',
+            left: '10%',
+            width: '250px',
+            height: '250px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.06)',
+            animation: 'float 10s ease-in-out infinite'
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            bottom: '30%',
+            right: '20%',
+            width: '350px',
+            height: '350px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.07)',
+            animation: 'float 12s ease-in-out infinite reverse'
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: '60%',
+            right: '40%',
+            width: '200px',
+            height: '200px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.09)',
+            animation: 'float 15s ease-in-out infinite'
+          }}
+        />
+      </View>
+
+      {/* Hero Section - now transparent to show background */}
+      <Flex 
+        direction="column" 
+        justifyContent="center" 
+        alignItems="center"
+        padding="4rem 1rem 1rem 1rem"
+        width="100%"
+        style={{
+          position: 'relative',
+          minHeight: '500px'
+        }}
+      >
+        {/* Hero content box */}
+        <View
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.1)',
+            backdropFilter: 'blur(20px)',
+            borderRadius: '20px',
+            padding: '3rem 2rem',
+            border: '1px solid rgba(255,255,255,0.2)',
+            boxShadow: '0 10px 40px rgba(0,0,0,0.1)',
+            maxWidth: '900px',
+            width: '100%'
+          }}
+        >
         
         <Flex
           direction="column"
           justifyContent="center"
           alignItems="center"
           width="100%"
-          maxWidth="900px"
           gap="2rem"
           position="relative"
           zIndex="1"
@@ -154,62 +214,80 @@ const LandingPage = ({ toggleAuth }) => {
             </Button>
           </Flex>
         </Flex>
+        </View>
       </Flex>
 
-      {/* How It Works Section with enhanced cards */}
-      <Flex
-        direction="column"
-        justifyContent="center"
-        alignItems="center"
-        padding="5rem 1rem"
-        width="100%"
-        backgroundColor="#F8F9FA"
+      {/* How It Works Section - now transparent to show background */}
+      <View
+        style={{
+          position: 'relative',
+          width: '100%'
+        }}
       >
-        <View textAlign="center" marginBottom="4rem">
-          <Text 
-            fontSize="1rem" 
-            color="#667eea" 
-            fontWeight="bold"
-            textTransform="uppercase"
-            letterSpacing="0.1em"
-            marginBottom="0.5rem"
-          >
-            Simple Process
-          </Text>
-          <Heading 
-            level={2} 
-            textAlign="center"
-            fontSize="2.5rem"
-          >
-            How It Works
-          </Heading>
-        </View>
-
-        <Grid
-          templateColumns={{base: '1fr', medium: 'repeat(3, 1fr)'}}
-          gap="2rem"
+        <Flex
+          direction="column"
+          justifyContent="center"
+          alignItems="center"
+          padding="0 1rem 5rem 1rem"
           width="100%"
-          maxWidth="1200px"
+          style={{
+            position: 'relative',
+            backgroundColor: 'transparent',
+            minHeight: '600px'
+          }}
         >
+          
+          <View textAlign="center" marginBottom="4rem" position="relative" zIndex="2">
+            <Text 
+              fontSize="1rem" 
+              color="rgba(255,255,255,0.9)"
+              fontWeight="bold"
+              textTransform="uppercase"
+              letterSpacing="0.1em"
+              marginBottom="0.5rem"
+            >
+              Simple Process
+            </Text>
+            <Heading 
+              level={2} 
+              textAlign="center"
+              fontSize="2.5rem"
+              style={{ color: 'white' }}
+            >
+              How It Works
+            </Heading>
+          </View>
+
+          <Grid
+            templateColumns={{base: '1fr', medium: 'repeat(3, 1fr)'}}
+            gap="2rem"
+            width="100%"
+            maxWidth="1200px"
+            position="relative"
+            zIndex="2"
+          >
           {/* Step 1 */}
           <Card
             borderRadius="16px"
             padding="2.5rem"
-            backgroundColor="white"
+            backgroundColor="rgba(255,255,255,0.95)"
             style={{
               boxShadow: '0 10px 30px rgba(0,0,0,0.08)',
               transition: 'all 0.3s',
               border: 'none',
               position: 'relative',
-              overflow: 'hidden'
+              overflow: 'hidden',
+              backdropFilter: 'blur(10px)'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-10px)';
               e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,0,0,0.12)';
+              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.98)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
               e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.08)';
+              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.95)';
             }}
           >
             <View
@@ -218,8 +296,9 @@ const LandingPage = ({ toggleAuth }) => {
                 top: '0',
                 left: '0',
                 right: '0',
-                height: '4px',
-                background: 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)'
+                height: '5px',
+                background: 'linear-gradient(90deg, #ffd700 0%, #ff6b6b 100%)',
+                boxShadow: '0 2px 10px rgba(255, 215, 0, 0.5)'
               }}
             />
             <Flex direction="column" alignItems="center" gap="1.5rem">
@@ -250,21 +329,24 @@ const LandingPage = ({ toggleAuth }) => {
           <Card
             borderRadius="16px"
             padding="2.5rem"
-            backgroundColor="white"
+            backgroundColor="rgba(255,255,255,0.95)"
             style={{
               boxShadow: '0 10px 30px rgba(0,0,0,0.08)',
               transition: 'all 0.3s',
               border: 'none',
               position: 'relative',
-              overflow: 'hidden'
+              overflow: 'hidden',
+              backdropFilter: 'blur(10px)'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-10px)';
               e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,0,0,0.12)';
+              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.98)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
               e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.08)';
+              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.95)';
             }}
           >
             <View
@@ -273,8 +355,9 @@ const LandingPage = ({ toggleAuth }) => {
                 top: '0',
                 left: '0',
                 right: '0',
-                height: '4px',
-                background: 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)'
+                height: '5px',
+                background: 'linear-gradient(90deg, #00d2ff 0%, #3a7bd5 100%)',
+                boxShadow: '0 2px 10px rgba(0, 210, 255, 0.5)'
               }}
             />
             <Flex direction="column" alignItems="center" gap="1.5rem">
@@ -305,21 +388,24 @@ const LandingPage = ({ toggleAuth }) => {
           <Card
             borderRadius="16px"
             padding="2.5rem"
-            backgroundColor="white"
+            backgroundColor="rgba(255,255,255,0.95)"
             style={{
               boxShadow: '0 10px 30px rgba(0,0,0,0.08)',
               transition: 'all 0.3s',
               border: 'none',
               position: 'relative',
-              overflow: 'hidden'
+              overflow: 'hidden',
+              backdropFilter: 'blur(10px)'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-10px)';
               e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,0,0,0.12)';
+              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.98)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
               e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.08)';
+              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.95)';
             }}
           >
             <View
@@ -328,8 +414,9 @@ const LandingPage = ({ toggleAuth }) => {
                 top: '0',
                 left: '0',
                 right: '0',
-                height: '4px',
-                background: 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)'
+                height: '5px',
+                background: 'linear-gradient(90deg, #f857a6 0%, #ff5858 100%)',
+                boxShadow: '0 2px 10px rgba(248, 87, 166, 0.5)'
               }}
             />
             <Flex direction="column" alignItems="center" gap="1.5rem">
@@ -356,7 +443,8 @@ const LandingPage = ({ toggleAuth }) => {
             </Flex>
           </Card>
         </Grid>
-      </Flex>
+        </Flex>
+      </View>
 
       <style jsx>{`
         @keyframes float {
