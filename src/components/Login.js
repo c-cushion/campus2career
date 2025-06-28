@@ -15,68 +15,199 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         display: none !important;
       }
       
-      /* Enhanced authenticator styling */
-      .amplify-authenticator {
-        --amplify-colors-background-primary: #ffffff;
-        --amplify-colors-background-secondary: #f8f9fa;
-        --amplify-colors-brand-primary: #667eea;
-        --amplify-colors-brand-primary-hover: #764ba2;
-        --amplify-colors-border-primary: #e0e0e0;
-        --amplify-radii-small: 8px;
-        --amplify-radii-medium: 12px;
-        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-        border-radius: 16px;
-        overflow: hidden;
+      /* COMPLETE RESET - Remove ALL Amplify styling */
+      .amplify-authenticator,
+      .amplify-authenticator *,
+      .amplify-authenticator *::before,
+      .amplify-authenticator *::after {
+        --amplify-colors-background-primary: transparent !important;
+        --amplify-colors-background-secondary: transparent !important;
+        --amplify-colors-background-tertiary: transparent !important;
+        --amplify-colors-border-primary: transparent !important;
+        --amplify-colors-border-secondary: transparent !important;
+        --amplify-colors-border-tertiary: transparent !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
       }
       
-      /* Enhanced input fields */
-      .amplify-input {
-        border-radius: 8px !important;
-        border: 2px solid #e0e0e0 !important;
+      /* Remove padding from all containers */
+      .amplify-authenticator [class*="amplify-"],
+      .amplify-authenticator form,
+      .amplify-authenticator form > div,
+      .amplify-authenticator .amplify-flex,
+      .amplify-authenticator .amplify-field,
+      .amplify-authenticator .amplify-field-group {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+      }
+      
+      /* Only apply custom styling where needed */
+      .amplify-authenticator {
+        --amplify-colors-brand-primary: #667eea;
+        --amplify-colors-brand-primary-hover: #764ba2;
+        --amplify-radii-small: 8px;
+        --amplify-radii-medium: 12px;
+      }
+      
+      /* Target ALL possible container elements */
+      .amplify-authenticator > div,
+      .amplify-authenticator > div > div,
+      .amplify-authenticator > div > div > div,
+      .amplify-tabs,
+      .amplify-tabs__panel,
+      .amplify-card,
+      .amplify-flex,
+      [data-amplify-authenticator],
+      [data-amplify-container],
+      [data-amplify-router],
+      [data-amplify-slot],
+      .amplify-authenticator form,
+      .amplify-authenticator form > div,
+      .amplify-authenticator form > .amplify-flex,
+      .amplify-authenticator [class*="amplify-"] {
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      
+      /* Re-add padding only to the form container */
+      .amplify-authenticator form > .amplify-flex {
+        padding-top: 1rem !important;
+        padding-bottom: 1rem !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+      }
+      
+      /* Force all form field containers to have consistent spacing */
+      .amplify-authenticator [data-amplify-authenticator-signin] .amplify-field,
+      .amplify-authenticator [data-amplify-authenticator-signup] .amplify-field {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+      }
+      
+      /* Enhanced input fields - fixed spacing for ALL input types */
+      .amplify-input,
+      input[type="email"],
+      input[type="text"]:not(.amplify-field-group input),
+      input[name="given_name"],
+      input[name="family_name"],
+      input[name="custom:location"],
+      input[name="username"],
+      input[name="confirmation_code"] {
+        border-radius: 12px !important;
+        border: 3px solid #e0e0e0 !important;
         padding: 0.75rem 1rem !important;
         font-size: 1rem !important;
         transition: all 0.2s !important;
+        height: 52px !important;
+        box-sizing: border-box !important;
+        background-color: white !important;
+        width: 100% !important;
+        margin: 0 !important;
       }
       
-      .amplify-input:focus {
+      .amplify-input:focus,
+      input[type="email"]:focus,
+      input[type="text"]:focus:not(.amplify-field-group input),
+      input[name="given_name"]:focus,
+      input[name="family_name"]:focus,
+      input[name="custom:location"]:focus,
+      input[name="username"]:focus,
+      input[name="confirmation_code"]:focus {
         border-color: #667eea !important;
         box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1) !important;
+        outline: none !important;
+        transform: none !important;
       }
       
-      /* Fix for password field group to remove gaps */
+      /* Fix for password field group - ensure proper alignment */
       .amplify-field-group {
         display: flex !important;
         gap: 0 !important;
+        background: transparent !important;
+        border: none !important;
+        position: relative !important;
+        width: 100% !important;
+        margin: 0 !important;
       }
       
       .amplify-field-group__field-wrapper {
         flex: 1 !important;
+        background: transparent !important;
+        border: none !important;
+        margin: 0 !important;
       }
       
-      /* Fix for password visibility button */
+      /* Password input - with curved internal border */
+      .amplify-field-group input[type="password"],
+      .amplify-field-group input[type="text"] {
+        border-radius: 12px 0 0 12px !important;
+        border: 3px solid #e0e0e0 !important;
+        border-right: 3px solid #e0e0e0 !important;
+        border-top-right-radius: 4px !important;
+        border-bottom-right-radius: 4px !important;
+        padding: 0.75rem 1rem !important;
+        height: 52px !important;
+        box-sizing: border-box !important;
+        font-size: 1rem !important;
+        transition: all 0.2s !important;
+        background-color: white !important;
+        margin: 0 !important;
+        width: 100% !important;
+      }
+      
+      /* Password input focus - with purple border */
+      .amplify-field-group input[type="password"]:focus,
+      .amplify-field-group input[type="text"]:focus {
+        border-color: #667eea !important;
+        border-right-color: #667eea !important;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1) !important;
+        outline: none !important;
+      }
+      
+      /* Show/hide button - with curved internal border */
       .amplify-field__show-password {
         position: relative !important;
-        right: auto !important;
-        top: auto !important;
-        transform: none !important;
-        border: 2px solid #e0e0e0 !important;
-        border-left: none !important;
-        border-radius: 0 8px 8px 0 !important;
+        border: 3px solid #e0e0e0 !important;
+        border-left: 3px solid #e0e0e0 !important;
+        border-top-left-radius: 4px !important;
+        border-bottom-left-radius: 4px !important;
+        border-top-right-radius: 12px !important;
+        border-bottom-right-radius: 12px !important;
         padding: 0.75rem 1rem !important;
-        margin: 0 !important;
         background-color: white !important;
-        height: auto !important;
+        height: 52px !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        margin-left: -3px !important;
+        margin-right: 0 !important;
       }
       
-      /* Round only left corners of password inputs */
-      .amplify-field-group input[type="password"] {
-        border-radius: 8px 0 0 8px !important;
-        border-right: none !important;
-        padding-right: 1rem !important;
+      /* Show/hide button focus when password field is focused - with purple border */
+      .amplify-field-group input[type="password"]:focus + .amplify-field__show-password,
+      .amplify-field-group input[type="text"]:focus + .amplify-field__show-password {
+        border-color: #667eea !important;
+        border-left-color: #667eea !important;
       }
       
+      /* Ensure proper spacing for all fields */
       .amplify-field {
         position: relative !important;
+        background: transparent !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
       }
       
       /* Enhanced buttons */
@@ -101,11 +232,14 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         font-weight: 600 !important;
         color: #333 !important;
         margin-bottom: 0.5rem !important;
+        background: transparent !important;
       }
       
       /* Enhanced form fields container */
       .amplify-flex {
         gap: 1rem !important;
+        background: transparent !important;
+        border: none !important;
       }
       
       /* Enhanced links */
@@ -113,6 +247,7 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         color: #667eea !important;
         font-weight: 500 !important;
         transition: all 0.2s !important;
+        background: transparent !important;
       }
       
       .amplify-button--link:hover {
@@ -124,6 +259,21 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
       .amplify-alert {
         border-radius: 8px !important;
         padding: 1rem !important;
+        background-color: rgba(254, 215, 215, 0.9) !important;
+        border: 1px solid #f56565 !important;
+      }
+
+      /* Float animation for bubbles */
+      @keyframes float {
+        0% {
+          transform: translateY(0px);
+        }
+        50% {
+          transform: translateY(-30px);
+        }
+        100% {
+          transform: translateY(0px);
+        }
       }
     `;
     
@@ -145,11 +295,87 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
 
   return (
     <div style={{ 
+      position: 'relative',
       display: 'flex', 
       flexDirection: 'column', 
       minHeight: '100vh',
-      background: 'linear-gradient(135deg, #f5f7fa 0%, #e9ecef 100%)'
+      overflow: 'hidden'
     }}>
+      {/* Full page animated background */}
+      <div
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          zIndex: -1
+        }}
+      >
+        {/* Animated bubbles covering entire background */}
+        <div
+          style={{
+            position: 'absolute',
+            top: '-100px',
+            left: '-100px',
+            width: '300px',
+            height: '300px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.1)',
+            animation: 'float 6s ease-in-out infinite'
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '-150px',
+            right: '-150px',
+            width: '400px',
+            height: '400px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.08)',
+            animation: 'float 8s ease-in-out infinite reverse'
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            top: '40%',
+            left: '10%',
+            width: '250px',
+            height: '250px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.06)',
+            animation: 'float 10s ease-in-out infinite'
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '30%',
+            right: '20%',
+            width: '350px',
+            height: '350px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.07)',
+            animation: 'float 12s ease-in-out infinite reverse'
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            top: '60%',
+            right: '40%',
+            width: '200px',
+            height: '200px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.09)',
+            animation: 'float 15s ease-in-out infinite'
+          }}
+        />
+      </div>
+
       {/* Enhanced Header with gradient and logo */}
       <div 
         style={{ 
@@ -159,7 +385,8 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
           justifyContent: 'center',
           alignItems: 'center',
           boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-          position: 'relative'
+          position: 'relative',
+          zIndex: 1
         }}
       >
         {/* Logo - Positioned absolutely on the left */}
@@ -214,32 +441,15 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
 
       {/* Enhanced title section with gradient */}
       <div style={{ 
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        background: 'rgba(255,255,255,0.1)',
+        backdropFilter: 'blur(20px)',
         padding: '3rem 1rem',
         textAlign: 'center',
         width: '100%',
         position: 'relative',
-        overflow: 'hidden'
+        overflow: 'hidden',
+        zIndex: 1
       }}>
-        {/* Decorative circles */}
-        <div style={{
-          position: 'absolute',
-          top: '-30px',
-          left: '-30px',
-          width: '100px',
-          height: '100px',
-          borderRadius: '50%',
-          background: 'rgba(255,255,255,0.1)'
-        }} />
-        <div style={{
-          position: 'absolute',
-          bottom: '-40px',
-          right: '-40px',
-          width: '120px',
-          height: '120px',
-          borderRadius: '50%',
-          background: 'rgba(255,255,255,0.08)'
-        }} />
         
         <h1 style={{ 
           fontSize: '2.5rem',
@@ -272,10 +482,12 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         flexDirection: 'column', 
         justifyContent: 'center', 
         alignItems: 'center',
-        padding: '3rem 1rem'
+        padding: '3rem 1rem',
+        position: 'relative',
+        zIndex: 1
       }}>
         <div className="auth-content" style={{
-          maxWidth: '450px',
+          maxWidth: '500px',
           width: '100%',
           position: 'relative'
         }}>
@@ -286,17 +498,25 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
             left: '-2px',
             right: '-2px',
             bottom: '-2px',
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            background: 'linear-gradient(135deg, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.1) 100%)',
             borderRadius: '18px',
             zIndex: -1
           }} />
           
           <div style={{
-            background: 'white',
+            background: 'rgba(255,255,255,0.95)',
             borderRadius: '16px',
-            overflow: 'hidden'
+            overflow: 'hidden',
+            backdropFilter: 'blur(20px)',
+            boxShadow: '0 20px 40px rgba(0,0,0,0.1)',
+            padding: '2rem 3rem 2rem 2rem',
+            border: '3px solid rgba(255,255,255,0.3)'
           }}>
-            <Authenticator
+            <div style={{
+              marginLeft: '-1.25rem',
+              width: 'calc(100% + 3rem)'
+            }}>
+              <Authenticator
               initialState={initialAuthMode === 'signup' ? 'signUp' : 'signIn'}
               components={components}
               hideSignUp={initialAuthMode === 'signin'}
@@ -336,10 +556,11 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
                 setShowAuth(false);
                 return null;
               }}
-            </Authenticator>
+                          </Authenticator>
+            </div>
           </div>
           
-          {/* Enhanced Cancel button */}
+          {/* Enhanced Cancel button - same style as Sign in */}
           <button 
             onClick={() => setShowAuth(false)}
             style={{
@@ -347,7 +568,7 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
               width: '100%',
               marginTop: '1.5rem',
               padding: '0.75rem 2rem',
-              backgroundColor: '#6c757d',
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
               color: 'white',
               border: 'none',
               borderRadius: '25px',
@@ -357,29 +578,29 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
               textAlign: 'center',
               transition: 'all 0.3s',
               position: 'relative',
-              overflow: 'hidden'
+              overflow: 'hidden',
+              boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)'
             }}
             onMouseEnter={(e) => {
-              e.target.style.backgroundColor = '#5a6268';
               e.target.style.transform = 'translateY(-2px)';
-              e.target.style.boxShadow = '0 5px 15px rgba(0,0,0,0.2)';
+              e.target.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
             }}
             onMouseLeave={(e) => {
-              e.target.style.backgroundColor = '#6c757d';
               e.target.style.transform = 'translateY(0)';
-              e.target.style.boxShadow = 'none';
+              e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
             }}
           >
             Cancel
           </button>
           
-          {/* Additional help text */}
+          {/* Additional help text - with translucent background */}
           <p style={{
             textAlign: 'center',
             marginTop: '2rem',
-            color: '#4a5568',
+            color: 'white',
             fontSize: '0.9rem',
-            backgroundColor: 'rgba(255,255,255,0.9)',
+            background: 'rgba(255,255,255,0.1)',
+            backdropFilter: 'blur(20px)',
             padding: '1rem',
             borderRadius: '8px'
           }}>
@@ -399,7 +620,9 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         alignItems: 'center',
         gap: '1rem',
         boxShadow: '0 -2px 10px rgba(0,0,0,0.1)',
-        marginTop: 'auto'
+        marginTop: 'auto',
+        position: 'relative',
+        zIndex: 1
       }}>
         {/* Main Footer Content */}
         <div style={{
