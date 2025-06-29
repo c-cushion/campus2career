@@ -606,3 +606,40 @@ Improved hover effects: Cards lift with enhanced shadows
 Button standardisation: Purple gradient for primary actions, red gradient for destructive actions
 Accessibility: Maintained proper contrast ratios for text readability
 
+Summary of Changes Since Last Changelog
+Landing Page
+
+Updated "Get Started" button: Changed from 8px to 30px border radius for pill-shaped appearance matching the "Learn More" button style
+Removed emoji: Removed the 🚀 rocket emoji from the "Get Started" button text
+
+Login/Sign-up Page
+
+Added loading indicators:
+
+Shows "Signing you in..." when user submits sign-in form
+Shows "Creating your account..." when user submits sign-up form
+Shows "Verifying your email..." when user submits verification code
+Loading screen only appears AFTER user has filled in their details and submitted
+
+
+Loading screen implementation:
+
+Spinning circle animation with purple theme colours
+Semi-transparent overlay with loading message
+"Please wait..." subtext
+Smooth fade transition
+
+
+Fixed visual issues:
+
+Prevented form container from shrinking/resizing during loading
+Added dynamic minimum heights: 500px for sign-in, 650px for sign-up
+Loading overlay stays visible until user is redirected (no premature clearing)
+Maintains consistent container size throughout authentication process
+
+
+User experience improvements:
+
+Loading indicators provide clear feedback about authentication progress
+No jarring visual jumps or container resizing
+Professional loading animation matching the app's purple gradient theme
