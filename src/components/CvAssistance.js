@@ -814,7 +814,7 @@ const CvAssistance = () => {
                 >
                   <Flex direction="column" gap="1.5rem">
                     <Heading level={3} textAlign="center" style={{ color: 'white' }}>
-                      AI Feedback Preview
+                      AI Feedback
                       {isAnalyzing && <Text fontSize="0.8rem" color="rgba(255,255,255,0.6)"> - Analysing...</Text>}
                     </Heading>
                     
