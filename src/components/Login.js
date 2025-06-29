@@ -1,8 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Authenticator, useAuthenticator, View } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 
 const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('');
+
   // Add CSS to hide the specific tabs element and enhance styling
   useEffect(() => {
     // Create a style element
@@ -275,6 +278,16 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
           transform: translateY(0px);
         }
       }
+      
+      /* Loading spinner animation */
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
     `;
     
     // Append the style to the document head
@@ -285,6 +298,49 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
       document.head.removeChild(style);
     };
   }, []);
+
+  // Track form submissions
+  useEffect(() => {
+    const handleSubmit = (e) => {
+      // Check if a form was submitted
+      const form = e.target.closest('form');
+      if (form) {
+        // Check which form is being submitted by looking at the visible fields
+        const emailField = form.querySelector('input[name="username"]');
+        const passwordField = form.querySelector('input[type="password"]');
+        const firstNameField = form.querySelector('input[name="given_name"]');
+        const confirmCodeField = form.querySelector('input[name="confirmation_code"]');
+        
+        // Only show loading if fields have values
+        if (confirmCodeField && confirmCodeField.value) {
+          // This is email verification
+          setIsLoading(true);
+          setLoadingMessage('Verifying your email...');
+        } else if (firstNameField && emailField && passwordField && 
+                   firstNameField.value && emailField.value && passwordField.value) {
+          // This is sign up (has first name field)
+          setIsLoading(true);
+          setLoadingMessage('Creating your account...');
+        } else if (emailField && passwordField && 
+                   emailField.value && passwordField.value && !firstNameField) {
+          // This is sign in (no first name field)
+          setIsLoading(true);
+          setLoadingMessage('Signing you in...');
+        }
+      }
+    };
+
+    // Add event listener for form submissions
+    document.addEventListener('submit', handleSubmit);
+
+    // Clean up
+    return () => {
+      document.removeEventListener('submit', handleSubmit);
+    };
+  }, []);
+
+  // Reset loading state when auth state changes - removed this entirely
+  // The loading screen will stay visible until the component unmounts
 
   // Custom components to display the title with blue background
   const components = {
@@ -527,11 +583,64 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
             backdropFilter: 'blur(20px)',
             boxShadow: '0 20px 40px rgba(0,0,0,0.1)',
             padding: '2rem 3rem 2rem 2rem',
-            border: '3px solid rgba(255,255,255,0.3)'
+            border: '3px solid rgba(255,255,255,0.3)',
+            position: 'relative',
+            minHeight: initialAuthMode === 'signup' ? '650px' : '500px' // Different heights for signin vs signup
           }}>
+            {/* Loading overlay */}
+            {isLoading && (
+              <div style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                background: 'rgba(255,255,255,0.98)',
+                backdropFilter: 'blur(10px)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 10,
+                borderRadius: '16px'
+              }}>
+                {/* Spinner */}
+                <div style={{
+                  width: '50px',
+                  height: '50px',
+                  border: '4px solid rgba(102, 126, 234, 0.2)',
+                  borderTop: '4px solid #667eea',
+                  borderRadius: '50%',
+                  animation: 'spin 1s linear infinite'
+                }} />
+                
+                {/* Loading message */}
+                <p style={{
+                  marginTop: '1.5rem',
+                  fontSize: '1.1rem',
+                  fontWeight: '600',
+                  color: '#667eea',
+                  textAlign: 'center'
+                }}>
+                  {loadingMessage}
+                </p>
+                
+                <p style={{
+                  marginTop: '0.5rem',
+                  fontSize: '0.9rem',
+                  color: 'rgba(102, 126, 234, 0.7)',
+                  textAlign: 'center'
+                }}>
+                  Please wait...
+                </p>
+              </div>
+            )}
+            
             <div style={{
               marginLeft: '-1.25rem',
-              width: 'calc(100% + 3rem)'
+              width: 'calc(100% + 3rem)',
+              opacity: isLoading ? 0 : 1, // Hide form during loading but keep it in DOM
+              transition: 'opacity 0.3s ease'
             }}>
               <Authenticator
               initialState={initialAuthMode === 'signup' ? 'signUp' : 'signIn'}
@@ -569,8 +678,11 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
               }}
             >
               {({ user }) => {
-                setUser(user);
-                setShowAuth(false);
+                if (user) {
+                  setUser(user);
+                  setShowAuth(false);
+                  // Don't clear loading here - let the component unmount naturally
+                }
                 return null;
               }}
                           </Authenticator>
