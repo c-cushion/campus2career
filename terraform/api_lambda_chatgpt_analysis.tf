@@ -25,6 +25,7 @@ module "chatgpt_analysis_api" {
   # Optional: Add environment variables if needed
   environment_variables = {
     S3_BUCKET_NAME = aws_s3_bucket.user_files.id  # Replace with your actual S3 bucket resource
+    CV_ANALYSIS_TABLE_NAME = aws_dynamodb_table.cv_analysis_results.name
   }
 }
 
