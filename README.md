@@ -606,3 +606,38 @@ Improved hover effects: Cards lift with enhanced shadows
 Button standardisation: Purple gradient for primary actions, red gradient for destructive actions
 Accessibility: Maintained proper contrast ratios for text readability
 
+
+# Change Log - CV Analysis DynamoDB Integration
+
+## 29 June 2025
+
+### Database Infrastructure
+
+Created DynamoDB table `cv-analysis-results` with pay-per-request billing to store CV analysis results. The table uses userId as partition key and timestamp as sort key, with 30-day TTL enabled for automatic cleanup.
+
+### Lambda Functions
+
+Modified the existing CV analysis Lambda to automatically store ChatGPT results in DynamoDB after parsing the response into structured sections (Structure, Content, Keywords, Score). Added environment variable `CV_ANALYSIS_TABLE_NAME` to configure the table name.
+
+Created a new Lambda function `get-cv-results` to retrieve stored analyses. This function supports querying for the latest result or all results for a specific file, with results filtered by the authenticated user's ID.
+
+### API Configuration
+
+Deployed new API Gateway endpoint at `/results` with Cognito authentication. The API supports query parameters for filtering by filename, limiting results, and retrieving only the latest analysis.
+
+### IAM Permissions
+
+Configured appropriate read and write permissions for both Lambda functions. Resolved initial permission errors by correcting the IAM role name parsing in Terraform.
+
+### React Integration
+
+Created two API functions for the React application: `getLatestCVResult()` and `getAllCVResultsForFile()`. These follow the existing authentication pattern and are configured in aws-exports.js.
+
+### Issues Resolved
+
+Fixed Lambda dependency errors by ensuring mammoth and other required packages were included in the Lambda layer. Addressed Windows compatibility issues in Terraform by removing Linux-specific commands.
+
+### Result
+
+The CV analysis system now stores all analysis results in DynamoDB, enabling historical tracking and retrieval of scores and feedback. The infrastructure supports future enhancements such as progress tracking and comparative analysis.
+

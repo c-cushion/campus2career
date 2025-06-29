@@ -1,10 +1,99 @@
 const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
 const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
+// ===== NEW IMPORTS FOR DYNAMODB =====
+const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBDocumentClient, PutCommand } = require('@aws-sdk/lib-dynamodb');
+const { v4: uuidv4 } = require('uuid');
+// ===== END NEW IMPORTS =====
+
 const secretsClient = new SecretsManagerClient();
 const s3Client = new S3Client();
+// ===== NEW DYNAMODB CLIENT =====
+const dynamoClient = new DynamoDBClient({});
+const docClient = DynamoDBDocumentClient.from(dynamoClient);
+// ===== END NEW DYNAMODB CLIENT =====
+
 const https = require('https');
 const mammoth = require('mammoth');
 const pdf = require('pdf-parse');
+
+// ===== NEW DYNAMODB FUNCTIONS =====
+// Get table name from environment variable
+const DYNAMODB_TABLE_NAME = process.env.CV_ANALYSIS_TABLE_NAME;
+
+// Function to parse CV analysis sections
+function parseCVAnalysis(analysisText) {
+    const sections = {
+        structure: '',
+        content: '',
+        keywords: '',
+        score: 0
+    };
+    
+    try {
+        const structureMatch = analysisText.match(/STRUCTURE:\s*(.+?)(?=\n\nCONTENT:|$)/s);
+        if (structureMatch) sections.structure = structureMatch[1].trim();
+        
+        const contentMatch = analysisText.match(/CONTENT:\s*(.+?)(?=\n\nKEYWORDS:|$)/s);
+        if (contentMatch) sections.content = contentMatch[1].trim();
+        
+        const keywordsMatch = analysisText.match(/KEYWORDS:\s*(.+?)(?=\n\nSCORE:|$)/s);
+        if (keywordsMatch) sections.keywords = keywordsMatch[1].trim();
+        
+        const scoreMatch = analysisText.match(/SCORE:\s*(\d+)/);
+        if (scoreMatch) sections.score = parseInt(scoreMatch[1]);
+    } catch (error) {
+        console.error('Error parsing CV analysis:', error);
+    }
+    
+    return sections;
+}
+
+// Function to store analysis in DynamoDB
+async function storeInDynamoDB(userId, userEmail, fileName, analysisResult) {
+    // Check if DynamoDB is configured
+    if (!DYNAMODB_TABLE_NAME) {
+        console.log('CV_ANALYSIS_TABLE_NAME not set, skipping DynamoDB storage');
+        return null;
+    }
+    
+    try {
+        const analysis = parseCVAnalysis(analysisResult);
+        const timestamp = Date.now();
+        
+        const item = {
+            userId: userId,
+            timestamp: timestamp,
+            analysisId: uuidv4(),
+            userEmail: userEmail,
+            fileName: fileName,
+            structureFeedback: analysis.structure,
+            contentFeedback: analysis.content,
+            keywordsFeedback: analysis.keywords,
+            score: analysis.score,
+            fullAnalysis: analysisResult,
+            createdAt: new Date(timestamp).toISOString(),
+            ttl: Math.floor(timestamp / 1000) + (30 * 24 * 60 * 60) // 30 days TTL
+        };
+        
+        await docClient.send(new PutCommand({
+            TableName: DYNAMODB_TABLE_NAME,
+            Item: item
+        }));
+        
+        console.log('Successfully stored CV analysis in DynamoDB');
+        return { 
+            analysisId: item.analysisId, 
+            score: item.score,
+            timestamp: item.timestamp 
+        };
+        
+    } catch (error) {
+        console.error('DynamoDB storage error:', error);
+        return null;
+    }
+}
+// ===== END NEW DYNAMODB FUNCTIONS =====
 
 exports.handler = async (event) => {
   console.log('Starting Lambda function');
@@ -193,6 +282,33 @@ exports.handler = async (event) => {
       
       // Call ChatGPT API for CV analysis
       const analysisResult = await analyzeCVWithChatGPT(apiKey, cvContent, fileName);
+
+      // ===== DEBUG LOGGING =====
+      console.log('DynamoDB Debug Info:');
+      console.log('- Table Name from env:', DYNAMODB_TABLE_NAME || 'NOT SET');
+      console.log('- User ID:', userId || 'NOT FOUND');
+      console.log('- User Email:', claims?.email || 'NOT FOUND');
+      console.log('- Claims object:', JSON.stringify(claims, null, 2));
+      // ===== END DEBUG =====
+      
+      // ===== STORE IN DYNAMODB =====
+      let dynamoResult = null;
+      if (userId && DYNAMODB_TABLE_NAME) {
+        console.log('Attempting to store in DynamoDB...');
+        dynamoResult = await storeInDynamoDB(
+          userId,
+          claims.email || 'unknown',
+          fileName,
+          analysisResult
+        );
+        console.log('DynamoDB storage result:', dynamoResult);
+      } else {
+        console.log('Skipping DynamoDB storage - missing userId or table name');
+        console.log('userId:', userId);
+        console.log('DYNAMODB_TABLE_NAME:', DYNAMODB_TABLE_NAME);
+      }
+      // ===== END DYNAMODB STORAGE =====
+
       
       return {
         statusCode: 200,
@@ -200,7 +316,11 @@ exports.handler = async (event) => {
         body: JSON.stringify({ 
           translated: analysisResult, // Keep the same field name for compatibility
           status: "success",
-          fileName: fileName
+          fileName: fileName,
+          // ===== NEW: ADD STORAGE INFO =====
+          stored: dynamoResult ? true : false,
+          storageDetails: dynamoResult
+          // ===== END STORAGE INFO =====
         })
       };
     } catch (error) {
