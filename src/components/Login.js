@@ -386,14 +386,17 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
           alignItems: 'center',
           boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
           position: 'relative',
-          zIndex: 1
+          zIndex: 1,
+          minHeight: '130px'
         }}
       >
-        {/* Logo - Positioned absolutely on the left */}
+        {/* Logo - Exact same as NavigationBar */}
         <div style={{ 
           position: 'absolute', 
           left: '2rem',
+          top: '10px',
           display: 'flex',
+          flexDirection: 'row',
           alignItems: 'center',
           cursor: 'pointer',
           transition: 'transform 0.2s'
@@ -410,11 +413,25 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
             src="/campus2career_logo.png" 
             alt="Campus2Career Logo" 
             style={{ 
-              height: '90px',
+              height: '100px',
               width: 'auto',
               filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.2))'
             }}
           />
+          {/* Tagline - always to the right of logo */}
+          <div style={{
+            color: 'white',
+            marginLeft: '15px',
+            fontSize: '0.85rem',
+            fontWeight: '500',
+            opacity: 0.9,
+            letterSpacing: '0.3px',
+            lineHeight: '1.2',
+            textAlign: 'left'
+          }}>
+            <div>Smarten Your Search.</div>
+            <div>Sharpen Your CV.</div>
+          </div>
         </div>
         
         <span 

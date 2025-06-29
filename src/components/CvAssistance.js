@@ -117,17 +117,20 @@ const CvAssistance = () => {
   
   const handleDragOver = (e) => {
     e.preventDefault();
-    e.currentTarget.style.backgroundColor = '#E3F2FD';
+    e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)';
+    e.currentTarget.style.borderColor = 'rgba(255,255,255,0.5)';
   };
   
   const handleDragLeave = (e) => {
     e.preventDefault();
-    e.currentTarget.style.backgroundColor = '#F8F9FA';
+    e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)';
+    e.currentTarget.style.borderColor = 'rgba(255,255,255,0.3)';
   };
   
   const handleDrop = (e) => {
     e.preventDefault();
-    e.currentTarget.style.backgroundColor = '#F8F9FA';
+    e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)';
+    e.currentTarget.style.borderColor = 'rgba(255,255,255,0.3)';
     if (e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
       if (validateFileType(file)) {
@@ -389,6 +392,22 @@ const CvAssistance = () => {
         isDismissible={true}
         onDismiss={() => setNotification({ show: false, message: '', type: 'info' })}
         marginBottom="1rem"
+        style={{
+          backgroundColor: notification.type === 'success' 
+            ? 'rgba(46, 204, 113, 0.2)' 
+            : notification.type === 'error'
+            ? 'rgba(231, 76, 60, 0.2)'
+            : 'rgba(52, 152, 219, 0.2)',
+          border: `2px solid ${
+            notification.type === 'success' 
+              ? 'rgba(46, 204, 113, 0.5)' 
+              : notification.type === 'error'
+              ? 'rgba(231, 76, 60, 0.5)'
+              : 'rgba(52, 152, 219, 0.5)'
+          }`,
+          color: 'white',
+          borderRadius: '8px'
+        }}
       >
         {notification.message}
       </Alert>
@@ -397,261 +416,517 @@ const CvAssistance = () => {
 
   if (authStatus === "checking") {
     return (
-      <View padding="2rem">
-        <Card borderRadius="8px" padding="2rem">
-          <Heading level={2}>CV Analysis</Heading>
-          <Text color="#647686">Checking authentication...</Text>
-        </Card>
+      <View style={{ position: 'relative', overflow: 'hidden', minHeight: '100vh' }}>
+        {/* Full page animated background */}
+        <View
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            zIndex: -1
+          }}
+        />
+        <View padding="2rem" style={{ position: 'relative', zIndex: 1 }}>
+          <Card 
+            borderRadius="12px" 
+            padding="2rem"
+            style={{
+              background: 'rgba(30, 35, 45, 0.85)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+            }}
+          >
+            <Heading level={2} style={{ color: 'white' }}>CV Analysis</Heading>
+            <Text color="rgba(255,255,255,0.8)">Checking authentication...</Text>
+          </Card>
+        </View>
       </View>
     );
   }
 
   if (authStatus === "unauthenticated") {
     return (
-      <View padding="2rem">
-        <Card borderRadius="8px" padding="2rem">
-          <Heading level={2}>CV Analysis</Heading>
-          <Text color="#647686">Please sign in to access your files.</Text>
-        </Card>
+      <View style={{ position: 'relative', overflow: 'hidden', minHeight: '100vh' }}>
+        {/* Full page animated background */}
+        <View
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            zIndex: -1
+          }}
+        />
+        <View padding="2rem" style={{ position: 'relative', zIndex: 1 }}>
+          <Card 
+            borderRadius="12px" 
+            padding="2rem"
+            style={{
+              background: 'rgba(30, 35, 45, 0.85)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+            }}
+          >
+            <Heading level={2} style={{ color: 'white' }}>CV Analysis</Heading>
+            <Text color="rgba(255,255,255,0.8)">Please sign in to access your files.</Text>
+          </Card>
+        </View>
       </View>
     );
   }
   
   return (
-    <View padding="2rem">
-      {/* Notification area at the top */}
-      {renderNotification()}
-      
-      {/* CV Analysis Section */}
-      <Card borderRadius="8px" padding="2rem">
-        <Flex direction="column" gap="1.5rem">
-          <Heading level={2}>CV Analysis</Heading>
-          <Text color="#647686" fontSize="1.1rem">
-            Upload your CV for AI-powered feedback and optimisation
-          </Text>
-          
-          <Flex 
-            direction={{ base: 'column', large: 'row' }}
-            gap="2rem"
-            marginTop="1rem"
-          >
-            {/* Upload Area */}
-            <Flex direction="column" width={{ base: '100%', large: '50%' }} gap="1.5rem">
-              <Flex
-                direction="column"
-                alignItems="center"
-                justifyContent="center"
-                border="2px dashed #E0E0E0"
-                borderRadius="8px"
-                padding="3rem 1rem"
-                height="200px"
-                gap="1rem"
-                backgroundColor="#F8F9FA"
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                style={{ cursor: 'pointer', transition: 'background-color 0.2s' }}
-                onClick={() => document.getElementById('cv-file-upload').click()}
-              >
-                {!selectedFile ? (
-                  <>
-                    <View
-                      backgroundColor="#E3F2FD"
-                      width="60px"
-                      height="60px"
-                      borderRadius="50%"
-                      display="flex"
-                      justifyContent="center"
-                      alignItems="center"
+    <View style={{ position: 'relative', overflow: 'hidden', minHeight: '100vh' }}>
+      {/* Full page animated background */}
+      <View
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          zIndex: -1
+        }}
+      >
+        {/* Animated bubbles covering entire background */}
+        <View
+          style={{
+            position: 'absolute',
+            top: '-100px',
+            left: '-100px',
+            width: '300px',
+            height: '300px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.1)',
+            animation: 'float 6s ease-in-out infinite'
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            bottom: '-150px',
+            right: '-150px',
+            width: '400px',
+            height: '400px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.08)',
+            animation: 'float 8s ease-in-out infinite reverse'
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: '40%',
+            left: '10%',
+            width: '250px',
+            height: '250px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.06)',
+            animation: 'float 10s ease-in-out infinite'
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            bottom: '30%',
+            right: '20%',
+            width: '350px',
+            height: '350px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.07)',
+            animation: 'float 12s ease-in-out infinite reverse'
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: '60%',
+            right: '40%',
+            width: '200px',
+            height: '200px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.09)',
+            animation: 'float 15s ease-in-out infinite'
+          }}
+        />
+      </View>
+
+      <View padding="2rem" style={{ position: 'relative', zIndex: 1 }}>
+        {/* Notification area at the top */}
+        {renderNotification()}
+        
+        {/* CV Analysis Section */}
+        <Card 
+          borderRadius="12px" 
+          padding="2rem"
+          style={{
+            background: 'rgba(30, 35, 45, 0.85)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+          }}
+        >
+          <Flex direction="column" gap="1.5rem">
+            <Heading level={2} style={{ color: 'white' }}>CV Analysis</Heading>
+            <Text color="rgba(255,255,255,0.8)" fontSize="1.1rem">
+              Upload your CV for AI-powered feedback and optimisation
+            </Text>
+            
+            <Flex 
+              direction={{ base: 'column', large: 'row' }}
+              gap="2rem"
+              marginTop="1rem"
+            >
+              {/* Upload Area */}
+              <Flex direction="column" width={{ base: '100%', large: '50%' }} gap="1.5rem">
+                <Flex
+                  direction="column"
+                  alignItems="center"
+                  justifyContent="center"
+                  border="2px dashed rgba(255,255,255,0.3)"
+                  borderRadius="8px"
+                  padding="3rem 1rem"
+                  height="200px"
+                  gap="1rem"
+                  backgroundColor="rgba(255,255,255,0.05)"
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  style={{ cursor: 'pointer', transition: 'all 0.3s' }}
+                  onClick={() => document.getElementById('cv-file-upload').click()}
+                >
+                  {!selectedFile ? (
+                    <>
+                      <View
+                        backgroundColor="rgba(102, 126, 234, 0.15)"
+                        padding="0.5rem 1rem"
+                        borderRadius="8px"
+                        display="flex"
+                        justifyContent="center"
+                        alignItems="center"
+                        border="2px solid rgba(102, 126, 234, 0.3)"
+                      >
+                        <Text color="#667eea" fontSize="2rem" fontWeight="bold" style={{ lineHeight: '1' }}>+</Text>
+                      </View>
+                      <Text fontSize="1.1rem" fontWeight="bold" color="white">Drag & Drop CV</Text>
+                      <Text color="rgba(255,255,255,0.7)">or click to browse</Text>
+                    </>
+                  ) : (
+                    <>
+                      <View
+                        backgroundColor="rgba(102, 126, 234, 0.15)"
+                        padding="0.5rem 1rem"
+                        borderRadius="8px"
+                        display="flex"
+                        justifyContent="center"
+                        alignItems="center"
+                        border="2px solid rgba(102, 126, 234, 0.3)"
+                      >
+                        <Text color="#667eea" fontSize="2rem" fontWeight="bold" style={{ lineHeight: '1' }}>✓</Text>
+                      </View>
+                      <Text fontSize="1.1rem" fontWeight="bold" color="#667eea">File Selected</Text>
+                      <Text color="rgba(255,255,255,0.7)">{selectedFile.name}</Text>
+                      <Text color="rgba(255,255,255,0.6)" fontSize="0.9rem">
+                        Click to change file
+                      </Text>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    id="cv-file-upload"
+                    accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    style={{ display: 'none' }}
+                    onChange={handleFileChange}
+                  />
+                </Flex>
+                
+                <Button
+                  variation="primary"
+                  size="large"
+                  onClick={handleUploadAndAnalyze}
+                  isDisabled={!selectedFile || isAnalyzing}
+                  isLoading={isAnalyzing}
+                  style={{
+                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '1rem',
+                    fontSize: '1.1rem',
+                    fontWeight: '600',
+                    color: 'white',
+                    transition: 'all 0.3s',
+                    boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)'
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!e.target.disabled) {
+                      e.target.style.transform = 'translateY(-2px)';
+                      e.target.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!e.target.disabled) {
+                      e.target.style.transform = 'translateY(0)';
+                      e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
+                    }
+                  }}
+                >
+                  Upload & Analyse
+                </Button>
+                
+                <Text color="rgba(255,255,255,0.6)" fontSize="0.9rem">
+                  Accepted formats: PDF, DOCX (Max 5MB)
+                </Text>
+                
+                <Heading level={4} marginTop="1rem" style={{ color: 'white' }}>Your Files</Heading>
+                
+                {/* File list with scroll */}
+                <View 
+                style={{ 
+                  height: files.length <= 3 ? 'auto' : undefined,
+                  maxHeight: files.length > 3 ? 'calc(100vh - 600px)' : 'auto',
+                  minHeight: '120px',
+                  overflowY: files.length > 3 ? 'auto' : 'visible',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  backgroundColor: 'rgba(255,255,255,0.05)'
+                }}
+                >
+                  {files.length === 0 ? (
+                    <Card 
+                      borderRadius="0" 
+                      padding="1rem" 
+                      backgroundColor="transparent" 
+                      textAlign="center" 
+                      border="none"
                     >
-                      <Text color="#3498DB" fontSize="1.5rem">+</Text>
-                    </View>
-                    <Text fontSize="1.1rem" fontWeight="bold">Drag & Drop CV</Text>
-                    <Text color="#647686">or click to browse</Text>
-                  </>
-                ) : (
-                  <>
-                    <View
-                      backgroundColor="#2ECC71"
-                      width="60px"
-                      height="60px"
-                      borderRadius="50%"
-                      display="flex"
-                      justifyContent="center"
-                      alignItems="center"
-                    >
-                      <Text color="white" fontSize="1.5rem">✓</Text>
-                    </View>
-                    <Text fontSize="1.1rem" fontWeight="bold" color="#2ECC71">File Selected</Text>
-                    <Text color="#647686">{selectedFile.name}</Text>
-                    <Text color="#647686" fontSize="0.9rem">
-                      Click to change file
-                    </Text>
-                  </>
-                )}
-                <input
-                  type="file"
-                  id="cv-file-upload"
-                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  style={{ display: 'none' }}
-                  onChange={handleFileChange}
-                />
+                      <Text color="rgba(255,255,255,0.6)">No files uploaded yet</Text>
+                    </Card>
+                  ) : (
+                    <Flex direction="column">
+                      {files.map((file, index) => {
+                        const uploadDate = file.lastModified ? new Date(file.lastModified) : null;
+                        const formattedDate = uploadDate ? uploadDate.toLocaleDateString('en-GB', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        }) : 'Unknown';
+                        
+                        return (
+                          <Card 
+                            key={file.key} 
+                            borderRadius="0" 
+                            padding="0.75rem 1rem" 
+                            backgroundColor={index % 2 === 0 ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.07)"}
+                            borderBottom="1px solid rgba(255,255,255,0.1)"
+                          >
+                            <Flex justifyContent="space-between" alignItems="center" gap="0.5rem">
+                              <Flex direction="column" style={{ flex: 1, overflow: 'hidden' }}>
+                                <Text fontWeight="bold" fontSize="0.9rem" color="white" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {file.key.split('/').pop()}
+                                </Text>
+                                <Text color="rgba(255,255,255,0.6)" fontSize="0.75rem">
+                                  {formattedDate}
+                                </Text>
+                              </Flex>
+                              <Flex gap="0.25rem" style={{ flexShrink: 0 }}>
+                                <Button 
+                                  size="small" 
+                                  onClick={() => handleDownloadFile(file.key)}
+                                  style={{
+                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                                    border: 'none',
+                                    color: 'white',
+                                    padding: '0.25rem 0.75rem',
+                                    fontSize: '0.875rem',
+                                    borderRadius: '6px',
+                                    fontWeight: '600',
+                                    transition: 'all 0.3s',
+                                    boxShadow: '0 3px 10px rgba(102, 126, 234, 0.3)'
+                                  }}
+                                  onMouseEnter={(e) => {
+                                    e.target.style.transform = 'translateY(-2px)';
+                                    e.target.style.boxShadow = '0 5px 15px rgba(102, 126, 234, 0.4)';
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.target.style.transform = 'translateY(0)';
+                                    e.target.style.boxShadow = '0 3px 10px rgba(102, 126, 234, 0.3)';
+                                  }}
+                                >
+                                  Download
+                                </Button>
+                                <Button 
+                                  size="small" 
+                                  onClick={() => handleDelete(file.key)}
+                                  style={{
+                                    background: 'linear-gradient(135deg, #e74c3c 0%, #c0392b 100%)',
+                                    border: 'none',
+                                    color: 'white',
+                                    padding: '0.25rem 0.75rem',
+                                    fontSize: '0.875rem',
+                                    borderRadius: '6px',
+                                    fontWeight: '600',
+                                    transition: 'all 0.3s',
+                                    boxShadow: '0 3px 10px rgba(231, 76, 60, 0.3)'
+                                  }}
+                                  onMouseEnter={(e) => {
+                                    e.target.style.transform = 'translateY(-2px)';
+                                    e.target.style.boxShadow = '0 5px 15px rgba(231, 76, 60, 0.4)';
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.target.style.transform = 'translateY(0)';
+                                    e.target.style.boxShadow = '0 3px 10px rgba(231, 76, 60, 0.3)';
+                                  }}
+                                >
+                                  Delete
+                                </Button>
+                              </Flex>
+                            </Flex>
+                          </Card>
+                        );
+                      })}
+                    </Flex>
+                  )}
+                </View>
               </Flex>
               
-              <Button
-                variation="primary"
-                backgroundColor="#3498DB"
-                size="large"
-                onClick={handleUploadAndAnalyze}
-                isDisabled={!selectedFile || isAnalyzing}
-                isLoading={isAnalyzing}
-                color="white"
-              >
-                Upload & Analyse
-              </Button>
-              
-              <Text color="#647686" fontSize="0.9rem">
-                Accepted formats: PDF, DOCX (Max 5MB)
-              </Text>
-              
-              <Heading level={4} marginTop="1rem">Your Files</Heading>
-              
-              {/* File list with scroll */}
-              <View 
-              style={{ 
-                height: files.length <= 3 ? 'auto' : undefined,
-                maxHeight: files.length > 3 ? 'calc(100vh - 600px)' : 'auto',
-                minHeight: '120px',
-                overflowY: files.length > 3 ? 'auto' : 'visible',
-                borderRadius: '8px',
-                border: '1px solid #E0E0E0'
-              }}
-              >
-                {files.length === 0 ? (
-                  <Card borderRadius="0" padding="1rem" backgroundColor="#F8F9FA" textAlign="center" border="none">
-                    <Text color="#647686">No files uploaded yet</Text>
-                  </Card>
-                ) : (
-                  <Flex direction="column">
-                    {files.map((file, index) => {
-                      const uploadDate = file.lastModified ? new Date(file.lastModified) : null;
-                      const formattedDate = uploadDate ? uploadDate.toLocaleDateString('en-GB', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      }) : 'Unknown';
-                      
-                      return (
-                        <Card 
-                          key={file.key} 
-                          borderRadius="0" 
-                          padding="0.75rem 1rem" 
-                          backgroundColor={index % 2 === 0 ? "#FFFFFF" : "#F8F9FA"}
-                          borderBottom="1px solid #E0E0E0"
-                        >
-                          <Flex justifyContent="space-between" alignItems="center" gap="0.5rem">
-                            <Flex direction="column" style={{ flex: 1, overflow: 'hidden' }}>
-                              <Text fontWeight="bold" fontSize="0.9rem" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {file.key.split('/').pop()}
-                              </Text>
-                              <Text color="#647686" fontSize="0.75rem">
-                                {formattedDate}
-                              </Text>
-                            </Flex>
-                            <Flex gap="0.25rem" style={{ flexShrink: 0 }}>
-                              <Button 
-                                size="small" 
-                                onClick={() => handleDownloadFile(file.key)}
-                                backgroundColor="#3498DB"
-                                color="white"
-                                padding="0.25rem 0.75rem"
-                                fontSize="0.875rem"
-                              >
-                                Download
-                              </Button>
-                              <Button 
-                                size="small" 
-                                onClick={() => handleDelete(file.key)}
-                                backgroundColor="#E74C3C"
-                                color="white"
-                                padding="0.25rem 0.75rem"
-                                fontSize="0.875rem"
-                              >
-                                Delete
-                              </Button>
-                            </Flex>
-                          </Flex>
-                        </Card>
-                      );
-                    })}
-                  </Flex>
-                )}
-              </View>
-            </Flex>
-            
-            {/* Feedback Area */}
-            <Flex direction="column" width={{ base: '100%', large: '50%' }} gap="1.5rem">
-              <Card 
-                borderRadius="8px" 
-                padding="2rem"
-                height="100%"
-                backgroundColor="#F8F9FA"
-              >
-                <Flex direction="column" gap="1.5rem">
-                  <Heading level={3} textAlign="center">
-                    AI Feedback Preview
-                    {isAnalyzing && <Text fontSize="0.8rem" color="#647686"> - Analysing...</Text>}
-                  </Heading>
-                  
-                  <Flex direction="column" gap="0.5rem" marginTop="1rem">
-                    <View 
-                      backgroundColor="#E0E0E0" 
-                      height="10px" 
-                      borderRadius="5px"
-                    >
+              {/* Feedback Area */}
+              <Flex direction="column" width={{ base: '100%', large: '50%' }} gap="1.5rem">
+                <Card 
+                  borderRadius="12px" 
+                  padding="2rem"
+                  height="100%"
+                  style={{
+                    background: 'rgba(30, 35, 45, 0.85)',
+                    backdropFilter: 'blur(20px)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+                  }}
+                >
+                  <Flex direction="column" gap="1.5rem">
+                    <Heading level={3} textAlign="center" style={{ color: 'white' }}>
+                      AI Feedback Preview
+                      {isAnalyzing && <Text fontSize="0.8rem" color="rgba(255,255,255,0.6)"> - Analysing...</Text>}
+                    </Heading>
+                    
+                    <Flex direction="column" gap="0.5rem" marginTop="1rem">
                       <View 
-                        backgroundColor="#2ECC71" 
+                        backgroundColor="rgba(255,255,255,0.1)" 
                         height="10px" 
-                        width={`${cvFeedback.score}%`}
                         borderRadius="5px"
-                      />
-                    </View>
-                    <Text fontWeight="bold">ATS Score: {cvFeedback.score}/100</Text>
+                      >
+                        <View 
+                          backgroundColor="#2ECC71" 
+                          height="10px" 
+                          width={`${cvFeedback.score}%`}
+                          borderRadius="5px"
+                          style={{ transition: 'width 0.5s ease-in-out' }}
+                        />
+                      </View>
+                      <Text fontWeight="bold" color="white">ATS Score: {cvFeedback.score}/100</Text>
+                    </Flex>
+                    
+                    {/* Structure Feedback - Styled like CV Tips */}
+                    <Card 
+                      borderRadius="10px" 
+                      padding="1.5rem" 
+                      backgroundColor="rgba(52, 152, 219, 0.15)"
+                      border="1px solid rgba(52, 152, 219, 0.3)"
+                      style={{ transition: 'transform 0.2s' }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'translateX(4px)';
+                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'translateX(0)';
+                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                      }}
+                    >
+                      <Flex direction="column" gap="0.5rem">
+                        <Text color="#67b8ff" fontWeight="bold">Structure:</Text>
+                        <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ whiteSpace: 'pre-line' }}>
+                          {cvFeedback.structure.replace(/\. /g, '.\n\n')}
+                        </Text>
+                      </Flex>
+                    </Card>
+                    
+                    {/* Content Feedback - Styled like CV Tips */}
+                    <Card 
+                      borderRadius="10px" 
+                      padding="1.5rem" 
+                      backgroundColor="rgba(52, 152, 219, 0.15)"
+                      border="1px solid rgba(52, 152, 219, 0.3)"
+                      style={{ transition: 'transform 0.2s' }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'translateX(4px)';
+                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'translateX(0)';
+                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                      }}
+                    >
+                      <Flex direction="column" gap="0.5rem">
+                        <Text color="#67b8ff" fontWeight="bold">Content:</Text>
+                        <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ whiteSpace: 'pre-line' }}>
+                          {cvFeedback.content.replace(/\. /g, '.\n\n')}
+                        </Text>                    
+                      </Flex>
+                    </Card>
+                    
+                    {/* Keywords Feedback - Styled like CV Tips */}
+                    <Card 
+                      borderRadius="10px" 
+                      padding="1.5rem" 
+                      backgroundColor="rgba(52, 152, 219, 0.15)"
+                      border="1px solid rgba(52, 152, 219, 0.3)"
+                      style={{ transition: 'transform 0.2s' }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'translateX(4px)';
+                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'translateX(0)';
+                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                      }}
+                    >
+                      <Flex direction="column" gap="0.5rem">
+                        <Text color="#67b8ff" fontWeight="bold">Keywords:</Text>
+                        <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ whiteSpace: 'pre-line' }}>
+                          {cvFeedback.keywords.replace(/\. /g, '.\n\n')}
+                        </Text>                    
+                      </Flex>
+                    </Card>
                   </Flex>
-                  <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
-                    <Flex direction="column" gap="0.5rem">
-                      <Text fontWeight="bold">Structure:</Text>
-                      <Text color="#647686" textAlign="left" style={{ whiteSpace: 'pre-line' }}>
-                        {cvFeedback.structure.replace(/\. /g, '.\n\n')}
-                      </Text>
-                    </Flex>
-                  </Card>
-                  
-                  <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
-                    <Flex direction="column" gap="0.5rem">
-                      <Text fontWeight="bold">Content:</Text>
-                      <Text color="#647686" textAlign="left" style={{ whiteSpace: 'pre-line' }}>
-                        {cvFeedback.structure.replace(/\. /g, '.\n\n')}
-                      </Text>                    
-                    </Flex>
-                  </Card>
-                  
-                  <Card backgroundColor="#E3F2FD" padding="1rem" borderRadius="8px">
-                    <Flex direction="column" gap="0.5rem">
-                      <Text fontWeight="bold">Keywords:</Text>
-                      <Text color="#647686" textAlign="left" style={{ whiteSpace: 'pre-line' }}>
-                        {cvFeedback.structure.replace(/\. /g, '.\n\n')}
-                      </Text>                    
-                    </Flex>
-                  </Card>
-                </Flex>
-              </Card>
+                </Card>
+              </Flex>
             </Flex>
           </Flex>
-        </Flex>
-      </Card>
+        </Card>
+      </View>
+
+      <style jsx>{`
+        @keyframes float {
+          0% {
+            transform: translateY(0px);
+          }
+          50% {
+            transform: translateY(-30px);
+          }
+          100% {
+            transform: translateY(0px);
+          }
+        }
+      `}</style>
     </View>
   );
 };

@@ -508,7 +508,7 @@ const HomePage = ({ userAttributes  }) => {
               }}
             >
               <Flex direction="column" gap="1.5rem">
-                <Heading level={3} style={{ color: 'white' }}>CV Tips</Heading>
+                <Heading level={3} style={{ color: 'white' }}>AI Feedback</Heading>
                 
                 <Flex direction="column" gap="1rem">
                   {/* Tip 1 */}

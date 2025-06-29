@@ -41,9 +41,12 @@ const NavigationBar = ({ signOut, username, isAuthenticated }) => {
         direction="row" 
         justifyContent="center"
         alignItems="center"
-        padding={isMobile ? "0.6rem 1rem" : "1rem 2rem"}
+        padding={isAuthenticated ? (isMobile ? "0.6rem 1rem" : "1rem 2rem") : "1.5rem 2rem"}
         width="100%"
         position="relative"
+        style={{
+          minHeight: isAuthenticated ? 'auto' : '120px'
+        }}
       >
         {/* Logo - Positioned absolutely on the left */}
         <div style={{ 
