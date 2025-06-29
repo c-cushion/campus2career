@@ -89,233 +89,484 @@ const InternshipListings = () => {
   };
 
   return (
-    <View padding="2rem">
-      {/* Search and Filter Section */}
-      <Card borderRadius="8px" padding="2rem" marginBottom="2rem">
-        <Flex 
-          direction={{ base: 'column', large: 'row' }} 
-          gap="1rem"
-          alignItems="flex-end"
+    <View style={{ position: 'relative', overflow: 'hidden', minHeight: '100vh' }}>
+      {/* Full page animated background */}
+      <View
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          zIndex: -1
+        }}
+      >
+        {/* Animated bubbles covering entire background */}
+        <View
+          style={{
+            position: 'absolute',
+            top: '-100px',
+            left: '-100px',
+            width: '300px',
+            height: '300px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.1)',
+            animation: 'float 6s ease-in-out infinite'
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            bottom: '-150px',
+            right: '-150px',
+            width: '400px',
+            height: '400px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.08)',
+            animation: 'float 8s ease-in-out infinite reverse'
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: '40%',
+            left: '10%',
+            width: '250px',
+            height: '250px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.06)',
+            animation: 'float 10s ease-in-out infinite'
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            bottom: '30%',
+            right: '20%',
+            width: '350px',
+            height: '350px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.07)',
+            animation: 'float 12s ease-in-out infinite reverse'
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: '60%',
+            right: '40%',
+            width: '200px',
+            height: '200px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.09)',
+            animation: 'float 15s ease-in-out infinite'
+          }}
+        />
+      </View>
+
+      <View padding="2rem" style={{ position: 'relative', zIndex: 1 }}>
+        {/* Search and Filter Section */}
+        <Card 
+          borderRadius="12px" 
+          padding="2rem" 
+          marginBottom="2rem"
+          style={{
+            background: 'rgba(30, 35, 45, 0.85)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+          }}
         >
-          <View flex="1">
-            <SearchField
-              label=""
-              placeholder="Search internships..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              size="large"
-              style={{ 
-                backgroundColor: 'white',
-                borderRadius: '8px',
-                border: '2px solid #E0E0E0'
-              }}
-            />
-          </View>
-          
-          <SelectField
-            label=""
-            placeholder="Industry"
-            value={selectedIndustry}
-            onChange={(e) => setSelectedIndustry(e.target.value)}
-            size="large"
-            style={{ 
-              minWidth: '150px',
-              backgroundColor: 'white',
-              borderRadius: '8px',
-              border: '2px solid #E0E0E0'
-            }}
+          <Flex 
+            direction={{ base: 'column', large: 'row' }} 
+            gap="1rem"
+            alignItems="flex-end"
           >
-            <option value="all">All Industries</option>
-            <option value="Technology">Technology</option>
-            <option value="Finance">Finance</option>
-            <option value="Marketing">Marketing</option>
-            <option value="Healthcare">Healthcare</option>
-            <option value="Education">Education</option>
-          </SelectField>
-          
-          <SelectField
-            label=""
-            placeholder="Location"
-            value={selectedLocation}
-            onChange={(e) => setSelectedLocation(e.target.value)}
-            size="large"
-            style={{ 
-              minWidth: '150px',
-              backgroundColor: 'white',
-              borderRadius: '8px',
-              border: '2px solid #E0E0E0'
-            }}
-          >
-            <option value="all">All Locations</option>
-            <option value="London">London</option>
-            <option value="Manchester">Manchester</option>
-            <option value="Birmingham">Birmingham</option>
-            <option value="Leeds">Leeds</option>
-            <option value="Edinburgh">Edinburgh</option>
-          </SelectField>
-        </Flex>
-      </Card>
-
-      {/* Results Count and Sort */}
-      <Flex justifyContent="space-between" alignItems="center" marginBottom="1.5rem">
-        <Heading level={3}>{sortedInternships.length} Internships Found</Heading>
-        
-        <Flex alignItems="center" gap="0.5rem">
-          <Text color="#647686">Sort by:</Text>
-          <Button
-            variation={sortBy === 'relevance' ? 'primary' : 'link'}
-            onClick={() => setSortBy('relevance')}
-            size="small"
-            style={{ 
-              color: sortBy === 'relevance' ? '#3498DB' : '#647686',
-              backgroundColor: 'transparent',
-              textDecoration: 'none',
-              fontWeight: sortBy === 'relevance' ? 'bold' : 'normal'
-            }}
-          >
-            Relevance
-          </Button>
-          <Text color="#E0E0E0">|</Text>
-          <Button
-            variation={sortBy === 'recent' ? 'primary' : 'link'}
-            onClick={() => setSortBy('recent')}
-            size="small"
-            style={{ 
-              color: sortBy === 'recent' ? '#3498DB' : '#647686',
-              backgroundColor: 'transparent',
-              textDecoration: 'none',
-              fontWeight: sortBy === 'recent' ? 'bold' : 'normal'
-            }}
-          >
-            Most Recent
-          </Button>
-        </Flex>
-      </Flex>
-
-      {/* Internship Listings */}
-      <Flex direction="column" gap="1rem">
-        {sortedInternships.map((internship) => (
-          <Card 
-            key={internship.id} 
-            borderRadius="8px" 
-            padding="1.5rem"
-            style={{
-              border: '1px solid #E0E0E0',
-              transition: 'box-shadow 0.2s',
-              cursor: 'pointer'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.1)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.boxShadow = 'none';
-            }}
-          >
-            <Flex alignItems="center" gap="1.5rem">
-              {/* Company Logo Placeholder */}
-              <View
-                backgroundColor="#F0F0F0"
-                width="80px"
-                height="80px"
-                borderRadius="8px"
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-                flexShrink="0"
-              >
-                <Text color="#A0A0A0" fontSize="0.875rem" fontWeight="bold">
-                  LOGO
-                </Text>
-              </View>
-
-              {/* Job Details */}
-              <Flex direction="column" gap="0.5rem" flex="1">
-                <Heading level={4} fontSize="1.25rem">
-                  {internship.title}
-                </Heading>
-                <Text fontSize="1rem" color="#333">
-                  {internship.company}
-                </Text>
-                <Flex gap="0.5rem" alignItems="center" flexWrap="wrap">
-                  <Text color="#647686" fontSize="0.9rem">
-                    {internship.location} ({internship.locationType})
-                  </Text>
-                  <Text color="#647686">•</Text>
-                  <Text color="#647686" fontSize="0.9rem">
-                    {internship.salary}
-                  </Text>
-                  <Text color="#647686">•</Text>
-                  <Text color="#647686" fontSize="0.9rem">
-                    {getPostedText(internship.postedDays)}
-                  </Text>
-                </Flex>
-              </Flex>
-
-              {/* Match Score */}
-              <View
-                width="80px"
-                height="80px"
-                borderRadius="50%"
-                border={`3px solid ${getMatchScoreColor(internship.matchScore)}`}
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-                flexDirection="column"
-                backgroundColor="white"
-                flexShrink="0"
-              >
-                <Text 
-                  fontSize="1.5rem" 
-                  fontWeight="bold" 
-                  color={getMatchScoreColor(internship.matchScore)}
-                >
-                  {internship.matchScore}%
-                </Text>
-                <Text 
-                  fontSize="0.75rem" 
-                  color="#647686"
-                >
-                  Match
-                </Text>
-              </View>
-
-              {/* Apply Button */}
-              <Button
-                variation="primary"
-                backgroundColor="#3498DB"
+            <View flex="1">
+              <SearchField
+                label=""
+                placeholder="Search internships..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 size="large"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  // Handle apply action
-                  console.log(`Applying to ${internship.title} at ${internship.company}`);
+                style={{ 
+                  backgroundColor: 'rgba(255,255,255,0.1)',
+                  borderRadius: '12px',
+                  border: '2px solid rgba(102, 126, 234, 0.3)',
+                  color: 'white'
                 }}
-                style={{
-                  minWidth: '120px',
-                  fontSize: '1rem',
-                  fontWeight: '500'
+              />
+            </View>
+            
+            <SelectField
+              label=""
+              value={selectedIndustry}
+              onChange={(e) => setSelectedIndustry(e.target.value)}
+              size="large"
+              className="custom-select"
+              style={{ 
+                minWidth: '150px',
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                borderRadius: '12px',
+                border: '2px solid rgba(102, 126, 234, 0.3)',
+                cursor: 'pointer',
+                color: 'white'
+              }}
+            >
+              <option value="all">All Industries</option>
+              <option value="Technology">Technology</option>
+              <option value="Finance">Finance</option>
+              <option value="Marketing">Marketing</option>
+              <option value="Healthcare">Healthcare</option>
+              <option value="Education">Education</option>
+            </SelectField>
+            
+            <SelectField
+              label=""
+              value={selectedLocation}
+              onChange={(e) => setSelectedLocation(e.target.value)}
+              size="large"
+              className="custom-select"
+              style={{ 
+                minWidth: '150px',
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                borderRadius: '12px',
+                border: '2px solid rgba(102, 126, 234, 0.3)',
+                cursor: 'pointer',
+                color: 'white'
+              }}
+            >
+              <option value="all">All Locations</option>
+              <option value="London">London</option>
+              <option value="Manchester">Manchester</option>
+              <option value="Birmingham">Birmingham</option>
+              <option value="Leeds">Leeds</option>
+              <option value="Edinburgh">Edinburgh</option>
+            </SelectField>
+          </Flex>
+        </Card>
+
+        {/* Results Count and Sort */}
+        <Flex justifyContent="space-between" alignItems="center" marginBottom="1.5rem">
+          <Heading level={3} style={{ color: 'white' }}>{sortedInternships.length} Internships Found</Heading>
+          
+          <Card
+            borderRadius="8px"
+            padding="0.5rem 1rem"
+            style={{
+              background: 'rgba(30, 35, 45, 0.85)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
+            }}
+          >
+            <Flex alignItems="center" gap="0.75rem">
+              <Text color="rgba(255,255,255,0.8)" fontWeight="600">Sort by:</Text>
+              <Button
+                variation={sortBy === 'relevance' ? 'primary' : 'link'}
+                onClick={() => setSortBy('relevance')}
+                size="small"
+                style={{ 
+                  color: sortBy === 'relevance' ? 'white' : 'rgba(255,255,255,0.6)',
+                  backgroundColor: sortBy === 'relevance' ? 'rgba(102, 126, 234, 0.3)' : 'transparent',
+                  border: sortBy === 'relevance' ? '1px solid rgba(102, 126, 234, 0.5)' : 'none',
+                  textDecoration: 'none',
+                  fontWeight: sortBy === 'relevance' ? 'bold' : 'normal',
+                  borderRadius: '6px',
+                  padding: '0.25rem 0.75rem',
+                  transition: 'all 0.2s'
+                }}
+                onMouseEnter={(e) => {
+                  if (sortBy !== 'relevance') {
+                    e.target.style.backgroundColor = 'rgba(255,255,255,0.1)';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (sortBy !== 'relevance') {
+                    e.target.style.backgroundColor = 'transparent';
+                  }
                 }}
               >
-                Apply Now
+                Relevance
+              </Button>
+              <Text color="rgba(255,255,255,0.3)">|</Text>
+              <Button
+                variation={sortBy === 'recent' ? 'primary' : 'link'}
+                onClick={() => setSortBy('recent')}
+                size="small"
+                style={{ 
+                  color: sortBy === 'recent' ? 'white' : 'rgba(255,255,255,0.6)',
+                  backgroundColor: sortBy === 'recent' ? 'rgba(102, 126, 234, 0.3)' : 'transparent',
+                  border: sortBy === 'recent' ? '1px solid rgba(102, 126, 234, 0.5)' : 'none',
+                  textDecoration: 'none',
+                  fontWeight: sortBy === 'recent' ? 'bold' : 'normal',
+                  borderRadius: '6px',
+                  padding: '0.25rem 0.75rem',
+                  transition: 'all 0.2s'
+                }}
+                onMouseEnter={(e) => {
+                  if (sortBy !== 'recent') {
+                    e.target.style.backgroundColor = 'rgba(255,255,255,0.1)';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (sortBy !== 'recent') {
+                    e.target.style.backgroundColor = 'transparent';
+                  }
+                }}
+              >
+                Most Recent
               </Button>
             </Flex>
           </Card>
-        ))}
-      </Flex>
+        </Flex>
 
-      {/* Empty State */}
-      {sortedInternships.length === 0 && (
-        <Card 
-          borderRadius="8px" 
-          padding="3rem"
-          textAlign="center"
-          backgroundColor="#F8F9FA"
-        >
-          <Heading level={4} marginBottom="1rem">No internships found</Heading>
-          <Text color="#647686">
-            Try adjusting your search filters or browse all available internships
-          </Text>
-        </Card>
-      )}
+        {/* Internship Listings */}
+        <Flex direction="column" gap="1rem">
+          {sortedInternships.map((internship) => (
+            <Card 
+              key={internship.id} 
+              borderRadius="12px" 
+              padding="1.5rem"
+              style={{
+                background: 'rgba(30, 35, 45, 0.85)',
+                backdropFilter: 'blur(20px)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+                transition: 'all 0.3s',
+                cursor: 'pointer',
+                position: 'relative',
+                overflow: 'hidden'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 15px 40px rgba(0,0,0,0.4)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
+              }}
+            >
+              {/* Match score indicator bar */}
+              <View 
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '4px',
+                  height: '100%',
+                  backgroundColor: getMatchScoreColor(internship.matchScore)
+                }}
+              />
+              
+              <Flex alignItems="center" gap="1.5rem">
+                {/* Company Logo Placeholder */}
+                <View
+                  backgroundColor="rgba(255,255,255,0.1)"
+                  width="80px"
+                  height="80px"
+                  borderRadius="8px"
+                  display="flex"
+                  alignItems="center"
+                  justifyContent="center"
+                  flexShrink="0"
+                  border="1px solid rgba(255,255,255,0.2)"
+                >
+                  <Text color="rgba(255,255,255,0.5)" fontSize="0.875rem" fontWeight="bold">
+                    LOGO
+                  </Text>
+                </View>
+
+                {/* Job Details */}
+                <Flex direction="column" gap="0.5rem" flex="1">
+                  <Heading level={4} fontSize="1.25rem" style={{ color: 'white' }}>
+                    {internship.title}
+                  </Heading>
+                  <Text fontSize="1rem" color="rgba(255,255,255,0.9)">
+                    {internship.company}
+                  </Text>
+                  <Flex gap="0.5rem" alignItems="center" flexWrap="wrap">
+                    <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
+                      {internship.location} ({internship.locationType})
+                    </Text>
+                    <Text color="rgba(255,255,255,0.5)">•</Text>
+                    <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
+                      {internship.salary}
+                    </Text>
+                    <Text color="rgba(255,255,255,0.5)">•</Text>
+                    <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
+                      {getPostedText(internship.postedDays)}
+                    </Text>
+                  </Flex>
+                </Flex>
+
+                {/* Match Score */}
+                <Flex 
+                  justifyContent="center"
+                  alignItems="center"
+                  backgroundColor={`${getMatchScoreColor(internship.matchScore)}15`}
+                  width="60px"
+                  height="60px"
+                  borderRadius="50%"
+                  border={`2px solid ${getMatchScoreColor(internship.matchScore)}`}
+                  flexDirection="column"
+                  flexShrink="0"
+                >
+                  <Text 
+                    fontSize="1.25rem" 
+                    fontWeight="bold" 
+                    color={getMatchScoreColor(internship.matchScore)}
+                  >
+                    {internship.matchScore}%
+                  </Text>
+                </Flex>
+
+                {/* Apply Button */}
+                <Button
+                  variation="primary"
+                  size="large"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    // Handle apply action
+                    console.log(`Applying to ${internship.title} at ${internship.company}`);
+                  }}
+                  style={{
+                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    border: 'none',
+                    minWidth: '120px',
+                    fontSize: '1rem',
+                    fontWeight: '600',
+                    color: 'white',
+                    borderRadius: '8px',
+                    transition: 'all 0.3s',
+                    boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.target.style.transform = 'translateY(-2px)';
+                    e.target.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.target.style.transform = 'translateY(0)';
+                    e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
+                  }}
+                >
+                  Apply Now
+                </Button>
+              </Flex>
+            </Card>
+          ))}
+        </Flex>
+
+        {/* Empty State */}
+        {sortedInternships.length === 0 && (
+          <Card 
+            borderRadius="12px" 
+            padding="3rem"
+            textAlign="center"
+            style={{
+              background: 'rgba(30, 35, 45, 0.85)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+            }}
+          >
+            <Heading level={4} marginBottom="1rem" style={{ color: 'white' }}>No internships found</Heading>
+            <Text color="rgba(255,255,255,0.7)">
+              Try adjusting your search filters or browse all available internships
+            </Text>
+          </Card>
+        )}
+      </View>
+
+      <style jsx>{`
+        @keyframes float {
+          0% {
+            transform: translateY(0px);
+          }
+          50% {
+            transform: translateY(-30px);
+          }
+          100% {
+            transform: translateY(0px);
+          }
+        }
+        
+        /* Hide the built-in search button in SearchField */
+        .amplify-searchfield__search-button,
+        .amplify-searchfield button,
+        .amplify-searchfield__search,
+        button[type="submit"] {
+          display: none !important;
+          visibility: hidden !important;
+          width: 0 !important;
+          height: 0 !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          border: none !important;
+        }
+        
+        /* Remove any default Amplify SearchField styling */
+        .amplify-searchfield {
+          background: transparent !important;
+        }
+        
+        .amplify-searchfield__input {
+          background-color: rgba(255,255,255,0.1) !important;
+          border: 2px solid rgba(102, 126, 234, 0.3) !important;
+          border-radius: 12px !important;
+          color: white !important;
+          padding-right: 1rem !important;
+        }
+        
+        /* Hide any search icons */
+        .amplify-searchfield svg,
+        .amplify-searchfield__search-icon {
+          display: none !important;
+        }
+        
+        /* Custom dropdown styling */
+        .custom-select option {
+          background-color: rgba(30, 35, 45, 0.95);
+          color: white;
+          padding: 0.5rem;
+          border: 2px solid rgba(102, 126, 234, 0.3);
+        }
+        
+        .custom-select option:hover,
+        .custom-select option:focus {
+          background-color: rgba(102, 126, 234, 0.2);
+          outline: none;
+        }
+        
+        /* Style the dropdown container */
+        select.custom-select {
+          -webkit-appearance: none;
+          -moz-appearance: none;
+          appearance: none;
+        }
+        
+        /* For Firefox */
+        @-moz-document url-prefix() {
+          .custom-select {
+            background-color: rgba(255,255,255,0.1) !important;
+          }
+          .custom-select option {
+            background-color: rgba(30, 35, 45, 0.95) !important;
+            border-radius: 8px !important;
+          }
+        }
+        
+        /* Search field placeholder color */
+        input[type="search"]::placeholder {
+          color: rgba(255, 255, 255, 0.5);
+        }
+        
+        /* Search field text color */
+        input[type="search"] {
+          color: white;
+        }
+      `}</style>
     </View>
   );
 };

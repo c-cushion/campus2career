@@ -108,15 +108,15 @@ const LandingPage = ({ toggleAuth }) => {
           minHeight: '500px'
         }}
       >
-        {/* Hero content box */}
+        {/* Hero content box - Updated to dark theme */}
         <View
           style={{
-            backgroundColor: 'rgba(255,255,255,0.1)',
+            background: 'rgba(30, 35, 45, 0.85)',
             backdropFilter: 'blur(20px)',
             borderRadius: '20px',
             padding: '3rem 2rem',
-            border: '1px solid rgba(255,255,255,0.2)',
-            boxShadow: '0 10px 40px rgba(0,0,0,0.1)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
             maxWidth: '900px',
             width: '100%'
           }}
@@ -166,26 +166,26 @@ const LandingPage = ({ toggleAuth }) => {
               size="large"
               onClick={handleGetStarted}
               style={{
-                backgroundColor: 'white',
-                color: '#667eea',
-                fontSize: '1.2rem',
-                padding: '1rem 2.5rem',
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                border: 'none',
                 borderRadius: '30px',
+                padding: '1rem 2.5rem',
+                fontSize: '1.2rem',
                 fontWeight: '600',
-                boxShadow: '0 10px 30px rgba(0,0,0,0.2)',
+                color: 'white',
                 transition: 'all 0.3s',
-                border: 'none'
+                boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)'
               }}
               onMouseEnter={(e) => {
-                e.target.style.transform = 'translateY(-3px)';
-                e.target.style.boxShadow = '0 15px 40px rgba(0,0,0,0.3)';
+                e.target.style.transform = 'translateY(-2px)';
+                e.target.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
               }}
               onMouseLeave={(e) => {
                 e.target.style.transform = 'translateY(0)';
-                e.target.style.boxShadow = '0 10px 30px rgba(0,0,0,0.2)';
+                e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
               }}
             >
-              🚀 Get Started
+              Get Started
             </Button>
             
             <Button
@@ -266,28 +266,26 @@ const LandingPage = ({ toggleAuth }) => {
             position="relative"
             zIndex="2"
           >
-          {/* Step 1 */}
+          {/* Step 1 - Updated to dark theme */}
           <Card
             borderRadius="16px"
             padding="2.5rem"
-            backgroundColor="rgba(255,255,255,0.95)"
             style={{
-              boxShadow: '0 10px 30px rgba(0,0,0,0.08)',
+              background: 'rgba(30, 35, 45, 0.85)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
               transition: 'all 0.3s',
-              border: 'none',
               position: 'relative',
-              overflow: 'hidden',
-              backdropFilter: 'blur(10px)'
+              overflow: 'hidden'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-10px)';
-              e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,0,0,0.12)';
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.98)';
+              e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,0,0,0.4)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.08)';
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.95)';
+              e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
             }}
           >
             <View
@@ -316,37 +314,35 @@ const LandingPage = ({ toggleAuth }) => {
               >
                 <Text color="white" fontSize="2.5rem">📄</Text>
               </View>
-              <Heading level={4} textAlign="center" fontSize="1.5rem">
+              <Heading level={4} textAlign="center" fontSize="1.5rem" style={{ color: 'white' }}>
                 Upload Your CV
               </Heading>
-              <Text textAlign="center" color="#647686" lineHeight="1.6">
+              <Text textAlign="center" color="rgba(255,255,255,0.7)" lineHeight="1.6">
                 Get instant AI-powered feedback and improvement tips to optimise your CV
               </Text>
             </Flex>
           </Card>
 
-          {/* Step 2 */}
+          {/* Step 2 - Updated to dark theme */}
           <Card
             borderRadius="16px"
             padding="2.5rem"
-            backgroundColor="rgba(255,255,255,0.95)"
             style={{
-              boxShadow: '0 10px 30px rgba(0,0,0,0.08)',
+              background: 'rgba(30, 35, 45, 0.85)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
               transition: 'all 0.3s',
-              border: 'none',
               position: 'relative',
-              overflow: 'hidden',
-              backdropFilter: 'blur(10px)'
+              overflow: 'hidden'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-10px)';
-              e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,0,0,0.12)';
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.98)';
+              e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,0,0,0.4)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.08)';
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.95)';
+              e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
             }}
           >
             <View
@@ -375,37 +371,35 @@ const LandingPage = ({ toggleAuth }) => {
               >
                 <Text color="white" fontSize="2.5rem">🔍</Text>
               </View>
-              <Heading level={4} textAlign="center" fontSize="1.5rem">
+              <Heading level={4} textAlign="center" fontSize="1.5rem" style={{ color: 'white' }}>
                 Discover Internships
               </Heading>
-              <Text textAlign="center" color="#647686" lineHeight="1.6">
+              <Text textAlign="center" color="rgba(255,255,255,0.7)" lineHeight="1.6">
                 Browse personalised internship matches based on your skills and preferences
               </Text>
             </Flex>
           </Card>
 
-          {/* Step 3 */}
+          {/* Step 3 - Updated to dark theme */}
           <Card
             borderRadius="16px"
             padding="2.5rem"
-            backgroundColor="rgba(255,255,255,0.95)"
             style={{
-              boxShadow: '0 10px 30px rgba(0,0,0,0.08)',
+              background: 'rgba(30, 35, 45, 0.85)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
               transition: 'all 0.3s',
-              border: 'none',
               position: 'relative',
-              overflow: 'hidden',
-              backdropFilter: 'blur(10px)'
+              overflow: 'hidden'
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-10px)';
-              e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,0,0,0.12)';
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.98)';
+              e.currentTarget.style.boxShadow = '0 20px 40px rgba(0,0,0,0.4)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.08)';
-              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.95)';
+              e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
             }}
           >
             <View
@@ -434,10 +428,10 @@ const LandingPage = ({ toggleAuth }) => {
               >
                 <Text color="white" fontSize="2.5rem">✨</Text>
               </View>
-              <Heading level={4} textAlign="center" fontSize="1.5rem">
+              <Heading level={4} textAlign="center" fontSize="1.5rem" style={{ color: 'white' }}>
                 Apply With Ease
               </Heading>
-              <Text textAlign="center" color="#647686" lineHeight="1.6">
+              <Text textAlign="center" color="rgba(255,255,255,0.7)" lineHeight="1.6">
                 One-click applications to your top-matched roles with optimised CVs
               </Text>
             </Flex>

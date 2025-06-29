@@ -72,129 +72,6 @@ This section has moved here: [https://facebook.github.io/create-react-app/docs/t
 
 LATEST UPDATES 
 
-30/3/2025
-
-Key Changes Implemented in Our AWS Infrastructure
-
-Created a modular structure for Lambda/API Gateway deployment:
-
-Developed an api-lambda module to package Lambda function and API Gateway together
-Used naming variables to avoid resource naming conflicts
-
-
-Implemented user authentication:
-
-Secured API Gateway with Cognito User Pool authorizer
-Configured Lambda to verify and extract user claims
-Added authorization checks that prevent unauthenticated API access
-
-
-Implemented unique resource naming:
-
-Added random suffix to resource names to prevent naming collisions
-Separated internal resource names from API endpoint paths
-
-
-Addressed AWS resource dependencies:
-
-Fixed deprecated stage_name in API Gateway deployment
-Added proper AWS API Gateway stage resource
-
-
-Created secrets management solution:
-
-Developed a separate module for AWS Secrets Manager
-Implemented secure secret creation without storing values in code
-Configured IAM policies for Lambda to access secrets
-
-
-Solved Lambda code update issues:
-
-Implemented Lambda versioning with publish = true
-Used description with timestamp to force updates
-
-
-Enhanced VPC connectivity for Lambda:
-
-Added VPC endpoint for Secrets Manager
-Configured security groups for proper service access
-
-
-Implemented proper Lambda code bundling:
-
-Created proper Node.js project structure with dependencies
-Bundled AWS SDK v3 with Lambda code
-Configured Lambda to access Secrets Manager from within VPC
-
-
-Added security features:
-
-Implemented separate security groups for Lambda functions
-Used IAM role with least privilege principles
-Configured CORS headers for API Gateway
-Ensured APIs require valid authentication tokens
-
-
-Improved deployment workflow:
-
-Organized resource outputs for cross-module references
-Created clean directory structure for Lambda code
-
-
-01/4/2025
-
-Added text-to-French translation functionality to existing AWS Lambda function
-Updated Lambda code to call OpenAI API for translation with error handling
-Modified API Gateway configuration to support POST requests with Cognito authentication
-Updated Terraform code to include new API Gateway POST method and proper CORS settings
-Increased Lambda timeout to handle OpenAI API calls
-Fixed deployment issues to ensure new API endpoints are properly published
-Created a React UI component with text input for translation requests
-Implemented detailed error handling and debugging for the Lambda and React application
-Added Lambda permissions for Secrets Manager to securely access OpenAI API keys
-
-
-05/04/2025
-
-Added lambda to cognito that will create a folder in a specific s3 bucket linked to the user when creating account
-the bucket is locked down to that user using a specifly permissions policy
-the data in the folder is encrypted via aws KMS
-
-challenge faced is that the terraform had a script run to attached a lambda to cognito that would create a folder in s3 for the new user
-this script it was found after a few hours was overwriting other cognito configuration that then woudl not allow new users to be created
-after debugging by looking in the logs and running commands manually
-
-
-13/04/2025
-
-Added a new LandingPage to your Campus2Career web app that matches the design from your reference image
-Created a separate Footer component to appear consistently across all pages
-Modified the NavigationBar component to center the Campus2Career text
-Updated the App.js file to include the Footer component and handle authentication state
-Made the "Get Started" button trigger the sign-up authentication flow
-Made the Campus2Career text in the login screen clickable to cancel the authentication process
-Fixed issues with the Amplify Authenticator to hide the tab navigation between Sign In and Create Account modes
-Added CSS to target and hide the specific tab list element while keeping the form fields visible
-Added a light blue background bar behind the authentication screen title for better visual design
-Ensured consistent styling between the login/signup screens and the main application
-Implemented conditional rendering based on authentication state throughout the app
-Added proper user flow navigation between screens with cancel buttons and navigation handlers
-
-27/04/2025
-
-Components Developed
-1. Dashboard/HomepageLoggedIn
-Created a personalized homepage for authenticated users. Displays user's name, CV score, activity metrics (applications, CV uploads, saved jobs). Shows recommended internships with match percentages. Provides CV improvement tips. Features a responsive layout with mobile and desktop views.
-
-2. CvAssistance
-Built a CV analysis tool that allows users to upload their CV for AI-powered feedback. Includes drag & drop file upload functionality. Displays AI feedback including structure, content, and keyword recommendations. Shows CV score with visual progress indicator. Lists recently uploaded documents with status.
-
-Routing Setup
-Configured React Router with appropriate routes. The root path shows landing page for visitors and dashboard for logged-in users. The CV assistance path provides access to the CV analysis tool. Account details path leads to user profile management. Added several other protected routes for authenticated users.
-
-User Authentication Flow
-Set up conditional rendering to show appropriate UI based on login state. Added functionality to access and display user's given_name from Cognito. Integrated sign-out capability throughout the application.
-
 11/06/2025
 
 I've updated the header bar color to #2e3a46. Here's a summary of what you've done in this chat:
@@ -663,3 +540,69 @@ Campus2Career centered
 Navigation buttons below the brand name
 Sign Out/Sign In buttons on the right
 No responsive behavior - same layout on all screen sizes
+
+29/06/2025
+UI/UX Updates Changelog
+Navigation Bar
+
+Enhanced landing page header: Increased navigation bar height to 140px (customisable) when not authenticated to better accommodate the logo
+Added conditional sizing: Navigation bar now adapts size based on authentication state
+
+Login Page
+
+Unified branding: Updated login page to use the exact same logo layout as NavigationBar (100px height, consistent positioning)
+Added tagline: Included "Smarten Your Search. Sharpen Your CV." tagline matching main navigation
+
+Account Details/User Profile Page
+
+Dark theme implementation: Added animated purple gradient background with floating bubbles
+Card redesign: All cards now use dark semi-transparent style with backdrop blur
+Improved readability: Changed delete account section text from red to white for better contrast
+Removed emojis: Cleaned up all emoji usage throughout the page
+Danger zone styling: Red-tinted background with clear visual warning indicators
+
+CV Assistance Page
+
+Consistent theming: Added animated background matching other pages
+AI feedback styling: Styled to match homepage CV Tips (blue containers with dark boxes)
+Upload area improvements:
+
+Fixed centring issues for plus and tick icons
+Replaced circular ovals with rounded rectangle boxes
+Updated button styles (purple gradient for upload/download, red gradient for delete)
+
+
+Alert notifications: Dark semi-transparent backgrounds with coloured borders for better readability
+
+Internship Listings Page
+
+Dark theme application: Implemented consistent dark theme with animated background
+Search bar redesign:
+
+Removed unnecessary search button (instant search on type)
+Extended search bar to full width
+Dark semi-transparent backgrounds for all inputs
+
+
+Filter improvements:
+
+Sort buttons in dedicated dark container
+Removed placeholder options from dropdowns
+Enhanced dropdown styling where browser-supported
+
+
+Card styling: Dark theme with hover effects and match score indicators
+
+Landing Page
+
+Dark theme consistency: Updated all white boxes to use same dark colour scheme (rgba(30, 35, 45, 0.85))
+Unified design: Hero section and step cards now match the dark theme of authenticated pages
+
+Global Improvements
+
+Consistent colour scheme: Purple gradient backgrounds with floating animation effects
+Enhanced contrast: White text on dark backgrounds throughout
+Improved hover effects: Cards lift with enhanced shadows
+Button standardisation: Purple gradient for primary actions, red gradient for destructive actions
+Accessibility: Maintained proper contrast ratios for text readability
+
