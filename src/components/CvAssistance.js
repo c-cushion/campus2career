@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   Alert,
+  Loader
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 import { uploadData, downloadData, list, remove } from 'aws-amplify/storage';
@@ -16,10 +17,12 @@ import awsConfig from '../aws-exports';
 const CvAssistance = () => {
   // CV Analysis state
   const [selectedFile, setSelectedFile] = useState(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isAnalysing, setIsAnalysing] = useState(false);
   
   // File Manager state
   const [files, setFiles] = useState([]);
+  const [fileScores, setFileScores] = useState({});
+  const [fileErrors, setFileErrors] = useState({});
   const [authStatus, setAuthStatus] = useState("checking");
   const [notification, setNotification] = useState({ show: false, message: '', type: 'info' });
   
@@ -32,6 +35,7 @@ const CvAssistance = () => {
   });
   
   const API_NAME = 'chatgpt_analysis';
+  const CV_RESULTS_API_NAME = 'cv_analysis_results';
   
   useEffect(() => {
     // Check authentication status first
@@ -74,9 +78,56 @@ const CvAssistance = () => {
 
       console.log('Files listed:', result);
       setFiles(result.items || []);
+      
+      // Fetch scores for all files
+      await fetchScoresForFiles(result.items || []);
     } catch (error) {
       console.error('Error listing files:', error);
       showNotification('Failed to refresh file list: ' + error.message, 'error');
+    }
+  }
+  
+  // Fetch scores for all files from the CV results API
+  async function fetchScoresForFiles(fileList) {
+    try {
+      const session = await fetchAuthSession();
+      const idToken = session.tokens?.idToken;
+      
+      if (!idToken) return;
+      
+      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
+        api => api.name === CV_RESULTS_API_NAME
+      );
+      
+      if (!apiConfig) return;
+      
+      const scores = {};
+      
+      // Fetch all results (not just latest)
+      const apiEndpoint = `${apiConfig.endpoint}/results?limit=50`;
+      
+      const response = await fetch(apiEndpoint, {
+        method: 'GET',
+        headers: {
+          'Authorization': idToken.toString(),
+          'Content-Type': 'application/json',
+        }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        
+        if (data.success && data.results) {
+          // Map scores by filename
+          data.results.forEach(result => {
+            scores[result.fileName] = result.score;
+          });
+        }
+      }
+      
+      setFileScores(scores);
+    } catch (error) {
+      console.error('Error fetching file scores:', error);
     }
   }
   
@@ -142,9 +193,12 @@ const CvAssistance = () => {
   const handleUploadAndAnalyze = async () => {
     if (!selectedFile) return;
     
+    let fileUploaded = false;
+    const fileName = selectedFile.name;
+    
     try {
-      setIsAnalyzing(true);
-      showNotification(`Uploading ${selectedFile.name}...`, 'info');
+      setIsAnalysing(true);
+      showNotification(`Uploading ${fileName}...`, 'info');
       
       // Get the identity ID and bucket name
       const session = await fetchAuthSession();
@@ -157,7 +211,7 @@ const CvAssistance = () => {
       
       // First upload the file to S3
       const uploadResult = await uploadData({
-        key: selectedFile.name,
+        key: fileName,
         data: selectedFile,
         options: {
           accessLevel: 'private',
@@ -165,34 +219,54 @@ const CvAssistance = () => {
         }
       });
       
+      fileUploaded = true;
+      
       // Construct the S3 URI
-      const s3Key = `private/${identityId}/${selectedFile.name}`;
+      const s3Key = `private/${identityId}/${fileName}`;
       const s3Uri = `s3://${bucketName}/${s3Key}`;
       
       console.log('File uploaded to:', s3Uri);
-      showNotification(`${selectedFile.name} uploaded. Analysing...`, 'info');
+      showNotification(`${fileName} uploaded successfully. Analysing...`, 'info');
       
       // Wait a moment to ensure S3 consistency
       await new Promise(resolve => setTimeout(resolve, 1000));
       
       // Now send S3 URI to Lambda for analysis
-      await analyzeCVWithChatGPT(s3Uri, selectedFile.name);
+      await analyseCVWithChatGPT(s3Uri, fileName);
       
       // Clear the selected file
-      const currentFileName = selectedFile.name;
       setSelectedFile(null);
       
       // Clear the file input
       const fileInput = document.getElementById('cv-file-upload');
       if (fileInput) fileInput.value = '';
       
-      // Refresh the file list
+      // Refresh the file list and scores
       await listFiles();
       
-      showNotification(`${currentFileName} analysed successfully!`, 'success');
+      // Only show success if we actually got a score
+      if (cvFeedback.score > 0) {
+        showNotification(`${fileName} uploaded and analysed successfully!`, 'success');
+      }
     } catch (error) {
       console.error('Error:', error);
-      showNotification('Failed to process CV: ' + error.message, 'error');
+      
+      if (!fileUploaded) {
+        // Upload failed
+        showNotification(`Failed to upload ${fileName}: ${error.message}`, 'error');
+      } else {
+        // Upload succeeded but analysis failed
+        showNotification(`${fileName} uploaded successfully but analysis failed. Please try analysing again.`, 'error');
+        
+        // Track the analysis failure
+        setFileErrors(prev => ({
+          ...prev,
+          [fileName]: 'Analysis failed - please try re-uploading'
+        }));
+        
+        // Still refresh the file list since upload succeeded
+        await listFiles();
+      }
       
       // Reset feedback on error
       setCvFeedback({
@@ -202,11 +276,11 @@ const CvAssistance = () => {
         score: 0
       });
     } finally {
-      setIsAnalyzing(false);
+      setIsAnalysing(false);
     }
   };
   
-  const analyzeCVWithChatGPT = async (s3Uri, fileName) => {
+  const analyseCVWithChatGPT = async (s3Uri, fileName) => {
     try {
       // Get the current auth session to extract the token
       const session = await fetchAuthSession();
@@ -260,7 +334,7 @@ const CvAssistance = () => {
       
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || `HTTP error! Status: ${response.status}`);
+        throw new Error(errorData.error || `Analysis failed with status: ${response.status}`);
       }
       
       const data = await response.json();
@@ -269,11 +343,30 @@ const CvAssistance = () => {
       if (data.translated) {
         const feedback = parseCVFeedback(data.translated);
         setCvFeedback(feedback);
+        
+        // Update the file scores immediately
+        setFileScores(prev => ({
+          ...prev,
+          [fileName]: feedback.score
+        }));
+        
+        // Clear any previous error for this file
+        setFileErrors(prev => {
+          const newErrors = {...prev};
+          delete newErrors[fileName];
+          return newErrors;
+        });
       }
       
     } catch (error) {
       console.error('CV Analysis error:', error);
       showNotification('Failed to analyse CV: ' + error.message, 'error');
+      
+      // Track the analysis failure for this file
+      setFileErrors(prev => ({
+        ...prev,
+        [fileName]: 'Analysis failed - please try re-uploading'
+      }));
       
       // Set default feedback on error
       setCvFeedback({
@@ -380,6 +473,20 @@ const CvAssistance = () => {
       console.error('Error deleting file:', error);
       showNotification('Delete failed: ' + error.message, 'error');
     }
+  };
+  
+  // Helper function to get score color
+  const getScoreColor = (score) => {
+    if (score >= 80) return '#2ECC71';
+    if (score >= 60) return '#F39C12';
+    return '#E74C3C';
+  };
+  
+  const getScoreLabel = (score) => {
+    if (score >= 80) return 'Excellent';
+    if (score >= 60) return 'Good';
+    if (score > 0) return 'Needs Work';
+    return 'Not Analysed';
   };
   
   // Render notification alert
@@ -614,7 +721,7 @@ const CvAssistance = () => {
                         alignItems="center"
                         border="2px solid rgba(102, 126, 234, 0.3)"
                       >
-                        <Text color="#667eea" fontSize="2rem" fontWeight="bold" style={{ lineHeight: '1' }}>+</Text>
+                        <Text color="#667eea" fontSize="2rem" fontWeight="bold" style={{ lineHeight: '1', position: 'relative', top: '-3px' }}>+</Text>
                       </View>
                       <Text fontSize="1.1rem" fontWeight="bold" color="white">Drag & Drop CV</Text>
                       <Text color="rgba(255,255,255,0.7)">or click to browse</Text>
@@ -630,7 +737,7 @@ const CvAssistance = () => {
                         alignItems="center"
                         border="2px solid rgba(102, 126, 234, 0.3)"
                       >
-                        <Text color="#667eea" fontSize="2rem" fontWeight="bold" style={{ lineHeight: '1' }}>✓</Text>
+                        <Text color="#667eea" fontSize="2rem" fontWeight="bold" style={{ lineHeight: '1', position: 'relative', top: '-3px' }}>✓</Text>
                       </View>
                       <Text fontSize="1.1rem" fontWeight="bold" color="#667eea">File Selected</Text>
                       <Text color="rgba(255,255,255,0.7)">{selectedFile.name}</Text>
@@ -652,8 +759,8 @@ const CvAssistance = () => {
                   variation="primary"
                   size="large"
                   onClick={handleUploadAndAnalyze}
-                  isDisabled={!selectedFile || isAnalyzing}
-                  isLoading={isAnalyzing}
+                  isDisabled={!selectedFile || isAnalysing}
+                  isLoading={isAnalysing}
                   style={{
                     background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                     border: 'none',
@@ -721,6 +828,9 @@ const CvAssistance = () => {
                           minute: '2-digit'
                         }) : 'Unknown';
                         
+                        const fileName = file.key.split('/').pop();
+                        const score = fileScores[fileName] || 0;
+                        
                         return (
                           <Card 
                             key={file.key} 
@@ -729,67 +839,117 @@ const CvAssistance = () => {
                             backgroundColor={index % 2 === 0 ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.07)"}
                             borderBottom="1px solid rgba(255,255,255,0.1)"
                           >
-                            <Flex justifyContent="space-between" alignItems="center" gap="0.5rem">
-                              <Flex direction="column" style={{ flex: 1, overflow: 'hidden' }}>
-                                <Text fontWeight="bold" fontSize="0.9rem" color="white" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {file.key.split('/').pop()}
-                                </Text>
-                                <Text color="rgba(255,255,255,0.6)" fontSize="0.75rem">
-                                  {formattedDate}
-                                </Text>
+                            <Flex direction="column" gap="0.5rem">
+                              <Flex justifyContent="space-between" alignItems="center" gap="0.5rem">
+                                <Flex direction="column" style={{ flex: 1, overflow: 'hidden' }}>
+                                  <Text fontWeight="bold" fontSize="0.9rem" color="white" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {fileName}
+                                  </Text>
+                                  <Text color="rgba(255,255,255,0.6)" fontSize="0.75rem">
+                                    {formattedDate}
+                                  </Text>
+                                  {/* Error message aligned with filename and date */}
+                                  {fileErrors[fileName] && (
+                                    <Text 
+                                      fontSize="0.8rem" 
+                                      color="#E74C3C" 
+                                      fontWeight="600" 
+                                      marginTop="0.25rem"
+                                    >
+                                      {fileErrors[fileName]}
+                                    </Text>
+                                  )}
+                                </Flex>
+                                <Flex gap="0.25rem" style={{ flexShrink: 0 }}>
+                                  <Button 
+                                    size="small" 
+                                    onClick={() => handleDownloadFile(file.key)}
+                                    style={{
+                                      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                                      border: 'none',
+                                      color: 'white',
+                                      padding: '0.25rem 0.75rem',
+                                      fontSize: '0.875rem',
+                                      borderRadius: '6px',
+                                      fontWeight: '600',
+                                      transition: 'all 0.3s',
+                                      boxShadow: '0 3px 10px rgba(102, 126, 234, 0.3)'
+                                    }}
+                                    onMouseEnter={(e) => {
+                                      e.target.style.transform = 'translateY(-2px)';
+                                      e.target.style.boxShadow = '0 5px 15px rgba(102, 126, 234, 0.4)';
+                                    }}
+                                    onMouseLeave={(e) => {
+                                      e.target.style.transform = 'translateY(0)';
+                                      e.target.style.boxShadow = '0 3px 10px rgba(102, 126, 234, 0.3)';
+                                    }}
+                                  >
+                                    Download
+                                  </Button>
+                                  <Button 
+                                    size="small" 
+                                    onClick={() => handleDelete(file.key)}
+                                    style={{
+                                      background: 'linear-gradient(135deg, #e74c3c 0%, #c0392b 100%)',
+                                      border: 'none',
+                                      color: 'white',
+                                      padding: '0.25rem 0.75rem',
+                                      fontSize: '0.875rem',
+                                      borderRadius: '6px',
+                                      fontWeight: '600',
+                                      transition: 'all 0.3s',
+                                      boxShadow: '0 3px 10px rgba(231, 76, 60, 0.3)'
+                                    }}
+                                    onMouseEnter={(e) => {
+                                      e.target.style.transform = 'translateY(-2px)';
+                                      e.target.style.boxShadow = '0 5px 15px rgba(231, 76, 60, 0.4)';
+                                    }}
+                                    onMouseLeave={(e) => {
+                                      e.target.style.transform = 'translateY(0)';
+                                      e.target.style.boxShadow = '0 3px 10px rgba(231, 76, 60, 0.3)';
+                                    }}
+                                  >
+                                    Delete
+                                  </Button>
+                                </Flex>
                               </Flex>
-                              <Flex gap="0.25rem" style={{ flexShrink: 0 }}>
-                                <Button 
-                                  size="small" 
-                                  onClick={() => handleDownloadFile(file.key)}
-                                  style={{
-                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                                    border: 'none',
-                                    color: 'white',
-                                    padding: '0.25rem 0.75rem',
-                                    fontSize: '0.875rem',
-                                    borderRadius: '6px',
-                                    fontWeight: '600',
-                                    transition: 'all 0.3s',
-                                    boxShadow: '0 3px 10px rgba(102, 126, 234, 0.3)'
-                                  }}
-                                  onMouseEnter={(e) => {
-                                    e.target.style.transform = 'translateY(-2px)';
-                                    e.target.style.boxShadow = '0 5px 15px rgba(102, 126, 234, 0.4)';
-                                  }}
-                                  onMouseLeave={(e) => {
-                                    e.target.style.transform = 'translateY(0)';
-                                    e.target.style.boxShadow = '0 3px 10px rgba(102, 126, 234, 0.3)';
-                                  }}
-                                >
-                                  Download
-                                </Button>
-                                <Button 
-                                  size="small" 
-                                  onClick={() => handleDelete(file.key)}
-                                  style={{
-                                    background: 'linear-gradient(135deg, #e74c3c 0%, #c0392b 100%)',
-                                    border: 'none',
-                                    color: 'white',
-                                    padding: '0.25rem 0.75rem',
-                                    fontSize: '0.875rem',
-                                    borderRadius: '6px',
-                                    fontWeight: '600',
-                                    transition: 'all 0.3s',
-                                    boxShadow: '0 3px 10px rgba(231, 76, 60, 0.3)'
-                                  }}
-                                  onMouseEnter={(e) => {
-                                    e.target.style.transform = 'translateY(-2px)';
-                                    e.target.style.boxShadow = '0 5px 15px rgba(231, 76, 60, 0.4)';
-                                  }}
-                                  onMouseLeave={(e) => {
-                                    e.target.style.transform = 'translateY(0)';
-                                    e.target.style.boxShadow = '0 3px 10px rgba(231, 76, 60, 0.3)';
-                                  }}
-                                >
-                                  Delete
-                                </Button>
-                              </Flex>
+                              
+                              {/* Score tracker for each file */}
+                              {score > 0 && (
+                                <Flex alignItems="center" gap="0.5rem" marginTop="0.5rem">
+                                  <Text fontSize="0.8rem" color="rgba(255,255,255,0.7)">ATS Score:</Text>
+                                  <View style={{ flex: 1 }}>
+                                    <View 
+                                      backgroundColor="rgba(255,255,255,0.1)" 
+                                      height="8px" 
+                                      borderRadius="4px"
+                                      overflow="hidden"
+                                    >
+                                      <View 
+                                        backgroundColor={getScoreColor(score)}
+                                        height="8px" 
+                                        width={`${score}%`}
+                                        style={{
+                                          borderRadius: '4px',
+                                          transition: 'width 0.5s ease-in-out'
+                                        }}
+                                      />
+                                    </View>
+                                  </View>
+                                  <Text fontSize="0.8rem" fontWeight="bold" color="white">
+                                    {score}%
+                                  </Text>
+                                  <View 
+                                    backgroundColor={getScoreColor(score)}
+                                    padding="0.1rem 0.5rem"
+                                    borderRadius="12px"
+                                  >
+                                    <Text color="white" fontSize="0.7rem" fontWeight="bold">
+                                      {getScoreLabel(score)}
+                                    </Text>
+                                  </View>
+                                </Flex>
+                              )}
                             </Flex>
                           </Card>
                         );
@@ -815,27 +975,66 @@ const CvAssistance = () => {
                   <Flex direction="column" gap="1.5rem">
                     <Heading level={3} textAlign="center" style={{ color: 'white' }}>
                       AI Feedback
-                      {isAnalyzing && <Text fontSize="0.8rem" color="rgba(255,255,255,0.6)"> - Analysing...</Text>}
+                      {isAnalysing && <Text fontSize="0.8rem" color="rgba(255,255,255,0.6)"> - Analysing...</Text>}
                     </Heading>
                     
-                    <Flex direction="column" gap="0.5rem" marginTop="1rem">
-                      <View 
-                        backgroundColor="rgba(255,255,255,0.1)" 
-                        height="10px" 
-                        borderRadius="5px"
-                      >
-                        <View 
-                          backgroundColor="#2ECC71" 
-                          height="10px" 
-                          width={`${cvFeedback.score}%`}
-                          borderRadius="5px"
-                          style={{ transition: 'width 0.5s ease-in-out' }}
-                        />
-                      </View>
-                      <Text fontWeight="bold" color="white">ATS Score: {cvFeedback.score}/100</Text>
-                    </Flex>
+                    {/* Updated Score Display like Homepage */}
+                    <Card 
+                      borderRadius="12px"
+                      padding="1.5rem"
+                      backgroundColor="rgba(255,255,255,0.05)"
+                      style={{ 
+                        boxShadow: '0 5px 15px rgba(0,0,0,0.2)',
+                        backdropFilter: 'blur(20px)',
+                        border: '1px solid rgba(255,255,255,0.1)'
+                      }}
+                    >
+                      <Flex direction="column" gap="1rem">
+                        <Flex justifyContent="space-between" alignItems="center">
+                          <Text fontWeight="bold" fontSize="1.1rem" color="white">ATS Score</Text>
+                          <View 
+                            backgroundColor={cvFeedback.score > 0 ? getScoreColor(cvFeedback.score) : '#667eea'}
+                            padding="0.25rem 0.75rem"
+                            borderRadius="20px"
+                          >
+                            <Text color="white" fontSize="0.8rem" fontWeight="bold">
+                              {getScoreLabel(cvFeedback.score)}
+                            </Text>
+                          </View>
+                        </Flex>
+                        
+                        {isAnalysing ? (
+                          <Flex justifyContent="center" alignItems="center" height="60px">
+                            <Loader size="large" />
+                          </Flex>
+                        ) : (
+                          <Flex direction="column" gap="0.5rem">
+                            <View 
+                              backgroundColor="rgba(255,255,255,0.1)" 
+                              height="12px" 
+                              borderRadius="6px"
+                              overflow="hidden"
+                            >
+                              <View 
+                                backgroundColor={cvFeedback.score > 0 ? getScoreColor(cvFeedback.score) : 'rgba(255,255,255,0.1)'}
+                                height="12px" 
+                                width={`${cvFeedback.score}%`}
+                                style={{
+                                  borderRadius: '6px',
+                                  transition: 'width 0.5s ease-in-out'
+                                }}
+                              />
+                            </View>
+                            <Flex justifyContent="center" alignItems="baseline" gap="0.25rem">
+                              <Text fontWeight="bold" fontSize="1.5rem" color="white">{cvFeedback.score}</Text>
+                              <Text fontSize="1rem" color="rgba(255,255,255,0.7)">/100</Text>
+                            </Flex>
+                          </Flex>
+                        )}
+                      </Flex>
+                    </Card>
                     
-                    {/* Structure Feedback - Styled like CV Tips */}
+                    {/* Structure Feedback - Styled like Homepage */}
                     <Card 
                       borderRadius="10px" 
                       padding="1.5rem" 
@@ -852,14 +1051,24 @@ const CvAssistance = () => {
                       }}
                     >
                       <Flex direction="column" gap="0.5rem">
-                        <Text color="#67b8ff" fontWeight="bold">Structure:</Text>
-                        <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ whiteSpace: 'pre-line' }}>
-                          {cvFeedback.structure.replace(/\. /g, '.\n\n')}
+                        <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                          <Text fontSize="1.2rem">📋</Text>
+                          <Text color="#67b8ff" fontWeight="bold">Structure:</Text>
+                        </Flex>
+                        <Text 
+                          color="rgba(255,255,255,0.7)" 
+                          fontSize="0.9rem" 
+                          style={{ 
+                            whiteSpace: 'pre-line',
+                            textAlign: 'left'
+                          }}
+                        >
+                          {cvFeedback.structure}
                         </Text>
                       </Flex>
                     </Card>
                     
-                    {/* Content Feedback - Styled like CV Tips */}
+                    {/* Content Feedback - Styled like Homepage */}
                     <Card 
                       borderRadius="10px" 
                       padding="1.5rem" 
@@ -876,14 +1085,24 @@ const CvAssistance = () => {
                       }}
                     >
                       <Flex direction="column" gap="0.5rem">
-                        <Text color="#67b8ff" fontWeight="bold">Content:</Text>
-                        <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ whiteSpace: 'pre-line' }}>
-                          {cvFeedback.content.replace(/\. /g, '.\n\n')}
+                        <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                          <Text fontSize="1.2rem">📝</Text>
+                          <Text color="#67b8ff" fontWeight="bold">Content:</Text>
+                        </Flex>
+                        <Text 
+                          color="rgba(255,255,255,0.7)" 
+                          fontSize="0.9rem" 
+                          style={{ 
+                            whiteSpace: 'pre-line',
+                            textAlign: 'left'
+                          }}
+                        >
+                          {cvFeedback.content}
                         </Text>                    
                       </Flex>
                     </Card>
                     
-                    {/* Keywords Feedback - Styled like CV Tips */}
+                    {/* Keywords Feedback - Styled like Homepage */}
                     <Card 
                       borderRadius="10px" 
                       padding="1.5rem" 
@@ -900,9 +1119,19 @@ const CvAssistance = () => {
                       }}
                     >
                       <Flex direction="column" gap="0.5rem">
-                        <Text color="#67b8ff" fontWeight="bold">Keywords:</Text>
-                        <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ whiteSpace: 'pre-line' }}>
-                          {cvFeedback.keywords.replace(/\. /g, '.\n\n')}
+                        <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                          <Text fontSize="1.2rem">🔍</Text>
+                          <Text color="#67b8ff" fontWeight="bold">Keywords:</Text>
+                        </Flex>
+                        <Text 
+                          color="rgba(255,255,255,0.7)" 
+                          fontSize="0.9rem" 
+                          style={{ 
+                            whiteSpace: 'pre-line',
+                            textAlign: 'left'
+                          }}
+                        >
+                          {cvFeedback.keywords}
                         </Text>                    
                       </Flex>
                     </Card>
