@@ -12,86 +12,247 @@ import {
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 import { useNavigate } from 'react-router-dom';
-import { fetchAuthSession } from 'aws-amplify/auth';
+import { fetchAuthSession, getCurrentUser } from 'aws-amplify/auth';
 import awsConfig from '../aws-exports';
 
 const HomePage = ({ userAttributes }) => {
   const navigate = useNavigate();
+  const [currentUserId, setCurrentUserId] = useState(null);
   const [currentScore, setCurrentScore] = useState(0);
   const [loading, setLoading] = useState(true);
   const [cvFileName, setCvFileName] = useState(null);
   const [cvFeedback, setCvFeedback] = useState(null);
 
-  // Fetch latest CV analysis result on component mount
-  useEffect(() => {
-    const fetchLatestCVScore = async () => {
-      try {
-        setLoading(true);
-        
-        // Get auth session and token
-        const session = await fetchAuthSession();
-        const idToken = session.tokens?.idToken;
-        
-        if (!idToken) {
-          console.log('No authentication token available');
-          setLoading(false);
-          return;
-        }
-        
-        // Find API config
-        const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-          api => api.name === 'cv_analysis_results'
-        );
-        
-        if (!apiConfig) {
-          console.log('CV analysis results API not configured');
-          setLoading(false);
-          return;
-        }
-        
-        // Get latest result
-        const apiEndpoint = `${apiConfig.endpoint}/results?latest=true`;
-        
-        const response = await fetch(apiEndpoint, {
-          method: 'GET',
-          headers: {
-            'Authorization': idToken.toString(),
-            'Content-Type': 'application/json',
-          }
-        });
-        
-        if (!response.ok) {
-          if (response.status === 404 || response.status === 401) {
-            // No CV analysis yet or unauthorised
-            console.log('No CV analysis found');
-            setCurrentScore(0);
-            setLoading(false);
-            return;
-          }
-          throw new Error(`HTTP error! Status: ${response.status}`);
-        }
-        
-        const data = await response.json();
-        
-        if (data.success && data.results) {
-          setCurrentScore(data.results.score || 0);
-          setCvFileName(data.results.fileName || null);
-          setCvFeedback(data.results.feedback || null);
+  // Function to get user-specific localStorage key
+  const getUserStorageKey = (baseKey) => {
+    return currentUserId ? `${baseKey}_${currentUserId}` : baseKey;
+  };
+  
+  // Function to format feedback text with proper line breaks
+  const formatFeedbackText = (text) => {
+    if (!text) return '';
+    
+    // First, handle different sentence endings
+    let formatted = text
+      .replace(/\. /g, '.\n\n')  // Period followed by space
+      .replace(/\.\n/g, '.\n\n') // Period followed by newline
+      .replace(/\n\n\n+/g, '\n\n') // Remove excessive newlines
+      .trim();
+    
+    // Special handling for keywords section which might have different punctuation
+    if (formatted.includes('keywords') || formatted.includes('Keywords')) {
+      formatted = formatted
+        .replace(/; /g, ';\n\n')  // Semicolon followed by space
+        .replace(/: /g, ':\n\n')  // Colon followed by space (for lists)
+        .replace(/\n\n\n+/g, '\n\n'); // Clean up excessive newlines
+    }
+    
+    return formatted;
+  };
+  
+  // Function to reset to default state when no CV is available
+  const resetToDefaults = () => {
+    setCurrentScore(0);
+    setCvFileName(null);
+    setCvFeedback(null);
+    // Clear localStorage
+    if (currentUserId) {
+      localStorage.removeItem(getUserStorageKey('cv_latest_feedback'));
+    }
+  };
+  
+  // Function to load user-specific data from localStorage
+  const loadUserData = () => {
+    if (!currentUserId) return;
+    
+    try {
+      const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
+      if (savedFeedback) {
+        const feedback = JSON.parse(savedFeedback);
+        // Verify the feedback is still valid (has a score)
+        if (feedback.score > 0) {
+          setCurrentScore(feedback.score || 0);
+          setCvFileName(feedback.fileName || null);
+          setCvFeedback(feedback);
         } else {
-          setCurrentScore(0);
-          setCvFeedback(null);
+          // Invalid feedback, reset to defaults
+          resetToDefaults();
         }
-        
-      } catch (err) {
-        console.error('Error fetching CV score:', err);
-        setCurrentScore(0);
-      } finally {
+      } else {
+        resetToDefaults();
+      }
+    } catch (e) {
+      console.error('Error loading user data:', e);
+      resetToDefaults();
+    }
+  };
+
+  // Get current user and set up user-specific data
+  useEffect(() => {
+    const getCurrentUserData = async () => {
+      try {
+        const user = await getCurrentUser();
+        setCurrentUserId(user.userId);
+      } catch (error) {
+        console.error('Error getting current user:', error);
         setLoading(false);
       }
     };
-
-    fetchLatestCVScore();
+    
+    getCurrentUserData();
   }, []);
+
+  // Load user data when currentUserId changes
+  useEffect(() => {
+    if (currentUserId) {
+      // First check if we have any valid feedback
+      const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
+      if (savedFeedback) {
+        try {
+          const feedback = JSON.parse(savedFeedback);
+          // Only use saved feedback if it has a valid score
+          if (feedback.score > 0) {
+            loadUserData();
+          } else {
+            resetToDefaults();
+          }
+        } catch (e) {
+          resetToDefaults();
+        }
+      } else {
+        // No saved feedback, reset to defaults
+        resetToDefaults();
+      }
+      
+      // Then fetch the latest from API
+      fetchLatestCVScore();
+    }
+  }, [currentUserId]);
+
+  // Listen for storage changes (when data is updated in CvAssistance)
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === getUserStorageKey('cv_latest_feedback') && currentUserId) {
+        // Reload user data when localStorage changes
+        loadUserData();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    
+    // Also listen for custom event for same-tab updates
+    const handleFeedbackUpdate = () => {
+      if (currentUserId) {
+        loadUserData();
+      }
+    };
+    
+    window.addEventListener('cvFeedbackUpdated', handleFeedbackUpdate);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('cvFeedbackUpdated', handleFeedbackUpdate);
+    };
+  }, [currentUserId]);
+
+  // Fetch latest CV analysis result
+  const fetchLatestCVScore = async () => {
+    try {
+      setLoading(true);
+      
+      // Get auth session and token
+      const session = await fetchAuthSession();
+      const idToken = session.tokens?.idToken;
+      
+      if (!idToken) {
+        console.log('No authentication token available');
+        // Don't reset if we have valid local data
+        const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
+        if (!savedFeedback) {
+          resetToDefaults();
+        }
+        setLoading(false);
+        return;
+      }
+      
+      // Find API config
+      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
+        api => api.name === 'cv_analysis_results'
+      );
+      
+      if (!apiConfig) {
+        console.log('CV analysis results API not configured');
+        // Don't reset if we have valid local data
+        const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
+        if (!savedFeedback) {
+          resetToDefaults();
+        }
+        setLoading(false);
+        return;
+      }
+      
+      // Get latest result - this should be user-specific on the backend
+      const apiEndpoint = `${apiConfig.endpoint}/results?latest=true`;
+      
+      const response = await fetch(apiEndpoint, {
+        method: 'GET',
+        headers: {
+          'Authorization': idToken.toString(),
+          'Content-Type': 'application/json',
+        }
+      });
+      
+      if (!response.ok) {
+        if (response.status === 404 || response.status === 401) {
+          // No CV analysis found - only reset if we don't have local data
+          console.log('No CV analysis found from API');
+          const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
+          if (!savedFeedback) {
+            resetToDefaults();
+          }
+          setLoading(false);
+          return;
+        }
+        throw new Error(`HTTP error! Status: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      if (data.success && data.results && data.results.score > 0) {
+        const feedbackData = {
+          ...data.results.feedback,
+          score: data.results.score || 0,
+          fileName: data.results.fileName || null
+        };
+        
+        setCurrentScore(data.results.score || 0);
+        setCvFileName(data.results.fileName || null);
+        setCvFeedback(feedbackData);
+        
+        // Save to user-specific localStorage
+        if (currentUserId) {
+          localStorage.setItem(getUserStorageKey('cv_latest_feedback'), JSON.stringify(feedbackData));
+        }
+      } else {
+        // No valid results from API - check if we have local data
+        console.log('No valid results from API');
+        const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
+        if (!savedFeedback) {
+          resetToDefaults();
+        }
+      }
+      
+    } catch (err) {
+      console.error('Error fetching CV score:', err);
+      // On error, keep existing local data if available
+      const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
+      if (!savedFeedback) {
+        resetToDefaults();
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleImprove = () => {
     navigate('/CvAssistance');
@@ -251,7 +412,7 @@ const HomePage = ({ userAttributes }) => {
                     </View>
                   </Flex>
                   
-                  {loading ? (
+                  {loading && !cvFeedback ? (
                     <Flex justifyContent="center" alignItems="center" height="60px">
                       <Loader size="large" />
                     </Flex>
@@ -307,7 +468,7 @@ const HomePage = ({ userAttributes }) => {
                     </Flex>
                   )}
                   
-                  {cvFileName && !loading && (
+                  {cvFileName && (
                     <Text fontSize="0.8rem" color="rgba(255,255,255,0.6)" textAlign="center">
                       Last analysed: {cvFileName}
                     </Text>
@@ -439,7 +600,7 @@ const HomePage = ({ userAttributes }) => {
           <Grid
             templateColumns={{
               base: "1fr",
-              large: "2fr 1fr"
+              large: "1fr 2fr"
             }}
             gap="2rem"
           >
@@ -461,10 +622,23 @@ const HomePage = ({ userAttributes }) => {
                     variation="link"
                     onClick={handleViewInternships}
                     style={{
-                      color: '#67b8ff',
+                      color: 'white',
+                      fontWeight: 'bold',
                       fontSize: '0.9rem',
-                      fontWeight: '600',
-                      textDecoration: 'none'
+                      textDecoration: 'none',
+                      padding: '0.5rem 1rem',
+                      borderRadius: '6px',
+                      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                      transition: 'all 0.3s',
+                      boxShadow: '0 3px 10px rgba(102, 126, 234, 0.3)'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.target.style.transform = 'translateY(-2px)';
+                      e.target.style.boxShadow = '0 5px 15px rgba(102, 126, 234, 0.4)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.target.style.transform = 'translateY(0)';
+                      e.target.style.boxShadow = '0 3px 10px rgba(102, 126, 234, 0.3)';
                     }}
                   >
                     View All →
@@ -604,7 +778,7 @@ const HomePage = ({ userAttributes }) => {
                 <Heading level={3} style={{ color: 'white' }}>AI Feedback</Heading>
                 
                 <Flex direction="column" gap="1rem">
-                  {loading ? (
+                  {loading && !cvFeedback ? (
                     <Flex justifyContent="center" alignItems="center" height="120px">
                       <Loader size="large" />
                     </Flex>
@@ -628,7 +802,7 @@ const HomePage = ({ userAttributes }) => {
                         }}
                       >
                         <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem">
+                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
                             <Text fontSize="1.2rem">📋</Text>
                             <Text color="#67b8ff" fontWeight="bold">Structure:</Text>
                           </Flex>
@@ -636,14 +810,12 @@ const HomePage = ({ userAttributes }) => {
                             color="rgba(255,255,255,0.7)" 
                             fontSize="0.9rem"
                             style={{
-                              overflow: 'hidden',
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              lineHeight: '1.4'
+                              whiteSpace: 'pre-line',
+                              textAlign: 'center',
+                              lineHeight: '1.5'
                             }}
                           >
-                            {cvFeedback.structure || 'Your CV structure will be analysed...'}
+                            {formatFeedbackText(cvFeedback.structure || 'Your CV structure will be analysed...')}
                           </Text>
                         </Flex>
                       </Card>
@@ -666,7 +838,7 @@ const HomePage = ({ userAttributes }) => {
                         }}
                       >
                         <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem">
+                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
                             <Text fontSize="1.2rem">📝</Text>
                             <Text color="#67b8ff" fontWeight="bold">Content:</Text>
                           </Flex>
@@ -674,14 +846,12 @@ const HomePage = ({ userAttributes }) => {
                             color="rgba(255,255,255,0.7)" 
                             fontSize="0.9rem"
                             style={{
-                              overflow: 'hidden',
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              lineHeight: '1.4'
+                              whiteSpace: 'pre-line',
+                              textAlign: 'center',
+                              lineHeight: '1.5'
                             }}
                           >
-                            {cvFeedback.content || 'Content quality assessment will appear here...'}
+                            {formatFeedbackText(cvFeedback.content || 'Content quality assessment will appear here...')}
                           </Text>
                         </Flex>
                       </Card>
@@ -704,7 +874,7 @@ const HomePage = ({ userAttributes }) => {
                         }}
                       >
                         <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem">
+                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
                             <Text fontSize="1.2rem">🔍</Text>
                             <Text color="#67b8ff" fontWeight="bold">Keywords:</Text>
                           </Flex>
@@ -712,14 +882,12 @@ const HomePage = ({ userAttributes }) => {
                             color="rgba(255,255,255,0.7)" 
                             fontSize="0.9rem"
                             style={{
-                              overflow: 'hidden',
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              lineHeight: '1.4'
+                              whiteSpace: 'pre-line',
+                              textAlign: 'center',
+                              lineHeight: '1.5'
                             }}
                           >
-                            {cvFeedback.keywords || 'Industry keywords and ATS optimisation tips...'}
+                            {formatFeedbackText(cvFeedback.keywords || 'Industry keywords and ATS optimisation tips...')}
                           </Text>
                         </Flex>
                       </Card>
@@ -743,11 +911,11 @@ const HomePage = ({ userAttributes }) => {
                         }}
                       >
                         <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem">
+                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
                             <Text fontSize="1.2rem">💡</Text>
                             <Text color="#67b8ff" fontWeight="bold">Upload your CV</Text>
                           </Flex>
-                          <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">Get personalised AI feedback on structure, content, and keywords</Text>
+                          <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ textAlign: 'center' }}>Get personalised AI feedback on structure, content, and keywords</Text>
                         </Flex>
                       </Card>
                       
@@ -767,11 +935,11 @@ const HomePage = ({ userAttributes }) => {
                         }}
                       >
                         <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem">
+                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
                             <Text fontSize="1.2rem">📊</Text>
                             <Text color="#67b8ff" fontWeight="bold">ATS Optimisation</Text>
                           </Flex>
-                          <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">Improve your CV's compatibility with Applicant Tracking Systems</Text>
+                          <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ textAlign: 'center' }}>Improve your CV's compatibility with Applicant Tracking Systems</Text>
                         </Flex>
                       </Card>
                       
@@ -791,11 +959,11 @@ const HomePage = ({ userAttributes }) => {
                         }}
                       >
                         <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem">
+                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
                             <Text fontSize="1.2rem">🎯</Text>
                             <Text color="#67b8ff" fontWeight="bold">Industry Keywords</Text>
                           </Flex>
-                          <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">Match your CV with industry-specific requirements</Text>
+                          <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ textAlign: 'center' }}>Match your CV with industry-specific requirements</Text>
                         </Flex>
                       </Card>
                     </>
@@ -826,7 +994,7 @@ const HomePage = ({ userAttributes }) => {
                       e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
                     }}
                   >
-                    {cvFeedback ? 'View Full Feedback' : 'Get CV Analysis'}
+                    {cvFeedback ? 'Upload & Get New Analysis' : 'Upload CV & Get Analysis'}
                   </Button>
                 </Flex>
               </Flex>
