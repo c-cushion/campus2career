@@ -68,18 +68,15 @@ exports.handler = async (event) => {
             FilterExpression: 'cognitoUserId = :cognitoUserId',
             ExpressionAttributeValues: {
                 ':cognitoUserId': userId
-            },
-            Limit: latest ? 1 : limit
+            }
+            // Remove the Limit here - we'll apply it after sorting
         };
 
         // If fileName is specified, add it to the filter
         if (fileName) {
             params.FilterExpression += ' AND fileName = :fileName';
             params.ExpressionAttributeValues[':fileName'] = fileName;
-            // Increase limit when filtering to ensure we get enough results
-            if (!latest) {
-                params.Limit = 100;
-            }
+           
         }
         
         console.log('DynamoDB query params:', JSON.stringify(params, null, 2));
@@ -89,9 +86,12 @@ exports.handler = async (event) => {
         
         console.log(`Query returned ${result.Count} items out of ${result.ScannedCount} scanned`);
         
-        // Format results
+        // Format results and sort by timestamp (most recent first)
         let items = result.Items || [];
-        
+
+        // Sort by timestamp descending (most recent first)
+        items.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
         // If we're filtering by fileName and not getting latest, apply the limit after filtering
         if (fileName && !latest && items.length > limit) {
             items = items.slice(0, limit);
@@ -123,7 +123,7 @@ exports.handler = async (event) => {
                 fileName: fileName || 'all',
                 latest: latest
             },
-            results: latest && formattedResults.length > 0 ? formattedResults[0] : formattedResults
+            results: latest && formattedResults.length > 0 ? formattedResults[0] : formattedResults.slice(0, limit)
         };
         
         // Add summary statistics if requested

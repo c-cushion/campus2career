@@ -187,6 +187,56 @@ const CvAssistance = () => {
     }
   }
   
+  // Function to fetch and load the latest analysis on page load
+  const fetchLatestOnLoad = async () => {
+    try {
+      const session = await fetchAuthSession();
+      const idToken = session.tokens?.idToken;
+      
+      if (!idToken) return;
+      
+      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
+        api => api.name === CV_RESULTS_API_NAME
+      );
+      
+      if (!apiConfig) return;
+      
+      // Get latest result from API
+      const apiEndpoint = `${apiConfig.endpoint}/results?latest=true`;
+      
+      const response = await fetch(apiEndpoint, {
+        method: 'GET',
+        headers: {
+          'Authorization': idToken.toString(),
+          'Content-Type': 'application/json',
+        }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        
+        if (data.success && data.results && data.results.score > 0) {
+          const feedbackData = {
+            structure: data.results.feedback?.structure || 'Your CV structure will be analysed...',
+            content: data.results.feedback?.content || 'Content quality assessment will appear here...',
+            keywords: data.results.feedback?.keywords || 'Industry keywords and ATS optimisation tips...',
+            score: data.results.score || 0,
+            fileName: data.results.fileName || null
+          };
+          
+          setCvFeedback(feedbackData);
+          
+          // Update localStorage with latest data
+          if (currentUserId) {
+            saveUserData('cv_latest_feedback', feedbackData);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching latest analysis on load:', error);
+    }
+  };
+
   // Updated listFiles function to check feedback validity
   async function listFiles() {
     try {
@@ -206,8 +256,8 @@ const CvAssistance = () => {
         return;
       }
       
-      // Skip fetching scores due to API issues
-      // Just keep whatever scores we have locally
+      // Fetch the latest analysis from API (this ensures we always show the most recent)
+      await fetchLatestOnLoad();
       
     } catch (error) {
       console.error('Error listing files:', error);
@@ -708,18 +758,41 @@ const loadMostRecentAvailableAnalysis = async (excludeFileName = null, fileList 
       const targetFileNames = targetFiles.map(f => f.key.split('/').pop());
       console.log('Target file names:', targetFileNames);
       
-      // Filter to only valid results from target files, optionally excluding a specific file
+       // Filter to only valid results from target files, optionally excluding a specific file
       const validResults = results
         .filter(result => {
-          return result.score > 0 && 
-                 targetFileNames.includes(result.fileName) &&
-                 (excludeFileName ? result.fileName !== excludeFileName : true) &&
-                 result.feedback;
+          const hasScore = result.score > 0;
+          const isInTargetFiles = targetFileNames.includes(result.fileName);
+          const notExcluded = excludeFileName ? result.fileName !== excludeFileName : true;
+          const hasFeedback = !!result.feedback;
+          
+          console.log(`Filtering ${result.fileName}:`, {
+            hasScore,
+            isInTargetFiles,
+            notExcluded,
+            hasFeedback,
+            score: result.score,
+            targetFileNames,
+            excludeFileName,
+            passed: hasScore && isInTargetFiles && notExcluded && hasFeedback
+          });
+          
+          return hasScore && isInTargetFiles && notExcluded && hasFeedback;
         })
         .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
       
       console.log('Valid results after filtering:', validResults);
       
+      validResults.forEach((result, index) => {
+        console.log(`Result ${index + 1}:`, {
+          fileName: result.fileName,
+          score: result.score,
+          timestamp: result.timestamp,
+          timestampDate: new Date(result.timestamp),
+          createdAt: result.createdAt
+        });
+      });
+
       if (validResults.length > 0) {
         const mostRecent = validResults[0];
         console.log('Most recent result:', mostRecent);
