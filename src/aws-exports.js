@@ -63,6 +63,13 @@ const awsConfig = {
       "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_CV_ANALYSIS_RESULTS'),
       "region": getEnvVar('REACT_APP_AWS_REGION'),
       "authorizationType": "AMAZON_COGNITO_USER_POOLS"
+    },
+
+      {
+      "name": "delete_cv_analysis",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_DELETE_CV_ANALYSIS'),
+      "region": getEnvVar('REACT_APP_AWS_REGION'),
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"
     }
   ],
   "aws_user_files_s3_bucket": getEnvVar('REACT_APP_S3_BUCKET'),
