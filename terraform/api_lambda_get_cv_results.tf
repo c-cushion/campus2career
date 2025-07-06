@@ -35,6 +35,7 @@ resource "aws_iam_policy" "get_cv_results_dynamodb_read" {
         Action = [
           "dynamodb:Query",
           "dynamodb:GetItem",
+          "dynamodb:Scan",
           "dynamodb:BatchGetItem"
         ]
         Resource = [
