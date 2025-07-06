@@ -187,12 +187,6 @@ const CvAssistance = () => {
     }
   }
   
-  // Function to check if any scored files still exist
-  const hasAnyAnalysedFiles = () => {
-    const scoredFiles = Object.keys(fileScores).filter(fileName => fileScores[fileName] > 0);
-    return scoredFiles.length > 0;
-  };
-  
   // Updated listFiles function to check feedback validity
   async function listFiles() {
     try {
@@ -287,76 +281,6 @@ const CvAssistance = () => {
       }
     } catch (error) {
       console.error('Error loading latest analysis:', error);
-    }
-  };
-  
-  // Fetch scores for all files from the CV results API
-  async function fetchScoresForFiles(fileList) {
-    try {
-      const session = await fetchAuthSession();
-      const idToken = session.tokens?.idToken;
-      
-      if (!idToken) return;
-      
-      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-        api => api.name === CV_RESULTS_API_NAME
-      );
-      
-      if (!apiConfig) return;
-      
-      // Keep existing scores
-      const scores = {...fileScores};
-      
-      // Skip API call if it's returning HTML
-      console.log('Skipping scores fetch due to API issues');
-      
-      setFileScores(scores);
-    } catch (error) {
-      console.error('Error fetching file scores:', error);
-    }
-  }
-  
-  // Load the latest analysis results if available
-  const fetchLatestAnalysis = async () => {
-    try {
-      const session = await fetchAuthSession();
-      const idToken = session.tokens?.idToken;
-      
-      if (!idToken) return;
-      
-      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-        api => api.name === CV_RESULTS_API_NAME
-      );
-      
-      if (!apiConfig) return;
-      
-      // Get latest result - this should be user-specific on the backend
-      const apiEndpoint = `${apiConfig.endpoint}/results?latest=true`;
-      
-      const response = await fetch(apiEndpoint, {
-        method: 'GET',
-        headers: {
-          'Authorization': idToken.toString(),
-          'Content-Type': 'application/json',
-        }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        
-        if (data.success && data.results && data.results.score > 0) {
-          const feedbackData = {
-            structure: data.results.feedback?.structure || 'Your CV structure will be analysed...',
-            content: data.results.feedback?.content || 'Content quality assessment will appear here...',
-            keywords: data.results.feedback?.keywords || 'Industry keywords and ATS optimisation tips...',
-            score: data.results.score || 0,
-            fileName: data.results.fileName || null
-          };
-          setCvFeedback(feedbackData);
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching latest analysis:', error);
     }
   };
   
@@ -871,126 +795,6 @@ const CvAssistance = () => {
     }
   };
   
-  // New function to load the most recent analysis excluding a specific file
-  const loadMostRecentAnalysis = async (excludeFileName = null) => {
-    try {
-      const session = await fetchAuthSession();
-      const idToken = session.tokens?.idToken;
-      
-      if (!idToken) {
-        resetToDefaults();
-        return;
-      }
-      
-      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-        api => api.name === CV_RESULTS_API_NAME
-      );
-      
-      if (!apiConfig) {
-        resetToDefaults();
-        return;
-      }
-      
-      // Get all results
-      const response = await fetch(`${apiConfig.endpoint}/results?limit=50`, {
-        method: 'GET',
-        headers: {
-          'Authorization': idToken.toString(),
-          'Content-Type': 'application/json',
-        }
-      });
-      
-      if (!response.ok) {
-        console.error('Failed to fetch results:', response.status);
-        resetToDefaults();
-        return;
-      }
-      
-      const data = await response.json();
-      
-      if (data.success && data.results) {
-        const results = Array.isArray(data.results) ? data.results : [data.results];
-        
-        // Filter out excluded file and invalid results
-        const validResults = results
-          .filter(result => {
-            return result.score > 0 && 
-                   result.fileName && 
-                   result.fileName !== excludeFileName &&
-                   result.feedback;
-          })
-          .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        
-        if (validResults.length > 0) {
-          const mostRecent = validResults[0];
-          
-          // Check if this file still exists in our files list
-          const fileExists = files.some(f => f.key.split('/').pop() === mostRecent.fileName);
-          
-          if (fileExists || files.length === 0) {
-            setCvFeedback({
-              structure: mostRecent.feedback?.structure || 'Your CV structure will be analysed...',
-              content: mostRecent.feedback?.content || 'Content quality assessment will appear here...',
-              keywords: mostRecent.feedback?.keywords || 'Industry keywords and ATS optimisation tips...',
-              score: mostRecent.score,
-              fileName: mostRecent.fileName
-            });
-            
-            // Update localStorage
-            if (currentUserId) {
-              localStorage.setItem(getUserStorageKey('cv_latest_feedback'), JSON.stringify({
-                structure: mostRecent.feedback?.structure,
-                content: mostRecent.feedback?.content,
-                keywords: mostRecent.feedback?.keywords,
-                score: mostRecent.score,
-                fileName: mostRecent.fileName
-              }));
-              window.dispatchEvent(new Event('cvFeedbackUpdated'));
-            }
-            
-            showNotification(`Now showing analysis for ${mostRecent.fileName}`, 'info');
-          } else {
-            // File doesn't exist, try next one
-            const nextValid = validResults.find(r => 
-              files.some(f => f.key.split('/').pop() === r.fileName)
-            );
-            
-            if (nextValid) {
-              setCvFeedback({
-                structure: nextValid.feedback?.structure || 'Your CV structure will be analysed...',
-                content: nextValid.feedback?.content || 'Content quality assessment will appear here...',
-                keywords: nextValid.feedback?.keywords || 'Industry keywords and ATS optimisation tips...',
-                score: nextValid.score,
-                fileName: nextValid.fileName
-              });
-              
-              // Update localStorage
-              if (currentUserId) {
-                localStorage.setItem(getUserStorageKey('cv_latest_feedback'), JSON.stringify({
-                  structure: nextValid.feedback?.structure,
-                  content: nextValid.feedback?.content,
-                  keywords: nextValid.feedback?.keywords,
-                  score: nextValid.score,
-                  fileName: nextValid.fileName
-                }));
-                window.dispatchEvent(new Event('cvFeedbackUpdated'));
-              }
-            } else {
-              resetToDefaults();
-            }
-          }
-        } else {
-          resetToDefaults();
-        }
-      } else {
-        resetToDefaults();
-      }
-    } catch (error) {
-      console.error('Error loading most recent analysis:', error);
-      resetToDefaults();
-    }
-  };
-  
   // Helper function to reset to defaults
   const resetToDefaults = () => {
     setCvFeedback({
@@ -1005,57 +809,6 @@ const CvAssistance = () => {
     if (currentUserId) {
       localStorage.removeItem(getUserStorageKey('cv_latest_feedback'));
       window.dispatchEvent(new Event('cvFeedbackUpdated'));
-    }
-  };
-  
-  // Function to fetch analysis for a specific file
-  const fetchLatestAnalysisForFile = async (fileName) => {
-    try {
-      const session = await fetchAuthSession();
-      const idToken = session.tokens?.idToken;
-      
-      if (!idToken) return;
-      
-      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-        api => api.name === CV_RESULTS_API_NAME
-      );
-      
-      if (!apiConfig) return;
-      
-      // Get result for specific file
-      const apiEndpoint = `${apiConfig.endpoint}/results?fileName=${encodeURIComponent(fileName)}`;
-      
-      const response = await fetch(apiEndpoint, {
-        method: 'GET',
-        headers: {
-          'Authorization': idToken.toString(),
-          'Content-Type': 'application/json',
-        }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        
-        if (data.success && data.results && data.results.score > 0) {
-          const feedbackData = {
-            structure: data.results.feedback?.structure || 'Your CV structure will be analysed...',
-            content: data.results.feedback?.content || 'Content quality assessment will appear here...',
-            keywords: data.results.feedback?.keywords || 'Industry keywords and ATS optimisation tips...',
-            score: data.results.score || 0,
-            fileName: fileName
-          };
-          
-          setCvFeedback(feedbackData);
-          
-          // Save to localStorage and emit event
-          if (currentUserId) {
-            localStorage.setItem(getUserStorageKey('cv_latest_feedback'), JSON.stringify(feedbackData));
-            window.dispatchEvent(new Event('cvFeedbackUpdated'));
-          }
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching file analysis:', error);
     }
   };
   
