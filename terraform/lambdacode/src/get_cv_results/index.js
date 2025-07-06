@@ -1,7 +1,7 @@
 // lambdacode/src/get_cv_results/index.js - Get CV analysis results from DynamoDB
 
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
-const { DynamoDBDocumentClient, QueryCommand } = require('@aws-sdk/lib-dynamodb');
+const { DynamoDBDocumentClient, ScanCommand } = require('@aws-sdk/lib-dynamodb');
 
 // Initialize DynamoDB client
 const dynamoClient = new DynamoDBClient({});
@@ -49,7 +49,7 @@ exports.handler = async (event) => {
             };
         }
         
-        const userId = claims.sub;
+        const userId = claims.sub; 
         const userEmail = claims.email || 'unknown';
         
         console.log(`Fetching CV results for user: ${userId} (${userEmail})`);
@@ -62,20 +62,19 @@ exports.handler = async (event) => {
         
         console.log('Query params:', { fileName, latest, limit });
         
-        // Build DynamoDB query
+        // Build DynamoDB scan (since cognitoUserId is not the partition key)
         let params = {
             TableName: TABLE_NAME,
-            KeyConditionExpression: 'userId = :userId',
+            FilterExpression: 'cognitoUserId = :cognitoUserId',
             ExpressionAttributeValues: {
-                ':userId': userId
+                ':cognitoUserId': userId
             },
-            ScanIndexForward: false, // Sort descending (latest first)
             Limit: latest ? 1 : limit
         };
-        
-        // If fileName is specified, filter by it
+
+        // If fileName is specified, add it to the filter
         if (fileName) {
-            params.FilterExpression = 'fileName = :fileName';
+            params.FilterExpression += ' AND fileName = :fileName';
             params.ExpressionAttributeValues[':fileName'] = fileName;
             // Increase limit when filtering to ensure we get enough results
             if (!latest) {
@@ -86,7 +85,7 @@ exports.handler = async (event) => {
         console.log('DynamoDB query params:', JSON.stringify(params, null, 2));
         
         // Execute query
-        const result = await docClient.send(new QueryCommand(params));
+        const result = await docClient.send(new ScanCommand(params));
         
         console.log(`Query returned ${result.Count} items out of ${result.ScannedCount} scanned`);
         

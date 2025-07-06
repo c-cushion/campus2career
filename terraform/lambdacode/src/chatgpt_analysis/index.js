@@ -50,7 +50,7 @@ function parseCVAnalysis(analysisText) {
 }
 
 // Function to store analysis in DynamoDB
-async function storeInDynamoDB(userId, userEmail, fileName, analysisResult) {
+async function storeInDynamoDB(userId, userEmail, fileName, analysisResult, cognitoUserId) {
     // Check if DynamoDB is configured
     if (!DYNAMODB_TABLE_NAME) {
         console.log('CV_ANALYSIS_TABLE_NAME not set, skipping DynamoDB storage');
@@ -63,6 +63,7 @@ async function storeInDynamoDB(userId, userEmail, fileName, analysisResult) {
         
         const item = {
             userId: userId,
+            cognitoUserId: cognitoUserId,
             timestamp: timestamp,
             analysisId: uuidv4(),
             userEmail: userEmail,
@@ -287,6 +288,7 @@ exports.handler = async (event) => {
       console.log('DynamoDB Debug Info:');
       console.log('- Table Name from env:', DYNAMODB_TABLE_NAME || 'NOT SET');
       console.log('- User ID:', userId || 'NOT FOUND');
+      console.log('- User ID (claims.sub):', claims.sub || 'NOT FOUND');
       console.log('- User Email:', claims?.email || 'NOT FOUND');
       console.log('- Claims object:', JSON.stringify(claims, null, 2));
       // ===== END DEBUG =====
@@ -302,7 +304,8 @@ exports.handler = async (event) => {
           userIdentityId,  // This will now be the Cognito Identity ID
           claims?.email || 'unknown',
           fileName,
-          analysisResult
+          analysisResult, 
+          claims.sub
         );
         console.log('DynamoDB storage result:', dynamoResult);
       } else {

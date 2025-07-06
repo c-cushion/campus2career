@@ -215,75 +215,6 @@ const CvAssistance = () => {
     }
   }
   
-  // Helper function to load the latest available analysis
-  const loadLatestAvailableAnalysis = async (fileList) => {
-    try {
-      const session = await fetchAuthSession();
-      const idToken = session.tokens?.idToken;
-      
-      if (!idToken || fileList.length === 0) return;
-      
-      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-        api => api.name === CV_RESULTS_API_NAME
-      );
-      
-      if (!apiConfig) return;
-      
-      // Get all results
-      const apiEndpoint = `${apiConfig.endpoint}/results?limit=50`;
-      
-      const response = await fetch(apiEndpoint, {
-        method: 'GET',
-        headers: {
-          'Authorization': idToken.toString(),
-          'Content-Type': 'application/json',
-        }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        
-        if (data.success && data.results) {
-          const results = Array.isArray(data.results) ? data.results : [data.results];
-          
-          // Filter to only include files that exist
-          const existingFileNames = fileList.map(f => f.key.split('/').pop());
-          const validResults = results.filter(result => 
-            result.score > 0 && existingFileNames.includes(result.fileName)
-          );
-          
-          if (validResults.length > 0) {
-            // Sort by timestamp to get the most recent
-            validResults.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-            const mostRecentResult = validResults[0];
-            
-            const feedbackData = {
-              structure: mostRecentResult.feedback?.structure || 'Your CV structure will be analysed...',
-              content: mostRecentResult.feedback?.content || 'Content quality assessment will appear here...',
-              keywords: mostRecentResult.feedback?.keywords || 'Industry keywords and ATS optimisation tips...',
-              score: mostRecentResult.score || 0,
-              fileName: mostRecentResult.fileName
-            };
-            
-            setCvFeedback(feedbackData);
-            
-            // Save to localStorage and emit event
-            if (currentUserId) {
-              localStorage.setItem(getUserStorageKey('cv_latest_feedback'), JSON.stringify(feedbackData));
-              window.dispatchEvent(new Event('cvFeedbackUpdated'));
-            }
-          } else {
-            resetToDefaults();
-          }
-        } else {
-          resetToDefaults();
-        }
-      }
-    } catch (error) {
-      console.error('Error loading latest analysis:', error);
-    }
-  };
-  
   // CV Analysis handlers
   const validateFileType = (file) => {
     const acceptedTypes = [
@@ -687,14 +618,18 @@ const CvAssistance = () => {
       return;
     }
     
-    // If we're deleting the current file OR there's no feedback showing, load the next one FIRST
-    if (isDeletingCurrentFile || cvFeedback.score === 0) {
+    // If we're deleting the current file, load the next one FIRST
+    if (isDeletingCurrentFile) {
       // Load next analysis before updating the file list
-      const success = await loadNextAvailableAnalysis(actualFileName, updatedFiles);
+      const success = await loadMostRecentAvailableAnalysis(actualFileName, updatedFiles, 0);
       
       if (!success) {
         console.log('No analysis found for remaining files');
+        resetToDefaults();
       }
+    } else if (cvFeedback.score === 0) {
+      // If no feedback is showing, try to load any available analysis
+      await loadMostRecentAvailableAnalysis(null, updatedFiles, 0);
     }
     
     // NOW update the local state
@@ -718,82 +653,111 @@ const CvAssistance = () => {
   }
 };
   
-  // Modified function to load next analysis with explicit file list
-  const loadNextAvailableAnalysis = async (excludeFileName, remainingFiles) => {
-    try {
-      const session = await fetchAuthSession();
-      const idToken = session.tokens?.idToken;
-      
-      if (!idToken) return false;
-      
-      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-        api => api.name === CV_RESULTS_API_NAME
-      );
-      
-      if (!apiConfig) return false;
-      
-      // Get all results from DynamoDB
-      const response = await fetch(`${apiConfig.endpoint}/results?limit=50`, {
-        method: 'GET',
-        headers: {
-          'Authorization': idToken.toString(),
-          'Content-Type': 'application/json',
-        }
-      });
-      
-      if (!response.ok) return false;
-      
-      const data = await response.json();
-      
-      if (data.success && data.results) {
-        const results = Array.isArray(data.results) ? data.results : [data.results];
-        
-        // Get list of remaining file names
-        const remainingFileNames = remainingFiles.map(f => f.key.split('/').pop());
-        
-        // Filter to only valid results from remaining files
-        const validResults = results
-          .filter(result => {
-            return result.score > 0 && 
-                   result.fileName !== excludeFileName &&
-                   remainingFileNames.includes(result.fileName) &&
-                   result.feedback;
-          })
-          .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        
-        if (validResults.length > 0) {
-          const mostRecent = validResults[0];
-          
-          setCvFeedback({
-            structure: mostRecent.feedback?.structure || 'Your CV structure will be analysed...',
-            content: mostRecent.feedback?.content || 'Content quality assessment will appear here...',
-            keywords: mostRecent.feedback?.keywords || 'Industry keywords and ATS optimisation tips...',
-            score: mostRecent.score,
-            fileName: mostRecent.fileName
-          });
-          
-          // Update localStorage
-          if (currentUserId) {
-            localStorage.setItem(getUserStorageKey('cv_latest_feedback'), JSON.stringify({
-              structure: mostRecent.feedback?.structure,
-              content: mostRecent.feedback?.content,
-              keywords: mostRecent.feedback?.keywords,
-              score: mostRecent.score,
-              fileName: mostRecent.fileName
-            }));
-            window.dispatchEvent(new Event('cvFeedbackUpdated'));
-          }
-          
-          return true;
-        }
-      }
-      
-      return false;
-    } catch (error) {
-      console.error('Error loading next analysis:', error);
+const loadMostRecentAvailableAnalysis = async (excludeFileName = null, fileList = null, retryCount = 0) => {
+  try {
+    const session = await fetchAuthSession();
+    const idToken = session.tokens?.idToken;
+    
+    // Use provided fileList or current files state
+    const targetFiles = fileList || files;
+    
+    console.log(`Loading analysis (attempt ${retryCount + 1}) - excludeFileName:`, excludeFileName);
+    console.log('Loading analysis - targetFiles:', targetFiles.map(f => f.key.split('/').pop()));
+    
+    if (!idToken || targetFiles.length === 0) {
+      console.log('No token or no files');
       return false;
     }
-  };
+    
+    const apiConfig = awsConfig.aws_cloud_logic_custom.find(
+      api => api.name === CV_RESULTS_API_NAME
+    );
+    
+    if (!apiConfig) {
+      console.log('No API config found');
+      return false;
+    }
+    
+    // Get all results from DynamoDB
+    const apiEndpoint = `${apiConfig.endpoint}/results?limit=50`;
+    console.log('Calling API endpoint:', apiEndpoint);
+    
+    const response = await fetch(apiEndpoint, {
+      method: 'GET',
+      headers: {
+        'Authorization': idToken.toString(),
+        'Content-Type': 'application/json',
+      }
+    });
+    
+    console.log('API Response status:', response.status);
+    
+    if (!response.ok) {
+      console.log('API Response not ok');
+      return false;
+    }
+    
+    const data = await response.json();
+    console.log('API Response data:', data);
+    
+    if (data.success && data.results && data.results.length > 0) {
+      const results = Array.isArray(data.results) ? data.results : [data.results];
+      console.log('All results from API:', results);
+      
+      // Get list of target file names
+      const targetFileNames = targetFiles.map(f => f.key.split('/').pop());
+      console.log('Target file names:', targetFileNames);
+      
+      // Filter to only valid results from target files, optionally excluding a specific file
+      const validResults = results
+        .filter(result => {
+          return result.score > 0 && 
+                 targetFileNames.includes(result.fileName) &&
+                 (excludeFileName ? result.fileName !== excludeFileName : true) &&
+                 result.feedback;
+        })
+        .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      
+      console.log('Valid results after filtering:', validResults);
+      
+      if (validResults.length > 0) {
+        const mostRecent = validResults[0];
+        console.log('Most recent result:', mostRecent);
+        
+        const feedbackData = {
+          structure: mostRecent.feedback?.structure || 'Your CV structure will be analysed...',
+          content: mostRecent.feedback?.content || 'Content quality assessment will appear here...',
+          keywords: mostRecent.feedback?.keywords || 'Industry keywords and ATS optimisation tips...',
+          score: mostRecent.score,
+          fileName: mostRecent.fileName
+        };
+        
+        console.log('Setting feedback data:', feedbackData);
+        setCvFeedback(feedbackData);
+        
+        // Update localStorage using the helper function
+        if (currentUserId) {
+          saveUserData('cv_latest_feedback', feedbackData);
+        }
+        
+        return true;
+      }
+    }
+    
+    // If no results found and this is the first attempt, retry after a delay
+    if (retryCount < 2) {
+      console.log(`No results found, retrying in ${(retryCount + 1) * 1000}ms...`);
+      await new Promise(resolve => setTimeout(resolve, (retryCount + 1) * 1000));
+      return await loadMostRecentAvailableAnalysis(excludeFileName, fileList, retryCount + 1);
+    }
+    
+    console.log('No valid results found after all retries');
+    return false;
+  } catch (error) {
+    console.error('Error loading most recent analysis:', error);
+    return false;
+  }
+};
   
   // Helper function to reset to defaults
   const resetToDefaults = () => {
