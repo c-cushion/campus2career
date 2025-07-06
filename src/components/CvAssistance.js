@@ -460,7 +460,7 @@ const CvAssistance = () => {
       await new Promise(resolve => setTimeout(resolve, 1000));
       
       // Now send S3 URI to Lambda for analysis
-      await analyseCVWithChatGPT(s3Uri, fileName);
+      await analyseCVWithChatGPT(s3Uri, fileName, identityId);
       
       // Clear the selected file
       setSelectedFile(null);
@@ -509,7 +509,7 @@ const CvAssistance = () => {
     }
   };
   
-  const analyseCVWithChatGPT = async (s3Uri, fileName) => {
+  const analyseCVWithChatGPT = async (s3Uri, fileName, identityId) => {
     try {
       // Get the current auth session to extract the token
       const session = await fetchAuthSession();
@@ -557,7 +557,8 @@ const CvAssistance = () => {
           s3Uri: s3Uri,
           bucketName: bucketName,
           s3Key: s3Key,
-          fileName: fileName
+          fileName: fileName,
+          identityId: identityId
         })
       });
       
@@ -702,18 +703,24 @@ const CvAssistance = () => {
         }
       });
       
+      // In handleDelete function, update the DynamoDB delete section:
+
       // Delete from DynamoDB
       try {
         const session = await fetchAuthSession();
         const idToken = session.tokens?.idToken;
+        const identityId = session.identityId; // Get the identity ID
         
-        if (idToken) {
+        if (idToken && identityId) {
           const apiConfig = awsConfig.aws_cloud_logic_custom.find(
             api => api.name === CV_RESULTS_API_NAME
           );
           
           if (apiConfig) {
-            const deleteEndpoint = `${apiConfig.endpoint}/results?fileName=${encodeURIComponent(actualFileName)}`;
+            // Include identityId in the delete request
+            const deleteEndpoint = `${apiConfig.endpoint}/results?fileName=${encodeURIComponent(actualFileName)}&identityId=${encodeURIComponent(identityId)}`;
+            
+            console.log('Attempting to delete from DynamoDB with identityId:', deleteEndpoint);
             
             const deleteResponse = await fetch(deleteEndpoint, {
               method: 'DELETE',
@@ -730,8 +737,7 @@ const CvAssistance = () => {
         }
       } catch (dbError) {
         console.error('Error deleting from DynamoDB:', dbError);
-      }
-      
+      }    
       // Get updated files list (but don't update state yet)
       const updatedFiles = files.filter(f => f.key !== fileName);
       

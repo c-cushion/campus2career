@@ -293,18 +293,21 @@ exports.handler = async (event) => {
       
       // ===== STORE IN DYNAMODB =====
       let dynamoResult = null;
-      if (userId && DYNAMODB_TABLE_NAME) {
+      // Use identityId instead of userId
+      let userIdentityId = body.identityId;
+
+      if (userIdentityId && DYNAMODB_TABLE_NAME) {
         console.log('Attempting to store in DynamoDB...');
         dynamoResult = await storeInDynamoDB(
-          userId,
-          claims.email || 'unknown',
+          userIdentityId,  // This will now be the Cognito Identity ID
+          claims?.email || 'unknown',
           fileName,
           analysisResult
         );
         console.log('DynamoDB storage result:', dynamoResult);
       } else {
-        console.log('Skipping DynamoDB storage - missing userId or table name');
-        console.log('userId:', userId);
+        console.log('Skipping DynamoDB storage - missing identityId or table name');
+        console.log('identityId:', userIdentityId);
         console.log('DYNAMODB_TABLE_NAME:', DYNAMODB_TABLE_NAME);
       }
       // ===== END DYNAMODB STORAGE =====
