@@ -641,3 +641,39 @@ Fixed Lambda dependency errors by ensuring mammoth and other required packages w
 
 The CV analysis system now stores all analysis results in DynamoDB, enabling historical tracking and retrieval of scores and feedback. The infrastructure supports future enhancements such as progress tracking and comparative analysis.
 
+
+
+06/07/2025
+
+Initial Problem
+
+S3 was using Cognito Identity ID (eu-west-2:a051ceb3-9c74-c1d8-3fab-386251e0dd66)
+DynamoDB was using Cognito User Pool ID (b682e254-00d1-704f-849e-6ffc0da533e2)
+This mismatch made it difficult to manage user data consistently
+
+What We Changed
+1. Updated CV Analysis Lambda
+
+Modified to accept identityId from the React app
+Changed DynamoDB storage to use Identity ID instead of User Pool ID
+Now both S3 and DynamoDB use the same identifier
+
+2. Updated React App
+
+Added identityId to the POST request when analyzing CVs
+Passed it from handleUploadAndAnalyse → analyseCVWithChatGPT
+Ensured consistency across all operations
+
+3. Created New Delete Lambda
+
+Built a dedicated Lambda for deletion operations
+Handles both S3 and DynamoDB deletion in one place
+Uses POST method (avoiding CORS issues with DELETE)
+Accepts fileName, identityId, and bucketName
+
+4. Updated Delete Functionality
+
+Replaced complex deletion logic with single API call
+Removed direct S3/DynamoDB operations from React
+Maintained all existing UI behavior
+Added proper error handling
