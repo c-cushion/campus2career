@@ -40,6 +40,7 @@ const CvAssistance = () => {
   
   const API_NAME = 'chatgpt_analysis';
   const CV_RESULTS_API_NAME = 'cv_analysis_results';
+  const DELETE_API_NAME = 'delete_cv_analysis';
   
   // Function to get user-specific localStorage key
   const getUserStorageKey = (baseKey) => {
@@ -688,88 +689,64 @@ const CvAssistance = () => {
   };
   
   const handleDelete = async (fileName) => {
-    try {
-      const actualFileName = fileName.split('/').pop();
-      showNotification(`Deleting ${actualFileName}...`);
-      
-      // Store whether we're deleting the current file
-      const isDeletingCurrentFile = actualFileName === cvFeedback.fileName;
-      
-      // First, delete from S3
-      await remove({ 
-        key: fileName,
-        options: {
-          accessLevel: 'private'
-        }
-      });
-      
-      // In handleDelete function, update the DynamoDB delete section:
-
-      // Delete from DynamoDB
-      try {
-        const session = await fetchAuthSession();
-        const idToken = session.tokens?.idToken;
-        const identityId = session.identityId; // Get the identity ID
-        
-        if (idToken && identityId) {
-          const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-            api => api.name === CV_RESULTS_API_NAME
-          );
-          
-          if (apiConfig) {
-            // Include identityId in the delete request
-            const deleteEndpoint = `${apiConfig.endpoint}/results?fileName=${encodeURIComponent(actualFileName)}&identityId=${encodeURIComponent(identityId)}`;
-            
-            console.log('Attempting to delete from DynamoDB with identityId:', deleteEndpoint);
-            
-            const deleteResponse = await fetch(deleteEndpoint, {
-              method: 'DELETE',
-              headers: {
-                'Authorization': idToken.toString(),
-                'Content-Type': 'application/json',
-              }
-            });
-            
-            if (!deleteResponse.ok) {
-              console.error('Failed to delete from DynamoDB:', deleteResponse.status);
-            }
-          }
-        }
-      } catch (dbError) {
-        console.error('Error deleting from DynamoDB:', dbError);
-      }    
-      // Get updated files list (but don't update state yet)
-      const updatedFiles = files.filter(f => f.key !== fileName);
-      
-      // If no files will remain, reset everything
-      if (updatedFiles.length === 0) {
-        setFiles(updatedFiles);
-        setFileErrors(prev => {
-          const newErrors = {...prev};
-          delete newErrors[actualFileName];
-          return newErrors;
-        });
-        setFileScores(prev => {
-          const newScores = {...prev};
-          delete newScores[actualFileName];
-          return newScores;
-        });
-        resetToDefaults();
-        showNotification(`${actualFileName} deleted. No files remaining.`, 'success');
-        return;
-      }
-      
-      // If we're deleting the current file OR there's no feedback showing, load the next one FIRST
-      if (isDeletingCurrentFile || cvFeedback.score === 0) {
-        // Load next analysis before updating the file list
-        const success = await loadNextAvailableAnalysis(actualFileName, updatedFiles);
-        
-        if (!success) {
-          console.log('No analysis found for remaining files');
-        }
-      }
-      
-      // NOW update the local state
+  try {
+    const actualFileName = fileName.split('/').pop();
+    showNotification(`Deleting ${actualFileName}...`);
+    
+    // Store whether we're deleting the current file
+    const isDeletingCurrentFile = actualFileName === cvFeedback.fileName;
+    
+    // Get auth session for the delete API
+    const session = await fetchAuthSession();
+    const idToken = session.tokens?.idToken;
+    const identityId = session.identityId;
+    
+    if (!idToken || !identityId) {
+      throw new Error('Authentication required');
+    }
+    
+    // Find the delete API endpoint
+    const apiConfig = awsConfig.aws_cloud_logic_custom.find(
+      api => api.name === DELETE_API_NAME
+    );
+    
+    if (!apiConfig) {
+      throw new Error(`API '${DELETE_API_NAME}' not found in configuration`);
+    }
+    
+    const bucketName = awsConfig.aws_user_files_s3_bucket;
+    
+    // Call the delete Lambda - it handles both S3 and DynamoDB
+    const deleteEndpoint = `${apiConfig.endpoint}/delete`;
+    
+    console.log('Calling delete Lambda with POST');
+    
+    const deleteResponse = await fetch(deleteEndpoint, {
+      method: 'POST',
+      headers: {
+        'Authorization': idToken.toString(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        fileName: actualFileName,
+        identityId: identityId,
+        bucketName: bucketName
+      })
+    });
+    
+    if (!deleteResponse.ok) {
+      const errorData = await deleteResponse.json();
+      throw new Error(errorData.error || 'Delete failed');
+    }
+    
+    const deleteResult = await deleteResponse.json();
+    console.log('Delete result:', deleteResult);
+    
+    // Get updated files list (but don't update state yet)
+    const updatedFiles = files.filter(f => f.key !== fileName);
+    
+    // If no files will remain, reset everything
+    if (updatedFiles.length === 0) {
       setFiles(updatedFiles);
       setFileErrors(prev => {
         const newErrors = {...prev};
@@ -781,14 +758,41 @@ const CvAssistance = () => {
         delete newScores[actualFileName];
         return newScores;
       });
-      
-      showNotification(`${actualFileName} deleted successfully!`, 'success');
-      
-    } catch (error) {
-      console.error('Error in handleDelete:', error);
-      showNotification('Delete failed: ' + error.message, 'error');
+      resetToDefaults();
+      showNotification(`${actualFileName} deleted. No files remaining.`, 'success');
+      return;
     }
-  };
+    
+    // If we're deleting the current file OR there's no feedback showing, load the next one FIRST
+    if (isDeletingCurrentFile || cvFeedback.score === 0) {
+      // Load next analysis before updating the file list
+      const success = await loadNextAvailableAnalysis(actualFileName, updatedFiles);
+      
+      if (!success) {
+        console.log('No analysis found for remaining files');
+      }
+    }
+    
+    // NOW update the local state
+    setFiles(updatedFiles);
+    setFileErrors(prev => {
+      const newErrors = {...prev};
+      delete newErrors[actualFileName];
+      return newErrors;
+    });
+    setFileScores(prev => {
+      const newScores = {...prev};
+      delete newScores[actualFileName];
+      return newScores;
+    });
+    
+    showNotification(`${actualFileName} deleted successfully!`, 'success');
+    
+  } catch (error) {
+    console.error('Error in handleDelete:', error);
+    showNotification('Delete failed: ' + error.message, 'error');
+  }
+};
   
   // Modified function to load next analysis with explicit file list
   const loadNextAvailableAnalysis = async (excludeFileName, remainingFiles) => {
