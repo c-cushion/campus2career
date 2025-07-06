@@ -13,6 +13,7 @@ import {
 import '@aws-amplify/ui-react/styles.css';
 import { useNavigate } from 'react-router-dom';
 import { fetchAuthSession, getCurrentUser } from 'aws-amplify/auth';
+import { list } from 'aws-amplify/storage';
 import awsConfig from '../aws-exports';
 
 const HomePage = ({ userAttributes }) => {
@@ -22,6 +23,7 @@ const HomePage = ({ userAttributes }) => {
   const [loading, setLoading] = useState(true);
   const [cvFileName, setCvFileName] = useState(null);
   const [cvFeedback, setCvFeedback] = useState(null);
+  const [fileCount, setFileCount] = useState(0);
 
   // Function to get user-specific localStorage key
   const getUserStorageKey = (baseKey) => {
@@ -87,6 +89,24 @@ const HomePage = ({ userAttributes }) => {
     }
   };
 
+  // Function to fetch actual file count from S3
+  const fetchFileCount = async () => {
+    try {
+      const result = await list({
+        options: {
+          accessLevel: 'private'
+        }
+      });
+      
+      const count = result.items ? result.items.length : 0;
+      setFileCount(count);
+      console.log(`File count updated: ${count}`);
+    } catch (error) {
+      console.error('Error fetching file count:', error);
+      setFileCount(0);
+    }
+  };
+
   // Get current user and set up user-specific data
   useEffect(() => {
     const getCurrentUserData = async () => {
@@ -124,8 +144,9 @@ const HomePage = ({ userAttributes }) => {
         resetToDefaults();
       }
       
-      // Then fetch the latest from API
+      // Then fetch the latest from API and file count
       fetchLatestCVScore();
+      fetchFileCount();
     }
   }, [currentUserId]);
 
@@ -144,6 +165,7 @@ const HomePage = ({ userAttributes }) => {
     const handleFeedbackUpdate = () => {
       if (currentUserId) {
         loadUserData();
+        fetchFileCount(); // Update file count when files change
       }
     };
     
@@ -266,10 +288,10 @@ const HomePage = ({ userAttributes }) => {
     navigate('/Listings');
   };
 
-  // TODO: Replace these with actual data from your backend
+  // Updated to use actual file count instead of boolean check
   const activityStats = {
     applications: 0,
-    cvUploads: cvFileName ? 1 : 0, // Show 1 if we have a CV analysis
+    cvUploads: fileCount,
     savedJobs: 0
   };
 
