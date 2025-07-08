@@ -642,6 +642,195 @@ Fixed Lambda dependency errors by ensuring mammoth and other required packages w
 The CV analysis system now stores all analysis results in DynamoDB, enabling historical tracking and retrieval of scores and feedback. The infrastructure supports future enhancements such as progress tracking and comparative analysis.
 
 
+Major Features Added
+1. Dynamic CV Analysis Integration
+
+Homepage Integration
+
+Integrated real-time CV analysis scores from DynamoDB
+Dynamic colour-coding based on score ranges:
+
+Green (#2ECC71): Score ≥ 80 (Excellent)
+Orange (#F39C12): Score ≥ 60 (Good)
+Red (#E74C3C): Score < 60 (Needs Work)
+
+
+Display of last analysed filename
+Loading states whilst fetching scores
+
+
+AI Feedback Display
+
+Three feedback sections (Structure, Content, Keywords) with real AI-generated content
+Feedback text formatting with proper line breaks (2 new lines per sentence)
+Truncation removed to show full feedback
+Card size swap - AI Feedback section now larger (2fr) than Internships (1fr)
+
+
+
+2. CV Assistance Page Enhancements
+
+Score Display Matching Homepage
+
+Colour-coded progress bar
+Dynamic labels (Excellent/Good/Needs Work/Not Analysed)
+Centred score display with large font
+
+
+File Manager Improvements
+
+Score tracking for each uploaded file with mini progress bars
+Files sorted by most recent upload date (newest first)
+Error message display for failed analyses
+Persistent score and error storage using localStorage
+Left-aligned error messages under file info
+
+
+Analysis Feedback
+
+Centred headers with left-aligned feedback text
+Proper line break formatting between sentences
+Display of currently analysed filename under score
+
+
+
+3. User Authentication & Data Isolation
+
+Enhanced Login Component
+
+Unconfirmed user detection and handling
+Email verification modal for unconfirmed accounts
+Proper error messages:
+
+"Account not found" for deleted users
+Clear guidance to create new account
+
+
+Auto-resend verification codes
+User data clearing on login/logout
+
+
+User-Specific Data Storage
+
+Implemented getUserStorageKey() for isolated data storage
+Each user's CV data stored with unique user ID
+No data bleeding between user accounts
+Automatic data cleanup on user switching
+
+
+
+4. Data Persistence & Synchronisation
+
+Cross-Page Persistence
+
+CV scores and feedback persist when navigating between pages
+localStorage used for immediate display
+Background API updates ensure latest data
+Event listeners for real-time updates
+
+
+Improved Delete Functionality
+
+When deleting current file, automatically displays next most recent
+Proper cleanup of scores and errors on deletion
+Integration with DynamoDB deletion (Lambda function enhanced)
+
+
+
+5. API & Backend Enhancements
+
+Lambda Function Updates
+
+Added DELETE method support for removing CV analyses
+Proper error handling and CORS configuration
+Query filtering by fileName and userId
+
+
+Error Handling
+
+Better handling of API responses
+Graceful fallback when API returns HTML instead of JSON
+Proper content-type checking
+
+
+
+UI/UX Improvements
+1. Visual Consistency
+
+Matching card styles between Homepage and CV Assistance
+Consistent hover effects and animations
+Professional appearance without emojis
+UK spelling throughout (analysed, optimisation, etc.)
+
+2. Loading States
+
+Intelligent loading - no spinner if cached data exists
+Smooth transitions between states
+Background updates without UI flicker
+
+3. Error Messaging
+
+Banner notifications for all upload/analysis states
+Clear error messages in file manager
+Professional warning messages without emojis
+
+4. Button Text Updates
+
+Homepage: "Upload & Get New Analysis" / "Upload CV & Get Analysis"
+Dynamic text based on current state
+
+Bug Fixes
+1. Authentication Issues
+
+Fixed verification error appearing on success
+Resolved stuck sign-in screen for unconfirmed users
+Fixed misleading error messages
+
+2. Data Display Issues
+
+Fixed feedback not displaying after page navigation
+Resolved score persistence problems
+Fixed data showing for wrong user
+
+3. File Management
+
+Fixed error when deleting files
+Proper handling of next file selection
+Correct sorting of files by date
+
+4. API Integration
+
+Fixed HTML response parsing errors
+Proper error handling for failed API calls
+Correct endpoint configuration
+
+Technical Improvements
+1. Code Organisation
+
+Cleaner separation of concerns
+Better error handling throughout
+Reduced code complexity in delete operations
+
+2. Performance
+
+Reduced unnecessary API calls
+Better caching strategy
+Optimised re-renders
+
+3. Reliability
+
+Fallback mechanisms for API failures
+Robust error recovery
+Consistent state management
+
+Known Limitations
+
+DynamoDB deletion requires Lambda function update
+API endpoints must return JSON, not HTML
+Verification codes expire per AWS Cognito defaults (24 hours)
+
+This changelog represents a significant upgrade to the Campus2Career platform, focussing on real-time data integration, user experience improvements, and robust error handling throughout the application.
+
 
 06/07/2025
 
