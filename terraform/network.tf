@@ -97,6 +97,22 @@ resource "aws_vpc_endpoint" "secretsmanager" {
   ]
 }
 
+# VPC Endpoint for S3
+resource "aws_vpc_endpoint" "s3" {
+  vpc_id            = aws_vpc.main.id
+  service_name      = "com.amazonaws.${var.region}.s3"
+  vpc_endpoint_type = "Gateway"
+  
+  route_table_ids = [
+    aws_route_table.private_rt.id,
+    aws_route_table.public_rt.id
+  ]
+  
+  tags = {
+    Name = "s3-vpc-endpoint"
+  }
+}
+
 resource "random_id" "suffix" {
   byte_length = 4
 }
