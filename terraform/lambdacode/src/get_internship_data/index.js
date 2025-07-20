@@ -77,7 +77,7 @@ exports.handler = async (event) => {
             };
         }
         
-        const userId = claims.sub; 
+        const userId = claims.sub;
         const userEmail = claims.email || 'unknown';
         
         console.log(`Fetching internship data for user: ${userId} (${userEmail})`);
@@ -91,11 +91,33 @@ exports.handler = async (event) => {
         const queryParams = event.queryStringParameters || {};
         const searchQuery = queryParams.q || queryParams.query || '';
         const location = queryParams.location || '';
-        const remoteOnly = queryParams.remote === 'true';
         const limit = Math.min(parseInt(queryParams.limit) || 100, 500); // Max 500 results
         const sources = queryParams.sources ? queryParams.sources.split(',') : ['all'];
         
-        console.log('Query params:', { searchQuery, location, remoteOnly, limit, sources });
+        // Additional filter parameters
+        const salary_min = queryParams.salary_min;
+        const salary_max = queryParams.salary_max;
+        const employment_type = queryParams.employment_type || 'internship';
+        
+        console.log('Query params:', { 
+            searchQuery, 
+            location, 
+            limit, 
+            sources,
+            salary_min,
+            salary_max,
+            employment_type
+        });
+        
+        // Build filters object
+        const filters = {
+            searchQuery,
+            location,
+            limit,
+            salary_min,
+            salary_max,
+            employment_type
+        };
         
         // Get API configuration
         const apiConfig = getApiConfig();
@@ -120,27 +142,27 @@ exports.handler = async (event) => {
         
         if (apiConfig.internships.enabled) {
             enabledSources.push('internships');
-            dataPromises.push(fetchInternshipsData(apiConfig.internships, { searchQuery, location }));
+            dataPromises.push(fetchInternshipsData(apiConfig.internships, filters));
         }
         
         if (apiConfig.jsearch.enabled) {
             enabledSources.push('jsearch');
-            dataPromises.push(fetchJSearchData(apiConfig.jsearch, { searchQuery, location }));
+            dataPromises.push(fetchJSearchData(apiConfig.jsearch, filters));
         }
         
         if (apiConfig.reed.enabled) {
             enabledSources.push('reed');
-            dataPromises.push(fetchReedData(apiConfig.reed, { searchQuery, location }));
+            dataPromises.push(fetchReedData(apiConfig.reed, filters));
         }
         
         if (apiConfig.adzuna.enabled) {
             enabledSources.push('adzuna');
-            dataPromises.push(fetchAdzunaData(apiConfig.adzuna, { searchQuery, location }));
+            dataPromises.push(fetchAdzunaData(apiConfig.adzuna, filters));
         }
         
         if (apiConfig.linkedin.enabled) {
             enabledSources.push('linkedin');
-            dataPromises.push(fetchLinkedInData(apiConfig.linkedin, { searchQuery, location }));
+            dataPromises.push(fetchLinkedInData(apiConfig.linkedin, filters));
         }
         
         // Wait for all data sources to complete
@@ -174,46 +196,15 @@ exports.handler = async (event) => {
             }
         });
         
-        // Apply filters to the unified data
-        let filteredJobs = allJobs;
-        
-        // Filter by search query
-        if (searchQuery) {
-            const searchLower = searchQuery.toLowerCase();
-            filteredJobs = filteredJobs.filter(job => 
-                job.title.toLowerCase().includes(searchLower) ||
-                job.description.toLowerCase().includes(searchLower) ||
-                job.company.toLowerCase().includes(searchLower) ||
-                (job.requirements && job.requirements.some(req => 
-                    req.toLowerCase().includes(searchLower)
-                ))
-            );
-        }
-        
-        // Filter by location
-        if (location) {
-            const locationLower = location.toLowerCase();
-            filteredJobs = filteredJobs.filter(job => 
-                job.location.display.toLowerCase().includes(locationLower) ||
-                (job.location.city && job.location.city.toLowerCase().includes(locationLower)) ||
-                (job.location.state && job.location.state.toLowerCase().includes(locationLower))
-            );
-        }
-        
-        // Filter by remote only
-        if (remoteOnly) {
-            filteredJobs = filteredJobs.filter(job => job.is_remote === true);
-        }
-        
         // Sort by posted date (most recent first)
-        filteredJobs.sort((a, b) => {
+        allJobs.sort((a, b) => {
             const dateA = new Date(a.posted_date);
             const dateB = new Date(b.posted_date);
             return dateB - dateA;
         });
         
         // Apply limit
-        const limitedJobs = filteredJobs.slice(0, limit);
+        const limitedJobs = allJobs.slice(0, limit);
         
         // Build response
         const responseData = {
@@ -221,14 +212,15 @@ exports.handler = async (event) => {
             query: {
                 searchQuery,
                 location,
-                remoteOnly,
                 limit,
-                sources: sources
+                sources: sources,
+                salary_min,
+                salary_max,
+                employment_type
             },
             results: {
                 total: limitedJobs.length,
                 totalBeforeFilters: allJobs.length,
-                totalAvailable: filteredJobs.length,
                 jobs: limitedJobs
             },
             sources: sourceResults,
@@ -268,17 +260,30 @@ exports.handler = async (event) => {
 // Helper function to read mock data from S3
 async function readMockDataFromS3(fileName) {
     try {
+        console.log(`Attempting to read ${fileName} from bucket: ${S3_BUCKET_NAME}`);
+        
         const command = new GetObjectCommand({
             Bucket: S3_BUCKET_NAME,
             Key: `wiremock-data/${fileName}`
         });
         
+        console.log(`S3 command created for: s3://${S3_BUCKET_NAME}/wiremock-data/${fileName}`);
+        
         const response = await s3Client.send(command);
+        console.log(`S3 response received, reading body...`);
+        
         const data = await response.Body.transformToString();
+        console.log(`File content length: ${data.length} characters`);
+        
         return JSON.parse(data);
     } catch (error) {
-        console.error(`Error reading ${fileName} from S3:`, error);
-        throw new Error(`Failed to load mock data: ${fileName}`);
+        console.error(`Detailed S3 error for ${fileName}:`, {
+            message: error.message,
+            code: error.Code,
+            statusCode: error.$metadata?.httpStatusCode,
+            requestId: error.$metadata?.requestId
+        });
+        throw new Error(`Failed to load mock data: ${fileName} - ${error.message}`);
     }
 }
 
@@ -313,14 +318,42 @@ async function fetchInternshipsData(config, filters) {
     if (config.useMock) {
         console.log('Fetching Internships data from S3 mock');
         const mockData = await readMockDataFromS3('internships-api-data.json');
-        return mockData.results.map(transformInternshipsJob);
+        
+        // Filter mock data
+        let filteredResults = mockData.results;
+        
+        if (filters.searchQuery) {
+            const searchLower = filters.searchQuery.toLowerCase();
+            filteredResults = filteredResults.filter(job =>
+                job.title.toLowerCase().includes(searchLower) ||
+                job.description.toLowerCase().includes(searchLower) ||
+                job.company.toLowerCase().includes(searchLower)
+            );
+        }
+        
+        if (filters.location) {
+            const locationLower = filters.location.toLowerCase();
+            filteredResults = filteredResults.filter(job =>
+                job.location.toLowerCase().includes(locationLower)
+            );
+        }
+        
+        // Apply limit at source level
+        filteredResults = filteredResults.slice(0, Math.min(filters.limit, 100));
+        
+        return filteredResults.map(transformInternshipsJob);
     } else {
         console.log('Fetching Internships data from real API');
-        // TODO: Implement real API call
-        // const url = `${config.endpoint}?...`;
-        // const data = await makeHttpRequest(url, { headers: { 'Authorization': `Bearer ${config.apiKey}` }});
-        // return data.results.map(transformInternshipsJob);
-        throw new Error('Real Internships API not implemented yet');
+        const params = new URLSearchParams();
+        if (filters.searchQuery) params.append('q', filters.searchQuery);
+        if (filters.location) params.append('location', filters.location);
+        params.append('limit', Math.min(filters.limit, 100));
+        
+        const url = `${config.endpoint}?${params.toString()}`;
+        const data = await makeHttpRequest(url, { 
+            headers: { 'Authorization': `Bearer ${config.apiKey}` }
+        });
+        return data.results.map(transformInternshipsJob);
     }
 }
 
@@ -328,14 +361,47 @@ async function fetchJSearchData(config, filters) {
     if (config.useMock) {
         console.log('Fetching JSearch data from S3 mock');
         const mockData = await readMockDataFromS3('jsearch-api-data.json');
-        return mockData.data.map(transformJSearchJob);
+        
+        // Filter mock data
+        let filteredData = mockData.data;
+        
+        if (filters.searchQuery) {
+            const searchLower = filters.searchQuery.toLowerCase();
+            filteredData = filteredData.filter(job =>
+                job.job_title.toLowerCase().includes(searchLower) ||
+                job.job_description.toLowerCase().includes(searchLower) ||
+                job.employer_name.toLowerCase().includes(searchLower)
+            );
+        }
+        
+        if (filters.location) {
+            const locationLower = filters.location.toLowerCase();
+            filteredData = filteredData.filter(job => {
+                const jobLocation = `${job.job_city || ''} ${job.job_state || ''} ${job.job_country || ''}`.toLowerCase();
+                return jobLocation.includes(locationLower);
+            });
+        }
+        
+        filteredData = filteredData.slice(0, Math.min(filters.limit, 100));
+        
+        return filteredData.map(transformJSearchJob);
     } else {
         console.log('Fetching JSearch data from real API');
-        // TODO: Implement real API call
-        // const url = `${config.endpoint}?query=${filters.searchQuery}&location=${filters.location}`;
-        // const data = await makeHttpRequest(url, { headers: { 'X-RapidAPI-Key': config.apiKey }});
-        // return data.data.map(transformJSearchJob);
-        throw new Error('Real JSearch API not implemented yet');
+        const params = new URLSearchParams({
+            query: `${filters.searchQuery} internship`,
+            num_pages: 1,
+            page: 1,
+            per_page: Math.min(filters.limit, 100)
+        });
+        
+        if (filters.location) params.append('location', filters.location);
+        if (filters.employment_type) params.append('employment_types', filters.employment_type);
+        
+        const url = `${config.endpoint}?${params.toString()}`;
+        const data = await makeHttpRequest(url, { 
+            headers: { 'X-RapidAPI-Key': config.apiKey }
+        });
+        return data.data.map(transformJSearchJob);
     }
 }
 
@@ -343,14 +409,46 @@ async function fetchReedData(config, filters) {
     if (config.useMock) {
         console.log('Fetching Reed data from S3 mock');
         const mockData = await readMockDataFromS3('reed-api-data.json');
-        return mockData.results.map(transformReedJob);
+        
+        // Filter mock data
+        let filteredResults = mockData.results;
+        
+        if (filters.searchQuery) {
+            const searchLower = filters.searchQuery.toLowerCase();
+            filteredResults = filteredResults.filter(job =>
+                job.jobTitle.toLowerCase().includes(searchLower) ||
+                job.jobDescription.toLowerCase().includes(searchLower) ||
+                job.employerName.toLowerCase().includes(searchLower)
+            );
+        }
+        
+        if (filters.location) {
+            const locationLower = filters.location.toLowerCase();
+            filteredResults = filteredResults.filter(job =>
+                job.locationName.toLowerCase().includes(locationLower)
+            );
+        }
+        
+        filteredResults = filteredResults.slice(0, Math.min(filters.limit, 100));
+        
+        return filteredResults.map(transformReedJob);
     } else {
         console.log('Fetching Reed data from real API');
-        // TODO: Implement real API call
-        // const url = `${config.endpoint}?keywords=${filters.searchQuery}&locationName=${filters.location}`;
-        // const data = await makeHttpRequest(url, { headers: { 'Authorization': `Basic ${Buffer.from(config.apiKey + ':').toString('base64')}` }});
-        // return data.results.map(transformReedJob);
-        throw new Error('Real Reed API not implemented yet');
+        const params = new URLSearchParams({
+            keywords: `${filters.searchQuery} internship`,
+            resultsToTake: Math.min(filters.limit, 100)
+        });
+        
+        if (filters.location) params.append('locationName', filters.location);
+        if (filters.salary_min) params.append('minimumSalary', filters.salary_min);
+        if (filters.salary_max) params.append('maximumSalary', filters.salary_max);
+        
+        const url = `${config.endpoint}/search?${params.toString()}`;
+        const auth = Buffer.from(config.apiKey + ':').toString('base64');
+        const data = await makeHttpRequest(url, { 
+            headers: { 'Authorization': `Basic ${auth}` }
+        });
+        return data.results.map(transformReedJob);
     }
 }
 
@@ -358,14 +456,46 @@ async function fetchAdzunaData(config, filters) {
     if (config.useMock) {
         console.log('Fetching Adzuna data from S3 mock');
         const mockData = await readMockDataFromS3('adzuna-api-data.json');
-        return mockData.results.map(transformAdzunaJob);
+        
+        // Filter mock data
+        let filteredResults = mockData.results;
+        
+        if (filters.searchQuery) {
+            const searchLower = filters.searchQuery.toLowerCase();
+            filteredResults = filteredResults.filter(job =>
+                job.title.toLowerCase().includes(searchLower) ||
+                job.description.toLowerCase().includes(searchLower) ||
+                job.company.display_name.toLowerCase().includes(searchLower)
+            );
+        }
+        
+        if (filters.location) {
+            const locationLower = filters.location.toLowerCase();
+            filteredResults = filteredResults.filter(job =>
+                job.location.display_name.toLowerCase().includes(locationLower)
+            );
+        }
+        
+        filteredResults = filteredResults.slice(0, Math.min(filters.limit, 100));
+        
+        return filteredResults.map(transformAdzunaJob);
     } else {
         console.log('Fetching Adzuna data from real API');
-        // TODO: Implement real API call
-        // const url = `${config.endpoint}?app_id=${config.appId}&app_key=${config.apiKey}&what=${filters.searchQuery}&where=${filters.location}`;
-        // const data = await makeHttpRequest(url);
-        // return data.results.map(transformAdzunaJob);
-        throw new Error('Real Adzuna API not implemented yet');
+        const params = new URLSearchParams({
+            app_id: config.appId,
+            app_key: config.apiKey,
+            what: `${filters.searchQuery} internship`,
+            results_per_page: Math.min(filters.limit, 100),
+            content_type: 'application/json'
+        });
+        
+        if (filters.location) params.append('where', filters.location);
+        if (filters.salary_min) params.append('salary_min', filters.salary_min);
+        if (filters.salary_max) params.append('salary_max', filters.salary_max);
+        
+        const url = `${config.endpoint}/jobs/gb/search/1?${params.toString()}`;
+        const data = await makeHttpRequest(url);
+        return data.results.map(transformAdzunaJob);
     }
 }
 
@@ -373,14 +503,43 @@ async function fetchLinkedInData(config, filters) {
     if (config.useMock) {
         console.log('Fetching LinkedIn data from S3 mock');
         const mockData = await readMockDataFromS3('linkedin-api-data.json');
-        return mockData.data.map(transformLinkedInJob);
+        
+        // Filter mock data
+        let filteredData = mockData.data;
+        
+        if (filters.searchQuery) {
+            const searchLower = filters.searchQuery.toLowerCase();
+            filteredData = filteredData.filter(job =>
+                job.job_title.toLowerCase().includes(searchLower) ||
+                job.job_description.toLowerCase().includes(searchLower) ||
+                job.company_name.toLowerCase().includes(searchLower)
+            );
+        }
+        
+        if (filters.location) {
+            const locationLower = filters.location.toLowerCase();
+            filteredData = filteredData.filter(job =>
+                job.job_location.toLowerCase().includes(locationLower)
+            );
+        }
+        
+        filteredData = filteredData.slice(0, Math.min(filters.limit, 100));
+        
+        return filteredData.map(transformLinkedInJob);
     } else {
         console.log('Fetching LinkedIn data from real API');
-        // TODO: Implement real API call
-        // const url = `${config.endpoint}?...`;
-        // const data = await makeHttpRequest(url, { headers: { 'X-RapidAPI-Key': config.apiKey }});
-        // return data.data.map(transformLinkedInJob);
-        throw new Error('Real LinkedIn API not implemented yet');
+        const params = new URLSearchParams({
+            keywords: `${filters.searchQuery} internship`,
+            location: filters.location || 'United Kingdom',
+            position: 1,
+            num: Math.min(filters.limit, 100)
+        });
+        
+        const url = `${config.endpoint}?${params.toString()}`;
+        const data = await makeHttpRequest(url, { 
+            headers: { 'X-RapidAPI-Key': config.apiKey }
+        });
+        return data.data.map(transformLinkedInJob);
     }
 }
 
