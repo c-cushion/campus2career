@@ -192,3 +192,84 @@ Next Steps
 Complete Reed API integration
 Monitor usage and performance
 Plan Adzuna API integration based on requirements
+
+Change Log - Internship Data API Integration
+Lambda Function Updates (get_internship_data)
+Removed Features
+
+Removed Cognito custom attributes functionality - No longer reads custom:location, custom:search_radius, or custom:prefer_remote from user claims
+Removed remote-only filtering - Eliminated all remoteOnly parameter logic and filtering
+Removed user location preferences - Removed automatic user location fallback and useUserLocation parameter
+Removed location type tracking - No longer tracks whether location came from query, user preference, or default
+
+Added Features
+
+Comprehensive filter support - Lambda now accepts and processes multiple filter parameters:
+
+q or query - Search query for job titles, descriptions, and companies
+location - Location-based filtering
+limit - Results limit (maximum 500)
+sources - Comma-separated list of data sources to use
+salary_min - Minimum salary filter
+salary_max - Maximum salary filter
+employment_type - Job type filter (defaults to 'internship')
+
+
+Filter pass-through to API functions - All filters are now passed to individual API fetch functions (internships, jsearch, reed, adzuna, linkedin)
+Mock data filtering - Added client-side filtering for mock data to simulate API behaviour during development
+Proper API parameter mapping - Each API function now correctly maps filters to the expected parameter names for real API calls
+
+Implementation Details
+
+Mock data filtering happens at source level before transformation
+Real API implementations use URLSearchParams for clean parameter building
+Each API function handles authentication appropriately (Bearer tokens, Basic auth, API keys)
+Improved error handling with detailed S3 error logging
+
+Frontend Integration (InternshipListings Component)
+Added Features
+
+API Integration - Component now fetches real data from Lambda function instead of using hardcoded data
+Loading States - Added loading spinner whilst fetching internship data
+Error Handling - Comprehensive error handling with retry functionality
+Dynamic Filters - Industries and locations dropdowns now populated from actual API data
+Data Source Badge - Shows which API source each job listing came from
+Apply Functionality - Apply button now opens actual job application URLs in new tabs
+
+Implementation Details
+
+Uses native fetch instead of Amplify's API methods for reliability
+Extracts API configuration from aws-exports.js
+Transforms API response to match component's expected format
+Calculates days since posting from posted_date field
+Generates random match scores (60-100%) as placeholders
+Maintains all original styling and animations
+
+Data Mapping
+
+jobId → id
+title → title
+company → company
+location.city or location.display → location
+is_remote → determines locationType (Remote/On-site)
+salary.display → salary (with fallback formatting)
+posted_date → calculated to postedDays
+category → industry
+apply_url → used in Apply button functionality
+
+Testing Configuration
+Provided comprehensive Lambda test events for AWS Console testing, including:
+
+Basic queries without filters
+Search query parameters
+Location-based filtering
+Multiple combined filters
+CORS preflight requests
+Unauthorised request scenarios
+
+Notes
+
+All filtering happens client-side for efficiency
+Match scores are randomly generated placeholders (60-100%)
+Component preserves all original UI/UX functionality
+Error messages are user-friendly and actionable
