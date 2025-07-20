@@ -48,7 +48,7 @@ variable "jsearch_api_use_mock" {
 variable "reed_api_enabled" {
   description = "Enable/disable Reed API"
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "reed_api_use_mock" {

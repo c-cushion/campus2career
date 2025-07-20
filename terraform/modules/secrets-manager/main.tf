@@ -1,22 +1,18 @@
-# modules/secrets-manager/main.tf
-
-# Store the API key in Secrets Manager
-resource "aws_secretsmanager_secret" "chatgpt_api_key" {
-  name        = "${var.prefix}-chatgpt-api-key"
-  description = "API key for ChatGPT used by Lambda functions"
+# Generic secret resource
+resource "aws_secretsmanager_secret" "this" {
+  name        = "${var.prefix}-${var.secret_name}"
+  description = var.description
   
-  # Optional: Configure automatic rotation if needed
-  # rotation_lambda_arn = aws_lambda_function.rotation_lambda.arn
-  # rotation_rules {
-  #   automatically_after_days = 30
-  # }
+  tags = merge(
+    var.tags,
+    {
+      Name = "${var.prefix}-${var.secret_name}"
+    }
+  )
 }
 
-# Note: We're NOT creating the secret version here
-# You will populate the secret value manually in the AWS console
-
-# IAM policy document that can be attached to Lambda roles
-data "aws_iam_policy_document" "secrets_access" {
+# IAM policy document for accessing this specific secret
+data "aws_iam_policy_document" "secret_access" {
   statement {
     effect = "Allow"
     actions = [
@@ -24,14 +20,16 @@ data "aws_iam_policy_document" "secrets_access" {
       "secretsmanager:DescribeSecret"
     ]
     resources = [
-      aws_secretsmanager_secret.chatgpt_api_key.arn
+      aws_secretsmanager_secret.this.arn
     ]
   }
 }
 
 # Create a policy that can be attached to Lambda roles
-resource "aws_iam_policy" "secrets_access" {
-  name        = "${var.prefix}-secrets-access-policy"
-  description = "Policy for accessing ChatGPT API key in Secrets Manager"
-  policy      = data.aws_iam_policy_document.secrets_access.json
+resource "aws_iam_policy" "secret_access" {
+  name        = "${var.prefix}-${var.secret_name}-access-policy"
+  description = "Policy for accessing ${var.secret_name} in Secrets Manager"
+  policy      = data.aws_iam_policy_document.secret_access.json
+  
+  tags = var.tags
 }

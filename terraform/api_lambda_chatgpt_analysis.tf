@@ -15,8 +15,8 @@ module "chatgpt_analysis_api" {
 
   # Pass the secrets information
   is_chatgpt_lambda         = true
-  chatgpt_secret_name       = module.secrets.secret_name
-  chatgpt_secret_policy_arn = module.secrets.access_policy_arn
+  chatgpt_secret_name       = module.chatgpt_secret.secret_name
+  chatgpt_secret_policy_arn = module.chatgpt_secret.access_policy_arn
   
   # Add S3 permissions for reading CV files
   enable_s3_read_access = true
