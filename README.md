@@ -139,3 +139,56 @@ Select specific APIs (?sources=reed,adzuna)
 Combine multiple filters
 
 Result: Production-ready internship job search API with flexible mock/real data switching and unified response format.
+
+20/07/2025
+Change Log - UK Internship Search API Integration
+Summary
+Researched and evaluated internship search APIs for the UK market. Selected Reed API for initial implementation with Adzuna as a planned future integration. Abandoned Rapids API platform due to extremely poor user reviews and untrustworthy sellers.
+Research Phase
+APIs Selected
+
+Reed.co.uk API: Selected for implementation
+
+Free access with registration
+1,000 requests per day limit
+Full search capabilities confirmed
+
+
+Adzuna API: Planned for future integration
+
+Free access with registration
+Flexible rate limits
+Full search capabilities confirmed
+
+
+
+Platform Changes
+
+Rapids API platform completely abandoned due to:
+
+Extremely poor user reviews
+Untrustworthy sellers
+Unreliable service quality
+
+
+Shifted focus to direct API integrations from trusted providers
+
+Implementation Phase
+Infrastructure Setup
+
+Created generic Terraform module for AWS Secrets Manager
+Refactored existing ChatGPT secret module to support multiple API keys
+Prepared infrastructure to accommodate both Reed API (current) and Adzuna API (future)
+
+Current Status
+
+Reed API selected as primary integration
+Infrastructure prepared for secure API key storage
+Dependent on external API sources for job data
+Adzuna API identified for future expansion
+
+Next Steps
+
+Complete Reed API integration
+Monitor usage and performance
+Plan Adzuna API integration based on requirements

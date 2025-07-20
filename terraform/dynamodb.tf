@@ -2,7 +2,7 @@
 
 # Get the Lambda function name from your module
 locals {
-  chatgpt_lambda_name = module.chatgpt_api.lambda_function_name
+  chatgpt_lambda_name = module.chatgpt_analysis_api.lambda_function_name
 }
 
 # Create the DynamoDB table
@@ -69,7 +69,7 @@ resource "aws_iam_policy" "chatgpt_dynamodb_access" {
 data "aws_lambda_function" "chatgpt" {
   function_name = local.chatgpt_lambda_name
   
-  depends_on = [module.chatgpt_api]
+  depends_on = [module.chatgpt_analysis_api]
 }
 
 # Parse the role name more reliably
@@ -86,7 +86,7 @@ resource "aws_iam_role_policy_attachment" "chatgpt_dynamodb" {
   policy_arn = aws_iam_policy.chatgpt_dynamodb_access.arn
   
   depends_on = [
-    module.chatgpt_api,
+    module.chatgpt_analysis_api,
     aws_iam_policy.chatgpt_dynamodb_access
   ]
 }

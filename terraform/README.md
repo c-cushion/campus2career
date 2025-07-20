@@ -1,6 +1,6 @@
 two stage apply 
 
-terraform apply -target=module.secrets
+terraform apply -target=module.chatgpt_secret
 
 manually set the secret 
 

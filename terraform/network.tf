@@ -93,7 +93,7 @@ resource "aws_vpc_endpoint" "secretsmanager" {
   private_dns_enabled = true
   
   security_group_ids = [
-    module.chatgpt_api.lambda_security_group_id
+    module.chatgpt_analysis_api.lambda_security_group_id
   ]
 }
 

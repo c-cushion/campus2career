@@ -14,8 +14,8 @@ module "get_internship_data_api" {
 
   # Pass the secrets information
   is_chatgpt_lambda         = false
-  chatgpt_secret_name       = module.secrets.secret_name
-  chatgpt_secret_policy_arn = module.secrets.access_policy_arn
+  chatgpt_secret_name       = module.chatgpt_secret.secret_name
+  chatgpt_secret_policy_arn = module.chatgpt_secret.access_policy_arn
   
   # Add S3 permissions for reading CV files
   enable_s3_read_access = true
@@ -23,7 +23,7 @@ module "get_internship_data_api" {
   
   # Optional: Add environment variables if needed
   environment_variables = {
-    S3_BUCKET_NAME = aws_s3_bucket.user_files.id 
+    S3_BUCKET_NAME = aws_s3_bucket.user_files.id
   
     # API Enable/Disable flags
     INTERNSHIPS_API_ENABLED = var.internships_api_enabled
@@ -42,8 +42,8 @@ module "get_internship_data_api" {
     # API Credentials
     INTERNSHIPS_API_KEY = var.internships_api_key
     JSEARCH_API_KEY     = var.jsearch_api_key
-    REED_API_KEY        = var.reed_api_key
-    ADZUNA_API_KEY      = var.adzuna_api_key
+    REED_API_KEY        = module.reed_api_secret.secret_name
+    ADZUNA_API_KEY      = module.adzuna_api_secret.secret_name
     ADZUNA_APP_ID       = var.adzuna_app_id
     LINKEDIN_API_KEY    = var.linkedin_api_key
     
