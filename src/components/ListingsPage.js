@@ -12,7 +12,6 @@ import {
   Loader,
   Alert,
   TextField,
-  CheckboxField,
   Divider
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
@@ -36,8 +35,14 @@ const InternshipListings = () => {
   // UI states
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [internships, setInternships] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false); // Changed to false initially
   const [error, setError] = useState(null);
+  const [hasSearched, setHasSearched] = useState(false); // Track if user has searched
+  const [showFilterWarning, setShowFilterWarning] = useState(false); // Show warning for no filters
+  
+  // Modal states
+  const [selectedInternship, setSelectedInternship] = useState(null);
+  const [showModal, setShowModal] = useState(false);
   
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -90,15 +95,13 @@ const InternshipListings = () => {
     'Work Experience'
   ];
 
-  // Fetch internships from API
-  useEffect(() => {
-    fetchInternships();
-  }, []);
+  // Don't fetch on initial load - removed useEffect that calls fetchInternships
 
-  const fetchInternships = async () => {
+  const fetchInternships = async (searchParams = {}) => {
     try {
       setLoading(true);
       setError(null);
+      setShowFilterWarning(false);
 
       const session = await fetchAuthSession();
       const idToken = session.tokens?.idToken;
@@ -117,7 +120,47 @@ const InternshipListings = () => {
 
       const apiEndpoint = `${apiConfig.endpoint}/get_internship_data`;
       
-      const response = await fetch(apiEndpoint, {
+      // Build query parameters based on filters
+      const queryParams = new URLSearchParams();
+      
+      if (searchParams.keywords) {
+        queryParams.append('q', searchParams.keywords);
+      }
+      
+      if (searchParams.location) {
+        queryParams.append('location', searchParams.location);
+      }
+      
+      // Convert salary to annual if needed
+      if (searchParams.minSalary) {
+        let annualMin = parseFloat(searchParams.minSalary);
+        if (searchParams.salaryPeriod === 'hour') {
+          annualMin = annualMin * 40 * 52; // Convert hourly to annual
+        } else if (searchParams.salaryPeriod === 'day') {
+          annualMin = annualMin * 5 * 52; // Convert daily to annual
+        }
+        queryParams.append('salary_min', Math.round(annualMin));
+      }
+      
+      if (searchParams.maxSalary) {
+        let annualMax = parseFloat(searchParams.maxSalary);
+        if (searchParams.salaryPeriod === 'hour') {
+          annualMax = annualMax * 40 * 52; // Convert hourly to annual
+        } else if (searchParams.salaryPeriod === 'day') {
+          annualMax = annualMax * 5 * 52; // Convert daily to annual
+        }
+        queryParams.append('salary_max', Math.round(annualMax));
+      }
+      
+      // Set employment type to internship by default
+      queryParams.append('employment_type', 'internship');
+      
+      // Set limit
+      queryParams.append('limit', '100');
+      
+      const url = `${apiEndpoint}?${queryParams.toString()}`;
+      
+      const response = await fetch(url, {
         method: 'GET',
         headers: {
           'Authorization': idToken.toString(),
@@ -156,6 +199,7 @@ const InternshipListings = () => {
         }));
 
         setInternships(transformedInternships);
+        setHasSearched(true);
       } else {
         throw new Error('Invalid response format');
       }
@@ -182,18 +226,8 @@ const InternshipListings = () => {
     return diffDays;
   };
 
-  // Enhanced filter function
+  // Filter internships locally after they've been fetched
   const filteredInternships = internships.filter(internship => {
-    // Keywords search (in title, company, or description)
-    const keywordMatch = !keywords || 
-      internship.title.toLowerCase().includes(keywords.toLowerCase()) ||
-      internship.company.toLowerCase().includes(keywords.toLowerCase()) ||
-      (internship.description && internship.description.toLowerCase().includes(keywords.toLowerCase()));
-    
-    // Location search
-    const locationMatch = !location || 
-      internship.location.toLowerCase().includes(location.toLowerCase());
-    
     // Remote filter
     const remoteMatch = !remoteOnly || internship.locationType === 'Remote';
     
@@ -216,25 +250,7 @@ const InternshipListings = () => {
       }
     }
     
-    // Salary filter
-    let salaryMatch = true;
-    if (minSalary || maxSalary) {
-      const minSalaryNum = parseFloat(minSalary) || 0;
-      const maxSalaryNum = parseFloat(maxSalary) || Infinity;
-      
-      // Convert salary to annual for comparison
-      let annualSalary = internship.salaryMin;
-      if (internship.salaryPeriod === 'hour') {
-        annualSalary = internship.salaryMin * 40 * 52; // 40 hours/week, 52 weeks/year
-      } else if (internship.salaryPeriod === 'day') {
-        annualSalary = internship.salaryMin * 5 * 52; // 5 days/week, 52 weeks/year
-      }
-      
-      salaryMatch = annualSalary >= minSalaryNum && annualSalary <= maxSalaryNum;
-    }
-    
-    return keywordMatch && locationMatch && remoteMatch && industryMatch && 
-           jobTypeMatch && postedMatch && salaryMatch;
+    return remoteMatch && industryMatch && jobTypeMatch && postedMatch;
   });
 
   // Sort internships
@@ -267,11 +283,21 @@ const InternshipListings = () => {
   };
 
   const handleSearch = () => {
-    // Search is automatic with filters, but this could trigger API call with params
-    console.log('Searching with filters:', {
-      keywords, location, distance, remoteOnly, 
-      selectedIndustries, selectedJobTypes, postedWithin,
-      minSalary, maxSalary, salaryPeriod
+    // Check if any filters are applied
+    const hasFilters = keywords || location || minSalary || maxSalary;
+    
+    if (!hasFilters) {
+      setShowFilterWarning(true);
+      return;
+    }
+    
+    // Call API with search parameters
+    fetchInternships({
+      keywords,
+      location,
+      minSalary,
+      maxSalary,
+      salaryPeriod
     });
   };
 
@@ -286,6 +312,7 @@ const InternshipListings = () => {
     setMinSalary('');
     setMaxSalary('');
     setSalaryPeriod('annum');
+    setShowFilterWarning(false);
   };
 
   const getMatchScoreColor = (score) => {
@@ -306,86 +333,363 @@ const InternshipListings = () => {
     }
   };
 
+  const handleInternshipClick = (internship) => {
+    console.log('See Details clicked for:', internship.title);
+    console.log('Setting showModal to true');
+    setSelectedInternship(internship);
+    setShowModal(true);
+  };
+
+  const closeModal = () => {
+    console.log('Closing modal');
+    setShowModal(false);
+    setSelectedInternship(null);
+  };
+
   const handleRetry = () => {
-    fetchInternships();
+    if (keywords || location || minSalary || maxSalary) {
+      fetchInternships({
+        keywords,
+        location,
+        minSalary,
+        maxSalary,
+        salaryPeriod
+      });
+    } else {
+      setShowFilterWarning(true);
+    }
+  };
+
+  // Handle salary input validation
+  const handleMinSalaryChange = (e) => {
+    const value = e.target.value;
+    if (value === '' || parseFloat(value) >= 0) {
+      setMinSalary(value);
+    }
+  };
+
+  const handleMaxSalaryChange = (e) => {
+    const value = e.target.value;
+    if (value === '' || parseFloat(value) >= 0) {
+      setMaxSalary(value);
+    }
+  };
+
+  // Modal Component
+  const InternshipModal = () => {
+    console.log('Modal render check - showModal:', showModal, 'selectedInternship:', selectedInternship);
+    
+    if (!showModal || !selectedInternship) return null;
+
+    return (
+      <div 
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.7)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: '2rem',
+          overflowY: 'auto',
+          backdropFilter: 'blur(5px)'
+        }}
+        onClick={closeModal}
+      >
+        <div 
+          style={{
+            background: 'rgba(30, 35, 45, 0.95)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: '12px',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+            maxWidth: '800px',
+            width: '100%',
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            position: 'relative'
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button 
+            style={{
+              position: 'absolute',
+              top: '1rem',
+              right: '1rem',
+              background: 'rgba(255,255,255,0.1)',
+              border: '1px solid rgba(255,255,255,0.2)',
+              color: 'white',
+              width: '40px',
+              height: '40px',
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              fontSize: '1.5rem',
+              transition: 'all 0.2s'
+            }}
+            onClick={closeModal}
+          >
+            ×
+          </button>
+          
+          <View padding="2rem">
+            {/* Header Section */}
+            <Flex direction="column" gap="1rem" marginBottom="2rem">
+              <Heading level={2} style={{ color: 'white', fontSize: '2rem' }}>
+                {selectedInternship.title}
+              </Heading>
+              
+              <Text fontSize="1.2rem" color="rgba(255,255,255,0.9)" fontWeight="600">
+                {selectedInternship.company}
+              </Text>
+
+              {/* Match Score */}
+              <Flex gap="1rem" alignItems="center">
+                <Badge 
+                  style={{
+                    backgroundColor: `${getMatchScoreColor(selectedInternship.matchScore)}20`,
+                    color: getMatchScoreColor(selectedInternship.matchScore),
+                    border: `1px solid ${getMatchScoreColor(selectedInternship.matchScore)}`,
+                    fontSize: '0.9rem',
+                    padding: '0.25rem 0.75rem'
+                  }}
+                >
+                  {selectedInternship.matchScore}% Match
+                </Badge>
+              </Flex>
+            </Flex>
+
+            {/* Key Details Card */}
+            <Card
+              padding="1.5rem"
+              marginBottom="2rem"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.05)',
+                borderRadius: '8px',
+                border: '1px solid rgba(102, 126, 234, 0.3)'
+              }}
+            >
+              <Flex direction="column" gap="1rem">
+                <Flex gap="2rem" flexWrap="wrap">
+                  <View>
+                    <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Location</Text>
+                    <Text color="white" fontWeight="500">{selectedInternship.location}</Text>
+                    <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">({selectedInternship.locationType})</Text>
+                  </View>
+                  <View>
+                    <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Salary</Text>
+                    <Text color="white" fontWeight="500">{selectedInternship.salary}</Text>
+                  </View>
+                  <View>
+                    <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Posted</Text>
+                    <Text color="white" fontWeight="500">{getPostedText(selectedInternship.postedDays)}</Text>
+                  </View>
+                </Flex>
+                
+                <Divider style={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+                
+                <Flex gap="0.5rem" flexWrap="wrap">
+                  <Badge 
+                    style={{
+                      backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                      color: 'rgba(255,255,255,0.8)',
+                      border: '1px solid rgba(102, 126, 234, 0.3)',
+                      fontSize: '0.8rem'
+                    }}
+                  >
+                    {selectedInternship.industry}
+                  </Badge>
+                  <Badge 
+                    style={{
+                      backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                      color: 'rgba(255,255,255,0.8)',
+                      border: '1px solid rgba(102, 126, 234, 0.3)',
+                      fontSize: '0.8rem'
+                    }}
+                  >
+                    {selectedInternship.jobType}
+                  </Badge>
+                  <Badge 
+                    style={{
+                      backgroundColor: 'rgba(118, 75, 162, 0.2)',
+                      color: 'rgba(255,255,255,0.8)',
+                      border: '1px solid rgba(118, 75, 162, 0.3)',
+                      fontSize: '0.8rem'
+                    }}
+                  >
+                    via {selectedInternship.source}
+                  </Badge>
+                </Flex>
+              </Flex>
+            </Card>
+
+            {/* Placeholder for additional details */}
+            <Card
+              padding="1.5rem"
+              marginBottom="2rem"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.05)',
+                borderRadius: '8px',
+                border: '1px solid rgba(102, 126, 234, 0.3)',
+                textAlign: 'center'
+              }}
+            >
+              <Text color="rgba(255,255,255,0.6)" fontSize="0.95rem">
+                Full job description and requirements will appear here when available from the API
+              </Text>
+            </Card>
+
+            {/* Action Buttons */}
+            <Flex gap="1rem" justifyContent="center">
+              <Button
+                size="large"
+                onClick={() => handleApply(selectedInternship)}
+                style={{
+                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  border: 'none',
+                  color: 'white',
+                  borderRadius: '8px',
+                  padding: '0.75rem 3rem',
+                  fontSize: '1.1rem',
+                  fontWeight: '600',
+                  boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)',
+                  cursor: 'pointer'
+                }}
+              >
+                Apply Now
+              </Button>
+              <Button
+                size="large"
+                onClick={closeModal}
+                style={{
+                  background: 'rgba(255,255,255,0.1)',
+                  border: '2px solid rgba(102, 126, 234, 0.3)',
+                  color: 'white',
+                  borderRadius: '8px',
+                  padding: '0.75rem 2rem',
+                  fontSize: '1rem',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Close
+              </Button>
+            </Flex>
+          </View>
+        </div>
+      </div>
+    );
   };
 
   return (
     <View style={{ position: 'relative', overflow: 'hidden', minHeight: '100vh' }}>
+      {/* Modal - Rendered at top level */}
+      {showModal && selectedInternship && (
+        <InternshipModal />
+      )}
+      
       {/* Global style overrides */}
       <style>{`
-        /* Force purple checkboxes using filter */
-        input[type="checkbox"] {
-          filter: hue-rotate(240deg) saturate(3) brightness(1.2) !important;
-          -webkit-filter: hue-rotate(240deg) saturate(3) brightness(1.2) !important;
-          cursor: pointer !important;
-          transform: scale(1.2) !important;
-          margin-right: 0.75rem !important;
+        /* Force all text in checkboxes to be white */
+        .amplify-checkboxfield,
+        .amplify-checkboxfield__label,
+        .amplify-checkboxfield label,
+        .amplify-checkboxfield span {
+          color: white !important;
         }
         
-        /* Alternative approach - custom checkbox */
-        input[type="checkbox"] {
+        /* Base checkbox state */
+        input[type="checkbox"],
+        .amplify-checkboxfield__input {
+          border: 2px solid rgba(255, 255, 255, 0.3) !important;
+          background: transparent !important;
+          box-shadow: none !important;
+          transition: all 0.1s ease !important;
+          animation: checkboxReset 0.01s !important;
+          transform: translateZ(0) !important;
+          will-change: border-color !important;
+        }
+        
+        /* Unchecked state - force immediate reset */
+        input[type="checkbox"]:not(:checked),
+        .amplify-checkboxfield__input:not(:checked) {
+          border: 2px solid rgba(255, 255, 255, 0.3) !important;
+          background: transparent !important;
+          box-shadow: none !important;
+        }
+        
+        /* Remove all focus states */
+        input[type="checkbox"]:focus,
+        input[type="checkbox"]:focus-visible,
+        input[type="checkbox"]:focus-within,
+        input[type="checkbox"]:active,
+        .amplify-checkboxfield__input:focus,
+        .amplify-checkboxfield__input:focus-visible,
+        .amplify-checkboxfield__input:focus-within,
+        .amplify-checkboxfield__input:active {
+          outline: none !important;
+          box-shadow: none !important;
+          border: 2px solid rgba(255, 255, 255, 0.3) !important;
+        }
+        
+        /* Micro animation to force repaint */
+        @keyframes checkboxReset {
+          from { opacity: 0.999; }
+          to { opacity: 1; }
+        }
+        
+        /* Custom checkbox styles */
+        .custom-checkbox {
           -webkit-appearance: none !important;
           -moz-appearance: none !important;
           appearance: none !important;
           width: 18px !important;
           height: 18px !important;
-          border: 2px solid #667eea !important;
+          border: 2px solid rgba(255, 255, 255, 0.3) !important;
           border-radius: 3px !important;
-          background-color: rgba(255,255,255,0.1) !important;
+          background-color: transparent !important;
           cursor: pointer !important;
           position: relative !important;
-          margin-right: 0.75rem !important;
           transition: all 0.2s ease !important;
-          vertical-align: middle !important;
-          outline: none !important;
+          margin-right: 0.75rem !important;
+          flex-shrink: 0 !important;
         }
         
-        input[type="checkbox"]:checked {
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
-          border-color: #764ba2 !important;
+        .custom-checkbox:checked {
+          background-color: #667eea !important;
+          border-color: #667eea !important;
         }
         
-        input[type="checkbox"]:checked::before {
+        .custom-checkbox:checked::after {
           content: '✓' !important;
           position: absolute !important;
-          top: 0px !important;
-          left: 3px !important;
+          top: 50% !important;
+          left: 50% !important;
+          transform: translate(-50%, -50%) !important;
           color: white !important;
           font-size: 14px !important;
           font-weight: bold !important;
-          line-height: 16px !important;
         }
         
-        input[type="checkbox"]:hover {
+        .custom-checkbox:hover:not(:checked) {
+          border-color: rgba(255, 255, 255, 0.5) !important;
+        }
+        
+        .custom-checkbox:hover:checked {
+          background-color: #764ba2 !important;
           border-color: #764ba2 !important;
-          background-color: rgba(102, 126, 234, 0.1) !important;
         }
         
-        /* Override Amplify checkbox styles */
-        .amplify-checkboxfield input[type="checkbox"] {
-          -webkit-appearance: none !important;
-          -moz-appearance: none !important;
-          appearance: none !important;
-        }
-        
-        /* Force all text in checkboxes to be white */
-        .amplify-checkboxfield,
-        .amplify-checkboxfield__label,
-        .amplify-checkboxfield label,
-        .amplify-checkboxfield span,
-        .amplify-card .amplify-checkboxfield,
-        .amplify-card .amplify-checkboxfield__label,
-        .amplify-card label,
-        .amplify-card span {
-          color: white !important;
-        }
-        
-        /* Target any text inside the card components */
-        [class*="amplify-card"] [class*="amplify-checkboxfield"],
-        [class*="amplify-card"] label,
-        [class*="amplify-card"] span {
-          color: white !important;
+        /* Remove focus outline for cleaner look */
+        .custom-checkbox:focus {
+          outline: 2px solid #764ba2 !important;
+          outline-offset: 2px !important;
         }
       `}</style>
       
@@ -491,7 +795,7 @@ const InternshipListings = () => {
         )}
 
         {/* Main Content */}
-        {!loading && !error && (
+        {!loading && (
           <>
             {/* Enhanced Search Section */}
             <Card 
@@ -506,8 +810,26 @@ const InternshipListings = () => {
               }}
             >
               <Heading level={3} marginBottom="1.5rem" style={{ color: 'white' }}>
-                Search {internships.length.toLocaleString()} Internships & Junior Roles
+                Search Internships & Junior Roles
               </Heading>
+              
+              {/* Show filter warning */}
+              {showFilterWarning && (
+                <Alert
+                  variation="error"
+                  isDismissible={true}
+                  onDismiss={() => setShowFilterWarning(false)}
+                  style={{ 
+                    marginBottom: '1rem',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(231, 76, 60, 0.2)',
+                    border: '2px solid rgba(231, 76, 60, 0.5)',
+                    color: 'white'
+                  }}
+                >
+                  Please add at least one filter (keywords, location, or salary range) for a better search experience.
+                </Alert>
+              )}
               
               {/* Primary Search Fields */}
               <Flex direction="column" gap="1rem">
@@ -562,7 +884,6 @@ const InternshipListings = () => {
                       color: 'white'
                     }}
                   >
-                    <option value="0">Exact location only</option>
                     <option value="5">Within 5 miles</option>
                     <option value="10">Within 10 miles</option>
                     <option value="25">Within 25 miles</option>
@@ -573,13 +894,21 @@ const InternshipListings = () => {
 
                 {/* Remote Work Option - Centered */}
                 <Flex justifyContent="center" marginTop="0.5rem" marginBottom="0.5rem">
-                  <CheckboxField
-                    label={<span style={{ color: 'white' }}>Only show jobs with remote working</span>}
-                    checked={remoteOnly}
-                    onChange={(e) => setRemoteOnly(e.target.checked)}
-                    style={{ color: 'white !important' }}
-                    labelStyle={{ color: 'white !important' }}
-                  />
+                  <label 
+                    style={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      cursor: 'pointer' 
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      className="custom-checkbox"
+                      checked={remoteOnly}
+                      onChange={(e) => setRemoteOnly(e.target.checked)}
+                    />
+                    <span style={{ color: 'white' }}>Only show jobs with remote working</span>
+                  </label>
                 </Flex>
 
                 <Divider style={{ borderColor: 'rgba(255,255,255,0.1)', margin: '0.5rem 0' }} />
@@ -600,38 +929,56 @@ const InternshipListings = () => {
                         overflowY: 'auto'
                       }}
                     >
-                      <CheckboxField
-                        label={<span style={{ color: 'white' }}>Select All</span>}
-                        checked={selectedIndustries.length === industryOptions.length}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedIndustries([...industryOptions]);
-                          } else {
-                            setSelectedIndustries([]);
-                          }
-                        }}
+                      {/* Select All checkbox */}
+                      <label 
                         style={{ 
-                          color: 'white',
+                          display: 'flex', 
+                          alignItems: 'center', 
+                          cursor: 'pointer',
                           marginBottom: '0.5rem',
                           paddingBottom: '0.5rem',
                           borderBottom: '1px solid rgba(255,255,255,0.1)'
                         }}
-                      />
-                      <Flex direction="column" gap="0.5rem" style={{ paddingLeft: '1rem' }}>
+                      >
+                        <input
+                          type="checkbox"
+                          className="custom-checkbox"
+                          checked={selectedIndustries.length === industryOptions.length}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedIndustries([...industryOptions]);
+                            } else {
+                              setSelectedIndustries([]);
+                            }
+                          }}
+                        />
+                        <span style={{ color: 'white' }}>Select All</span>
+                      </label>
+                      <Flex direction="column" gap="0.25rem" style={{ paddingLeft: '0.5rem' }}>
                         {industryOptions.map(industry => (
-                          <CheckboxField
+                          <label 
                             key={industry}
-                            label={<span style={{ color: 'white' }}>{industry}</span>}
-                            checked={selectedIndustries.includes(industry)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedIndustries([...selectedIndustries, industry]);
-                              } else {
-                                setSelectedIndustries(selectedIndustries.filter(i => i !== industry));
-                              }
+                            style={{ 
+                              display: 'flex', 
+                              alignItems: 'center', 
+                              cursor: 'pointer',
+                              marginBottom: '0.25rem'
                             }}
-                            style={{ color: 'white' }}
-                          />
+                          >
+                            <input
+                              type="checkbox"
+                              className="custom-checkbox"
+                              checked={selectedIndustries.includes(industry)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedIndustries([...selectedIndustries, industry]);
+                                } else {
+                                  setSelectedIndustries(selectedIndustries.filter(i => i !== industry));
+                                }
+                              }}
+                            />
+                            <span style={{ color: 'white', fontSize: '0.95rem' }}>{industry}</span>
+                          </label>
                         ))}
                       </Flex>
                     </Card>
@@ -651,38 +998,56 @@ const InternshipListings = () => {
                         overflowY: 'auto'
                       }}
                     >
-                      <CheckboxField
-                        label={<span style={{ color: 'white' }}>Select All</span>}
-                        checked={selectedJobTypes.length === jobTypeOptions.length}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedJobTypes([...jobTypeOptions]);
-                          } else {
-                            setSelectedJobTypes([]);
-                          }
-                        }}
+                      {/* Select All checkbox */}
+                      <label 
                         style={{ 
-                          color: 'white',
+                          display: 'flex', 
+                          alignItems: 'center', 
+                          cursor: 'pointer',
                           marginBottom: '0.5rem',
                           paddingBottom: '0.5rem',
                           borderBottom: '1px solid rgba(255,255,255,0.1)'
                         }}
-                      />
-                      <Flex direction="column" gap="0.5rem" style={{ paddingLeft: '1rem' }}>
+                      >
+                        <input
+                          type="checkbox"
+                          className="custom-checkbox"
+                          checked={selectedJobTypes.length === jobTypeOptions.length}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedJobTypes([...jobTypeOptions]);
+                            } else {
+                              setSelectedJobTypes([]);
+                            }
+                          }}
+                        />
+                        <span style={{ color: 'white' }}>Select All</span>
+                      </label>
+                      <Flex direction="column" gap="0.25rem" style={{ paddingLeft: '0.5rem' }}>
                         {jobTypeOptions.map(type => (
-                          <CheckboxField
+                          <label 
                             key={type}
-                            label={<span style={{ color: 'white' }}>{type}</span>}
-                            checked={selectedJobTypes.includes(type)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedJobTypes([...selectedJobTypes, type]);
-                              } else {
-                                setSelectedJobTypes(selectedJobTypes.filter(t => t !== type));
-                              }
+                            style={{ 
+                              display: 'flex', 
+                              alignItems: 'center', 
+                              cursor: 'pointer',
+                              marginBottom: '0.25rem'
                             }}
-                            style={{ color: 'white' }}
-                          />
+                          >
+                            <input
+                              type="checkbox"
+                              className="custom-checkbox"
+                              checked={selectedJobTypes.includes(type)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedJobTypes([...selectedJobTypes, type]);
+                                } else {
+                                  setSelectedJobTypes(selectedJobTypes.filter(t => t !== type));
+                                }
+                              }}
+                            />
+                            <span style={{ color: 'white', fontSize: '0.95rem' }}>{type}</span>
+                          </label>
                         ))}
                       </Flex>
                     </Card>
@@ -713,7 +1078,7 @@ const InternshipListings = () => {
                       <option value="7">Within 7 days</option>
                       <option value="14">Within 14 days</option>
                       <option value="30">Within 30 days</option>
-                      <option value="older">Older</option>
+                      <option value="older">Older than 30 days</option>
                     </SelectField>
                   </View>
 
@@ -726,8 +1091,9 @@ const InternshipListings = () => {
                       <TextField
                         placeholder="Min"
                         value={minSalary}
-                        onChange={(e) => setMinSalary(e.target.value)}
+                        onChange={handleMinSalaryChange}
                         type="number"
+                        min="0"
                         size="large"
                         style={{ 
                           backgroundColor: 'rgba(255,255,255,0.1)',
@@ -742,8 +1108,9 @@ const InternshipListings = () => {
                       <TextField
                         placeholder="Max"
                         value={maxSalary}
-                        onChange={(e) => setMaxSalary(e.target.value)}
+                        onChange={handleMaxSalaryChange}
                         type="number"
+                        min="0"
                         size="large"
                         style={{ 
                           backgroundColor: 'rgba(255,255,255,0.1)',
@@ -812,344 +1179,368 @@ const InternshipListings = () => {
               </Flex>
             </Card>
 
-            {/* Results Count and Sort */}
-            <Flex justifyContent="space-between" alignItems="center" marginBottom="1.5rem">
-              <Heading level={3} style={{ color: 'white' }}>
-                {sortedInternships.length} {sortedInternships.length === 1 ? 'Result' : 'Results'} Found 
-                {sortedInternships.length > itemsPerPage && ` (Showing ${startIndex + 1}-${Math.min(endIndex, sortedInternships.length)})`}
-              </Heading>
-              
-              <Card
-                borderRadius="8px"
-                padding="0.5rem 1rem"
-                style={{
-                  background: 'rgba(30, 35, 45, 0.85)',
-                  backdropFilter: 'blur(20px)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
-                }}
-              >
-                <Flex alignItems="center" gap="0.75rem">
-                  <Text color="rgba(255,255,255,0.8)" fontWeight="600">Sort by:</Text>
-                  {['relevance', 'recent', 'salary'].map((option, index) => (
-                    <React.Fragment key={option}>
-                      {index > 0 && <Text color="rgba(255,255,255,0.3)">|</Text>}
-                      <Button
-                        variation={sortBy === option ? 'primary' : 'link'}
-                        onClick={() => setSortBy(option)}
-                        size="small"
-                        style={{ 
-                          color: sortBy === option ? 'white' : 'rgba(255,255,255,0.6)',
-                          backgroundColor: sortBy === option ? 'rgba(102, 126, 234, 0.3)' : 'transparent',
-                          border: sortBy === option ? '1px solid rgba(102, 126, 234, 0.5)' : 'none',
-                          textDecoration: 'none',
-                          fontWeight: sortBy === option ? 'bold' : 'normal',
-                          borderRadius: '6px',
-                          padding: '0.25rem 0.75rem',
-                          transition: 'all 0.2s',
-                          textTransform: 'capitalize'
-                        }}
-                      >
-                        {option}
-                      </Button>
-                    </React.Fragment>
-                  ))}
-                </Flex>
-              </Card>
-            </Flex>
-
-            {/* Internship Listings */}
-            <Flex direction="column" gap="1rem">
-              {paginatedInternships.map((internship) => (
-                <Card 
-                  key={internship.id} 
-                  borderRadius="12px" 
-                  padding="1.5rem"
-                  style={{
-                    background: 'rgba(30, 35, 45, 0.85)',
-                    backdropFilter: 'blur(20px)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
-                    transition: 'all 0.3s',
-                    cursor: 'pointer',
-                    position: 'relative',
-                    overflow: 'hidden'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                    e.currentTarget.style.boxShadow = '0 15px 40px rgba(0,0,0,0.4)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'translateY(0)';
-                    e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
-                  }}
-                >
-                  {/* Match score indicator bar */}
-                  <View 
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '4px',
-                      height: '100%',
-                      backgroundColor: getMatchScoreColor(internship.matchScore)
-                    }}
-                  />
+            {/* Results Count and Sort - Only show after search */}
+            {hasSearched && !error && (
+              <>
+                <Flex justifyContent="space-between" alignItems="center" marginBottom="1.5rem">
+                  <Heading level={3} style={{ color: 'white' }}>
+                    {sortedInternships.length} {sortedInternships.length === 1 ? 'Result' : 'Results'} Found 
+                    {sortedInternships.length > itemsPerPage && ` (Showing ${startIndex + 1}-${Math.min(endIndex, sortedInternships.length)})`}
+                  </Heading>
                   
-                  <Flex alignItems="center" gap="1.5rem">
-                    {/* Company Logo Placeholder */}
-                    <View
-                      backgroundColor="rgba(255,255,255,0.1)"
-                      width="80px"
-                      height="80px"
-                      borderRadius="8px"
-                      display="flex"
-                      alignItems="center"
-                      justifyContent="center"
-                      flexShrink="0"
-                      border="1px solid rgba(255,255,255,0.2)"
-                    >
-                      <Text color="rgba(255,255,255,0.5)" fontSize="0.875rem" fontWeight="bold">
-                        {internship.company.substring(0, 3).toUpperCase()}
-                      </Text>
-                    </View>
-
-                    {/* Job Details */}
-                    <Flex direction="column" gap="0.5rem" flex="1">
-                      <Heading level={4} fontSize="1.25rem" style={{ color: 'white' }}>
-                        {internship.title}
-                      </Heading>
-                      <Text fontSize="1rem" color="rgba(255,255,255,0.9)">
-                        {internship.company}
-                      </Text>
-                      <Flex gap="0.5rem" alignItems="center" flexWrap="wrap">
-                        <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
-                          {internship.location} ({internship.locationType})
-                        </Text>
-                        <Text color="rgba(255,255,255,0.5)">•</Text>
-                        <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
-                          {internship.salary}
-                        </Text>
-                        <Text color="rgba(255,255,255,0.5)">•</Text>
-                        <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
-                          {getPostedText(internship.postedDays)}
-                        </Text>
-                      </Flex>
-                      <Flex gap="0.5rem">
-                        <Badge 
-                          size="small"
-                          style={{
-                            backgroundColor: 'rgba(102, 126, 234, 0.2)',
-                            color: 'rgba(255,255,255,0.8)',
-                            border: '1px solid rgba(102, 126, 234, 0.3)',
-                            fontSize: '0.75rem'
-                          }}
-                        >
-                          {internship.industry}
-                        </Badge>
-                        <Badge 
-                          size="small"
-                          style={{
-                            backgroundColor: 'rgba(102, 126, 234, 0.2)',
-                            color: 'rgba(255,255,255,0.8)',
-                            border: '1px solid rgba(102, 126, 234, 0.3)',
-                            fontSize: '0.75rem'
-                          }}
-                        >
-                          {internship.jobType}
-                        </Badge>
-                        <Badge 
-                          size="small"
-                          style={{
-                            backgroundColor: 'rgba(118, 75, 162, 0.2)',
-                            color: 'rgba(255,255,255,0.8)',
-                            border: '1px solid rgba(118, 75, 162, 0.3)',
-                            fontSize: '0.75rem'
-                          }}
-                        >
-                          via {internship.source}
-                        </Badge>
-                      </Flex>
-                    </Flex>
-
-                    {/* Match Score */}
-                    <Flex 
-                      justifyContent="center"
-                      alignItems="center"
-                      backgroundColor={`${getMatchScoreColor(internship.matchScore)}15`}
-                      width="60px"
-                      height="60px"
-                      borderRadius="50%"
-                      border={`2px solid ${getMatchScoreColor(internship.matchScore)}`}
-                      flexDirection="column"
-                      flexShrink="0"
-                    >
-                      <Text 
-                        fontSize="1.25rem" 
-                        fontWeight="bold" 
-                        color={getMatchScoreColor(internship.matchScore)}
-                      >
-                        {internship.matchScore}%
-                      </Text>
-                    </Flex>
-
-                    {/* Apply Button */}
-                    <Button
-                      variation="primary"
-                      size="large"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleApply(internship);
-                      }}
-                      style={{
-                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                        border: 'none',
-                        minWidth: '120px',
-                        fontSize: '1rem',
-                        fontWeight: '600',
-                        color: 'white',
-                        borderRadius: '8px',
-                        transition: 'all 0.3s',
-                        boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)'
-                      }}
-                      onMouseEnter={(e) => {
-                        e.target.style.transform = 'translateY(-2px)';
-                        e.target.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.target.style.transform = 'translateY(0)';
-                        e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
-                      }}
-                    >
-                      Apply Now
-                    </Button>
-                  </Flex>
-                </Card>
-              ))}
-            </Flex>
-
-            {/* Pagination Controls */}
-            {totalPages > 1 && (
-              <Card 
-                borderRadius="12px" 
-                padding="1rem" 
-                marginTop="2rem"
-                style={{
-                  background: 'rgba(30, 35, 45, 0.85)',
-                  backdropFilter: 'blur(20px)',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
-                }}
-              >
-                <Flex justifyContent="center" alignItems="center" gap="0.5rem">
-                  <Button
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                    size="small"
+                  <Card
+                    borderRadius="8px"
+                    padding="0.5rem 1rem"
                     style={{
-                      background: currentPage === 1 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)',
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      color: currentPage === 1 ? 'rgba(255,255,255,0.3)' : 'white',
-                      borderRadius: '6px',
-                      padding: '0.5rem 1rem',
-                      cursor: currentPage === 1 ? 'not-allowed' : 'pointer'
+                      background: 'rgba(30, 35, 45, 0.85)',
+                      backdropFilter: 'blur(20px)',
+                      border: '1px solid rgba(255,255,255,0.1)',
+                      boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
                     }}
                   >
-                    Previous
-                  </Button>
-                  
-                  {/* Page numbers */}
-                  <Flex gap="0.25rem">
-                    {/* Always show first page */}
-                    <Button
-                      onClick={() => handlePageChange(1)}
-                      size="small"
+                    <Flex alignItems="center" gap="0.75rem">
+                      <Text color="rgba(255,255,255,0.8)" fontWeight="600">Sort by:</Text>
+                      {['relevance', 'recent', 'salary'].map((option, index) => (
+                        <React.Fragment key={option}>
+                          {index > 0 && <Text color="rgba(255,255,255,0.3)">|</Text>}
+                          <Button
+                            variation={sortBy === option ? 'primary' : 'link'}
+                            onClick={() => setSortBy(option)}
+                            size="small"
+                            style={{ 
+                              color: sortBy === option ? 'white' : 'rgba(255,255,255,0.6)',
+                              backgroundColor: sortBy === option ? 'rgba(102, 126, 234, 0.3)' : 'transparent',
+                              border: sortBy === option ? '1px solid rgba(102, 126, 234, 0.5)' : 'none',
+                              textDecoration: 'none',
+                              fontWeight: sortBy === option ? 'bold' : 'normal',
+                              borderRadius: '6px',
+                              padding: '0.25rem 0.75rem',
+                              transition: 'all 0.2s',
+                              textTransform: 'capitalize'
+                            }}
+                          >
+                            {option}
+                          </Button>
+                        </React.Fragment>
+                      ))}
+                    </Flex>
+                  </Card>
+                </Flex>
+
+                {/* Internship Listings */}
+                <Flex direction="column" gap="1rem">
+                  {paginatedInternships.map((internship) => (
+                    <Card 
+                      key={internship.id} 
+                      borderRadius="12px" 
+                      padding="1.5rem"
                       style={{
-                        background: currentPage === 1 ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'rgba(255,255,255,0.1)',
-                        border: 'none',
-                        color: 'white',
-                        borderRadius: '6px',
-                        minWidth: '40px',
-                        padding: '0.5rem',
-                        fontWeight: currentPage === 1 ? 'bold' : 'normal'
+                        background: 'rgba(30, 35, 45, 0.85)',
+                        backdropFilter: 'blur(20px)',
+                        border: '1px solid rgba(255,255,255,0.1)',
+                        boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+                        transition: 'all 0.3s',
+                        position: 'relative',
+                        overflow: 'hidden'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'translateY(-2px)';
+                        e.currentTarget.style.boxShadow = '0 15px 40px rgba(0,0,0,0.4)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'translateY(0)';
+                        e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
                       }}
                     >
-                      1
-                    </Button>
-                    
-                    {/* Show dots if there's a gap */}
-                    {currentPage > 3 && (
-                      <Text color="rgba(255,255,255,0.5)" style={{ padding: '0.5rem' }}>...</Text>
-                    )}
-                    
-                    {/* Show pages around current page */}
-                    {Array.from({ length: totalPages }, (_, i) => i + 1)
-                      .filter(page => page > 1 && page < totalPages && Math.abs(page - currentPage) <= 1)
-                      .map(page => (
+                      {/* Match score indicator bar */}
+                      <View 
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          width: '4px',
+                          height: '100%',
+                          backgroundColor: getMatchScoreColor(internship.matchScore)
+                        }}
+                      />
+                      
+                      <Flex alignItems="center" gap="1.5rem">
+                        {/* Company Logo Placeholder */}
+                        <View
+                          backgroundColor="rgba(255,255,255,0.1)"
+                          width="80px"
+                          height="80px"
+                          borderRadius="8px"
+                          display="flex"
+                          alignItems="center"
+                          justifyContent="center"
+                          flexShrink="0"
+                          border="1px solid rgba(255,255,255,0.2)"
+                        >
+                          <Text color="rgba(255,255,255,0.5)" fontSize="0.875rem" fontWeight="bold">
+                            {internship.company.substring(0, 3).toUpperCase()}
+                          </Text>
+                        </View>
+
+                        {/* Job Details */}
+                        <Flex direction="column" gap="0.5rem" flex="1">
+                          <Heading level={4} fontSize="1.25rem" style={{ color: 'white' }}>
+                            {internship.title}
+                          </Heading>
+                          <Text fontSize="1rem" color="rgba(255,255,255,0.9)">
+                            {internship.company}
+                          </Text>
+                          <Flex gap="0.5rem" alignItems="center" flexWrap="wrap">
+                            <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
+                              {internship.location} ({internship.locationType})
+                            </Text>
+                            <Text color="rgba(255,255,255,0.5)">•</Text>
+                            <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
+                              {internship.salary}
+                            </Text>
+                            <Text color="rgba(255,255,255,0.5)">•</Text>
+                            <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
+                              {getPostedText(internship.postedDays)}
+                            </Text>
+                          </Flex>
+                          <Flex gap="0.5rem">
+                            <Badge 
+                              size="small"
+                              style={{
+                                backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                                color: 'rgba(255,255,255,0.8)',
+                                border: '1px solid rgba(102, 126, 234, 0.3)',
+                                fontSize: '0.75rem'
+                              }}
+                            >
+                              {internship.industry}
+                            </Badge>
+                            <Badge 
+                              size="small"
+                              style={{
+                                backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                                color: 'rgba(255,255,255,0.8)',
+                                border: '1px solid rgba(102, 126, 234, 0.3)',
+                                fontSize: '0.75rem'
+                              }}
+                            >
+                              {internship.jobType}
+                            </Badge>
+                            <Badge 
+                              size="small"
+                              style={{
+                                backgroundColor: 'rgba(118, 75, 162, 0.2)',
+                                color: 'rgba(255,255,255,0.8)',
+                                border: '1px solid rgba(118, 75, 162, 0.3)',
+                                fontSize: '0.75rem'
+                              }}
+                            >
+                              via {internship.source}
+                            </Badge>
+                          </Flex>
+                        </Flex>
+
+                        {/* Match Score */}
+                        <Flex 
+                          justifyContent="center"
+                          alignItems="center"
+                          backgroundColor={`${getMatchScoreColor(internship.matchScore)}15`}
+                          width="60px"
+                          height="60px"
+                          borderRadius="50%"
+                          border={`2px solid ${getMatchScoreColor(internship.matchScore)}`}
+                          flexDirection="column"
+                          flexShrink="0"
+                        >
+                          <Text 
+                            fontSize="1.25rem" 
+                            fontWeight="bold" 
+                            color={getMatchScoreColor(internship.matchScore)}
+                          >
+                            {internship.matchScore}%
+                          </Text>
+                        </Flex>
+
+                        {/* See Details Button */}
                         <Button
-                          key={page}
-                          onClick={() => handlePageChange(page)}
+                          variation="primary"
+                          size="large"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            console.log('See Details button clicked for:', internship.title);
+                            handleInternshipClick(internship);
+                          }}
+                          style={{
+                            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                            border: 'none',
+                            minWidth: '120px',
+                            fontSize: '1rem',
+                            fontWeight: '600',
+                            color: 'white',
+                            borderRadius: '8px',
+                            transition: 'all 0.3s',
+                            boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)'
+                          }}
+                          onMouseEnter={(e) => {
+                            e.target.style.transform = 'translateY(-2px)';
+                            e.target.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.target.style.transform = 'translateY(0)';
+                            e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
+                          }}
+                        >
+                          See Details
+                        </Button>
+                      </Flex>
+                    </Card>
+                  ))}
+                </Flex>
+
+                {/* Pagination Controls */}
+                {totalPages > 1 && (
+                  <Card 
+                    borderRadius="12px" 
+                    padding="1rem" 
+                    marginTop="2rem"
+                    style={{
+                      background: 'rgba(30, 35, 45, 0.85)',
+                      backdropFilter: 'blur(20px)',
+                      border: '1px solid rgba(255,255,255,0.1)',
+                      boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+                    }}
+                  >
+                    <Flex justifyContent="center" alignItems="center" gap="0.5rem">
+                      <Button
+                        onClick={() => handlePageChange(currentPage - 1)}
+                        disabled={currentPage === 1}
+                        size="small"
+                        style={{
+                          background: currentPage === 1 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)',
+                          border: '1px solid rgba(255,255,255,0.2)',
+                          color: currentPage === 1 ? 'rgba(255,255,255,0.3)' : 'white',
+                          borderRadius: '6px',
+                          padding: '0.5rem 1rem',
+                          cursor: currentPage === 1 ? 'not-allowed' : 'pointer'
+                        }}
+                      >
+                        Previous
+                      </Button>
+                      
+                      {/* Page numbers */}
+                      <Flex gap="0.25rem">
+                        {/* Always show first page */}
+                        <Button
+                          onClick={() => handlePageChange(1)}
                           size="small"
                           style={{
-                            background: currentPage === page ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'rgba(255,255,255,0.1)',
+                            background: currentPage === 1 ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'rgba(255,255,255,0.1)',
                             border: 'none',
                             color: 'white',
                             borderRadius: '6px',
                             minWidth: '40px',
                             padding: '0.5rem',
-                            fontWeight: currentPage === page ? 'bold' : 'normal'
+                            fontWeight: currentPage === 1 ? 'bold' : 'normal'
                           }}
                         >
-                          {page}
+                          1
                         </Button>
-                      ))}
-                    
-                    {/* Show dots if there's a gap */}
-                    {currentPage < totalPages - 2 && (
-                      <Text color="rgba(255,255,255,0.5)" style={{ padding: '0.5rem' }}>...</Text>
-                    )}
-                    
-                    {/* Always show last page if more than 1 page */}
-                    {totalPages > 1 && (
+                        
+                        {/* Show dots if there's a gap */}
+                        {currentPage > 3 && (
+                          <Text color="rgba(255,255,255,0.5)" style={{ padding: '0.5rem' }}>...</Text>
+                        )}
+                        
+                        {/* Show pages around current page */}
+                        {Array.from({ length: totalPages }, (_, i) => i + 1)
+                          .filter(page => page > 1 && page < totalPages && Math.abs(page - currentPage) <= 1)
+                          .map(page => (
+                            <Button
+                              key={page}
+                              onClick={() => handlePageChange(page)}
+                              size="small"
+                              style={{
+                                background: currentPage === page ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'rgba(255,255,255,0.1)',
+                                border: 'none',
+                                color: 'white',
+                                borderRadius: '6px',
+                                minWidth: '40px',
+                                padding: '0.5rem',
+                                fontWeight: currentPage === page ? 'bold' : 'normal'
+                              }}
+                            >
+                              {page}
+                            </Button>
+                          ))}
+                        
+                        {/* Show dots if there's a gap */}
+                        {currentPage < totalPages - 2 && (
+                          <Text color="rgba(255,255,255,0.5)" style={{ padding: '0.5rem' }}>...</Text>
+                        )}
+                        
+                        {/* Always show last page if more than 1 page */}
+                        {totalPages > 1 && (
+                          <Button
+                            onClick={() => handlePageChange(totalPages)}
+                            size="small"
+                            style={{
+                              background: currentPage === totalPages ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'rgba(255,255,255,0.1)',
+                              border: 'none',
+                              color: 'white',
+                              borderRadius: '6px',
+                              minWidth: '40px',
+                              padding: '0.5rem',
+                              fontWeight: currentPage === totalPages ? 'bold' : 'normal'
+                            }}
+                          >
+                            {totalPages}
+                          </Button>
+                        )}
+                      </Flex>
+                      
                       <Button
-                        onClick={() => handlePageChange(totalPages)}
+                        onClick={() => handlePageChange(currentPage + 1)}
+                        disabled={currentPage === totalPages}
                         size="small"
                         style={{
-                          background: currentPage === totalPages ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'rgba(255,255,255,0.1)',
-                          border: 'none',
-                          color: 'white',
+                          background: currentPage === totalPages ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)',
+                          border: '1px solid rgba(255,255,255,0.2)',
+                          color: currentPage === totalPages ? 'rgba(255,255,255,0.3)' : 'white',
                           borderRadius: '6px',
-                          minWidth: '40px',
-                          padding: '0.5rem',
-                          fontWeight: currentPage === totalPages ? 'bold' : 'normal'
+                          padding: '0.5rem 1rem',
+                          cursor: currentPage === totalPages ? 'not-allowed' : 'pointer'
                         }}
                       >
-                        {totalPages}
+                        Next
                       </Button>
-                    )}
-                  </Flex>
-                  
-                  <Button
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
-                    size="small"
+                    </Flex>
+                  </Card>
+                )}
+
+                {/* Empty State */}
+                {sortedInternships.length === 0 && (
+                  <Card 
+                    borderRadius="12px" 
+                    padding="3rem"
+                    textAlign="center"
                     style={{
-                      background: currentPage === totalPages ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)',
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      color: currentPage === totalPages ? 'rgba(255,255,255,0.3)' : 'white',
-                      borderRadius: '6px',
-                      padding: '0.5rem 1rem',
-                      cursor: currentPage === totalPages ? 'not-allowed' : 'pointer'
+                      background: 'rgba(30, 35, 45, 0.85)',
+                      backdropFilter: 'blur(20px)',
+                      border: '1px solid rgba(255,255,255,0.1)',
+                      boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
                     }}
                   >
-                    Next
-                  </Button>
-                </Flex>
-              </Card>
+                    <Heading level={4} marginBottom="1rem" style={{ color: 'white' }}>No internships found</Heading>
+                    <Text color="rgba(255,255,255,0.7)">
+                      Try adjusting your search filters or browse all available internships
+                    </Text>
+                  </Card>
+                )}
+              </>
             )}
 
-            {/* Empty State */}
-            {sortedInternships.length === 0 && (
+            {/* Initial State - Before any search */}
+            {!hasSearched && !loading && !error && (
               <Card 
                 borderRadius="12px" 
                 padding="3rem"
@@ -1161,9 +1552,12 @@ const InternshipListings = () => {
                   boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
                 }}
               >
-                <Heading level={4} marginBottom="1rem" style={{ color: 'white' }}>No internships found</Heading>
-                <Text color="rgba(255,255,255,0.7)">
-                  Try adjusting your search filters or browse all available internships
+                <Heading level={3} marginBottom="1rem" style={{ color: 'white' }}>
+                  Welcome to the Internship Search
+                </Heading>
+                <Text color="rgba(255,255,255,0.7)" fontSize="1.1rem">
+                  Use the search filters above to find your perfect internship or junior role.
+                  Add keywords, location, or salary requirements to get started.
                 </Text>
               </Card>
             )}
@@ -1218,14 +1612,6 @@ const InternshipListings = () => {
         /* Checkbox styling */
         input[type="checkbox"] {
           margin-right: 0.5rem;
-          accent-color: #667eea;
-          background-color: #667eea;
-        }
-        
-        /* Custom checkbox styling for better color control */
-        input[type="checkbox"]:checked {
-          accent-color: #764ba2;
-          background-color: #764ba2;
         }
         
         /* Label text color in checkbox lists */

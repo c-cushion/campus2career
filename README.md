@@ -273,3 +273,51 @@ All filtering happens client-side for efficiency
 Match scores are randomly generated placeholders (60-100%)
 Component preserves all original UI/UX functionality
 Error messages are user-friendly and actionable
+
+
+24/07/2025
+Here's the comprehensive changelog combining all achievements from this chat session:
+
+# Changelog - Internship Listings Component
+
+## Added
+* **Custom checkbox implementation** - Replaced Amplify CheckboxField components with native HTML checkboxes for better styling control
+* **Modal popup for internship details** - Added a full-screen overlay modal that displays when "See Details" is clicked
+* **Filter warning message** - Added red error-style alert when users attempt to search without any filters
+* **Pagination controls** - Implemented pagination with 10 items per page and page navigation buttons
+* **Search functionality** - Added ability to search internships using keywords, location, and salary filters
+* **Local filtering** - Added client-side filtering for industries, job types, remote work, and posting date
+* **Sorting options** - Added ability to sort results by relevance, recent posts, or salary
+* **Welcome state** - Added informative welcome message before first search
+* **Console debugging** - Added console.log statements to help debug modal visibility issues
+
+## Changed
+* **Initial load behaviour** - Page no longer automatically fetches data on load; waits for user to search
+* **Button functionality** - Changed "Apply Now" button on listings to "See Details" button that opens modal
+* **Posted filter text** - Changed "Older" option to "Older than 30 days" for clarity
+* **Location dropdown** - Removed "Exact location only" option, now starts with "Within 5 miles"
+* **Header text** - Changed from displaying count ("Search 50 Internships & Junior Roles") to just "Search Internships & Junior Roles"
+* **API integration** - Updated to properly format search parameters for Lambda function (keywords as 'q', salary conversion to annual)
+* **Error styling** - Filter warning now uses red error styling to match other error notifications
+* **Modal implementation** - Converted from CSS class-based to inline styles for better reliability
+
+## Fixed
+* **Checkbox border issue** - Attempted multiple CSS fixes for checkbox borders not resetting properly (ultimately led to custom checkbox implementation)
+* **Salary validation** - Added validation to prevent negative salary values
+* **Modal rendering** - Fixed JSX structure issues and ensured modal renders with proper z-index and positioning
+* **Text colour in checkboxes** - Ensured all checkbox labels remain white against dark background
+* **Compilation errors** - Resolved unterminated JSX contents error by fixing component structure
+
+## Removed
+* **Amplify CheckboxField** - Removed in favour of custom implementation due to styling limitations
+* **Automatic API calls** - Removed initial data fetch on component mount
+* **Card click functionality** - Removed ability to click entire card; only "See Details" button is clickable
+* **Checkbox colour overrides** - Removed all purple checkbox styling attempts after deciding to keep default teal
+
+## Technical Details
+* Maintained consistent purple theme (#667eea, #764ba2) throughout
+* Preserved dark glassmorphic design with blur effects
+* Ensured UK spelling and grammar throughout the interface
+* Modal uses position: fixed with backdrop blur for proper overlay effect
+* Custom checkboxes styled with CSS for consistent appearance across browsers
+* All user interactions provide appropriate feedback through hover states and transitions
