@@ -24,28 +24,19 @@ module "get_internship_data_api" {
   # Optional: Add environment variables if needed
   environment_variables = {
     S3_BUCKET_NAME = aws_s3_bucket.user_files.id
-  
-    # API Enable/Disable flags
-    INTERNSHIPS_API_ENABLED = var.internships_api_enabled
-    JSEARCH_API_ENABLED     = var.jsearch_api_enabled
-    REED_API_ENABLED        = var.reed_api_enabled
-    ADZUNA_API_ENABLED      = var.adzuna_api_enabled
-    LINKEDIN_API_ENABLED    = var.linkedin_api_enabled
+
+    # API Enable/Disable flags - Only Reed and Adzuna
+    REED_API_ENABLED   = var.reed_api_enabled
+    ADZUNA_API_ENABLED = var.adzuna_api_enabled
     
-    # Mock/Real API flags
-    INTERNSHIPS_API_USE_MOCK = var.internships_api_use_mock
-    JSEARCH_API_USE_MOCK     = var.jsearch_api_use_mock
-    REED_API_USE_MOCK        = var.reed_api_use_mock
-    ADZUNA_API_USE_MOCK      = var.adzuna_api_use_mock
-    LINKEDIN_API_USE_MOCK    = var.linkedin_api_use_mock
+    # Mock/Real API flags - Only Reed and Adzuna
+    REED_API_USE_MOCK   = var.reed_api_use_mock
+    ADZUNA_API_USE_MOCK = var.adzuna_api_use_mock
     
-    # API Credentials
-    INTERNSHIPS_API_KEY = var.internships_api_key
-    JSEARCH_API_KEY     = var.jsearch_api_key
-    REED_API_KEY        = module.reed_api_secret.secret_name
-    ADZUNA_API_KEY      = module.adzuna_api_secret.secret_name
-    ADZUNA_APP_ID       = var.adzuna_app_id
-    LINKEDIN_API_KEY    = var.linkedin_api_key
+    # API Credentials - Only Reed and Adzuna
+    REED_API_KEY   = module.reed_api_secret.secret_name
+    ADZUNA_API_KEY = module.adzuna_api_secret.secret_name
+    ADZUNA_APP_ID  = var.adzuna_app_id
     
     NODE_ENV = var.node_env
   }

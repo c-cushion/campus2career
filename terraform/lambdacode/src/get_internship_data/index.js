@@ -1,4 +1,4 @@
-// lambdacode/src/get_internship_data/index.js - Get internship data from multiple sources
+// lambdacode/src/get_internship_data/index.js - Get internship data from Reed and Adzuna
 
 const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
 
@@ -8,20 +8,8 @@ const s3Client = new S3Client({});
 // Get configuration from environment variables
 const S3_BUCKET_NAME = process.env.S3_BUCKET_NAME;
 
-// Individual API configuration - each can be controlled separately
+// Individual API configuration - only Reed and Adzuna
 const getApiConfig = () => ({
-    internships: {
-        enabled: process.env.INTERNSHIPS_API_ENABLED !== 'false',
-        useMock: process.env.INTERNSHIPS_API_USE_MOCK === 'true',
-        apiKey: process.env.INTERNSHIPS_API_KEY,
-        endpoint: process.env.INTERNSHIPS_API_ENDPOINT
-    },
-    jsearch: {
-        enabled: process.env.JSEARCH_API_ENABLED !== 'false',
-        useMock: process.env.JSEARCH_API_USE_MOCK === 'true',
-        apiKey: process.env.JSEARCH_API_KEY,
-        endpoint: process.env.JSEARCH_API_ENDPOINT
-    },
     reed: {
         enabled: process.env.REED_API_ENABLED !== 'false',
         useMock: process.env.REED_API_USE_MOCK === 'true',
@@ -34,12 +22,6 @@ const getApiConfig = () => ({
         apiKey: process.env.ADZUNA_API_KEY,
         appId: process.env.ADZUNA_APP_ID,
         endpoint: process.env.ADZUNA_API_ENDPOINT
-    },
-    linkedin: {
-        enabled: process.env.LINKEDIN_API_ENABLED !== 'false',
-        useMock: process.env.LINKEDIN_API_USE_MOCK === 'true',
-        apiKey: process.env.LINKEDIN_API_KEY,
-        endpoint: process.env.LINKEDIN_API_ENDPOINT
     }
 });
 
@@ -140,16 +122,6 @@ exports.handler = async (event) => {
         const dataPromises = [];
         const enabledSources = [];
         
-        if (apiConfig.internships.enabled) {
-            enabledSources.push('internships');
-            dataPromises.push(fetchInternshipsData(apiConfig.internships, filters));
-        }
-        
-        if (apiConfig.jsearch.enabled) {
-            enabledSources.push('jsearch');
-            dataPromises.push(fetchJSearchData(apiConfig.jsearch, filters));
-        }
-        
         if (apiConfig.reed.enabled) {
             enabledSources.push('reed');
             dataPromises.push(fetchReedData(apiConfig.reed, filters));
@@ -158,11 +130,6 @@ exports.handler = async (event) => {
         if (apiConfig.adzuna.enabled) {
             enabledSources.push('adzuna');
             dataPromises.push(fetchAdzunaData(apiConfig.adzuna, filters));
-        }
-        
-        if (apiConfig.linkedin.enabled) {
-            enabledSources.push('linkedin');
-            dataPromises.push(fetchLinkedInData(apiConfig.linkedin, filters));
         }
         
         // Wait for all data sources to complete
@@ -314,97 +281,6 @@ async function makeHttpRequest(url, options = {}) {
 // API-SPECIFIC FETCH FUNCTIONS
 // =============================================================================
 
-async function fetchInternshipsData(config, filters) {
-    if (config.useMock) {
-        console.log('Fetching Internships data from S3 mock');
-        const mockData = await readMockDataFromS3('internships-api-data.json');
-        
-        // Filter mock data
-        let filteredResults = mockData.results;
-        
-        if (filters.searchQuery) {
-            const searchLower = filters.searchQuery.toLowerCase();
-            filteredResults = filteredResults.filter(job =>
-                job.title.toLowerCase().includes(searchLower) ||
-                job.description.toLowerCase().includes(searchLower) ||
-                job.company.toLowerCase().includes(searchLower)
-            );
-        }
-        
-        if (filters.location) {
-            const locationLower = filters.location.toLowerCase();
-            filteredResults = filteredResults.filter(job =>
-                job.location.toLowerCase().includes(locationLower)
-            );
-        }
-        
-        // Apply limit at source level
-        filteredResults = filteredResults.slice(0, Math.min(filters.limit, 100));
-        
-        return filteredResults.map(transformInternshipsJob);
-    } else {
-        console.log('Fetching Internships data from real API');
-        const params = new URLSearchParams();
-        if (filters.searchQuery) params.append('q', filters.searchQuery);
-        if (filters.location) params.append('location', filters.location);
-        params.append('limit', Math.min(filters.limit, 100));
-        
-        const url = `${config.endpoint}?${params.toString()}`;
-        const data = await makeHttpRequest(url, { 
-            headers: { 'Authorization': `Bearer ${config.apiKey}` }
-        });
-        return data.results.map(transformInternshipsJob);
-    }
-}
-
-async function fetchJSearchData(config, filters) {
-    if (config.useMock) {
-        console.log('Fetching JSearch data from S3 mock');
-        const mockData = await readMockDataFromS3('jsearch-api-data.json');
-        
-        // Filter mock data
-        let filteredData = mockData.data;
-        
-        if (filters.searchQuery) {
-            const searchLower = filters.searchQuery.toLowerCase();
-            filteredData = filteredData.filter(job =>
-                job.job_title.toLowerCase().includes(searchLower) ||
-                job.job_description.toLowerCase().includes(searchLower) ||
-                job.employer_name.toLowerCase().includes(searchLower)
-            );
-        }
-        
-        if (filters.location) {
-            const locationLower = filters.location.toLowerCase();
-            filteredData = filteredData.filter(job => {
-                const jobLocation = `${job.job_city || ''} ${job.job_state || ''} ${job.job_country || ''}`.toLowerCase();
-                return jobLocation.includes(locationLower);
-            });
-        }
-        
-        filteredData = filteredData.slice(0, Math.min(filters.limit, 100));
-        
-        return filteredData.map(transformJSearchJob);
-    } else {
-        console.log('Fetching JSearch data from real API');
-        const params = new URLSearchParams({
-            query: `${filters.searchQuery} internship`,
-            num_pages: 1,
-            page: 1,
-            per_page: Math.min(filters.limit, 100)
-        });
-        
-        if (filters.location) params.append('location', filters.location);
-        if (filters.employment_type) params.append('employment_types', filters.employment_type);
-        
-        const url = `${config.endpoint}?${params.toString()}`;
-        const data = await makeHttpRequest(url, { 
-            headers: { 'X-RapidAPI-Key': config.apiKey }
-        });
-        return data.data.map(transformJSearchJob);
-    }
-}
-
 async function fetchReedData(config, filters) {
     if (config.useMock) {
         console.log('Fetching Reed data from S3 mock');
@@ -499,121 +375,9 @@ async function fetchAdzunaData(config, filters) {
     }
 }
 
-async function fetchLinkedInData(config, filters) {
-    if (config.useMock) {
-        console.log('Fetching LinkedIn data from S3 mock');
-        const mockData = await readMockDataFromS3('linkedin-api-data.json');
-        
-        // Filter mock data
-        let filteredData = mockData.data;
-        
-        if (filters.searchQuery) {
-            const searchLower = filters.searchQuery.toLowerCase();
-            filteredData = filteredData.filter(job =>
-                job.job_title.toLowerCase().includes(searchLower) ||
-                job.job_description.toLowerCase().includes(searchLower) ||
-                job.company_name.toLowerCase().includes(searchLower)
-            );
-        }
-        
-        if (filters.location) {
-            const locationLower = filters.location.toLowerCase();
-            filteredData = filteredData.filter(job =>
-                job.job_location.toLowerCase().includes(locationLower)
-            );
-        }
-        
-        filteredData = filteredData.slice(0, Math.min(filters.limit, 100));
-        
-        return filteredData.map(transformLinkedInJob);
-    } else {
-        console.log('Fetching LinkedIn data from real API');
-        const params = new URLSearchParams({
-            keywords: `${filters.searchQuery} internship`,
-            location: filters.location || 'United Kingdom',
-            position: 1,
-            num: Math.min(filters.limit, 100)
-        });
-        
-        const url = `${config.endpoint}?${params.toString()}`;
-        const data = await makeHttpRequest(url, { 
-            headers: { 'X-RapidAPI-Key': config.apiKey }
-        });
-        return data.data.map(transformLinkedInJob);
-    }
-}
-
 // =============================================================================
 // DATA TRANSFORMATION FUNCTIONS TO UNIFIED FORMAT
 // =============================================================================
-
-function transformInternshipsJob(job) {
-    return {
-        jobId: `int_${job.jobId}`,
-        title: job.title,
-        company: job.company,
-        location: {
-            display: job.location,
-            city: job.location.split(',')[0]?.trim(),
-            state: job.location.split(',')[1]?.trim(),
-            country: 'UK',
-            coordinates: { lat: null, lng: null }
-        },
-        description: job.description,
-        salary: {
-            min: extractSalaryNumber(job.salary, 'min'),
-            max: extractSalaryNumber(job.salary, 'max'),
-            currency: 'GBP',
-            period: 'hourly',
-            display: job.salary
-        },
-        employment_type: 'internship',
-        posted_date: job.datePosted + 'T00:00:00Z',
-        expiration_date: job.expirationDate + 'T23:59:59Z',
-        apply_url: job.url,
-        is_remote: job.isRemote,
-        requirements: job.requirements ? [job.requirements] : [],
-        benefits: [],
-        category: job.category,
-        source: 'internships-api'
-    };
-}
-
-function transformJSearchJob(job) {
-    return {
-        jobId: `js_${job.job_id}`,
-        title: job.job_title,
-        company: job.employer_name,
-        location: {
-            display: job.job_city ? `${job.job_city}, ${job.job_state || job.job_country}` : 'Remote',
-            city: job.job_city,
-            state: job.job_state,
-            country: job.job_country,
-            coordinates: { 
-                lat: job.job_latitude, 
-                lng: job.job_longitude 
-            }
-        },
-        description: job.job_description,
-        salary: {
-            min: job.job_min_salary,
-            max: job.job_max_salary,
-            currency: job.job_salary_currency || 'GBP',
-            period: job.job_salary_period?.toLowerCase() || 'hour',
-            display: job.job_min_salary && job.job_max_salary ? 
-                `£${job.job_min_salary}-${job.job_max_salary}/${job.job_salary_period?.toLowerCase() || 'hour'}` : null
-        },
-        employment_type: 'internship',
-        posted_date: job.job_posted_at_datetime_utc,
-        expiration_date: job.job_offer_expiration_datetime_utc,
-        apply_url: job.job_apply_link,
-        is_remote: job.job_is_remote,
-        requirements: job.job_required_skills || [],
-        benefits: job.job_benefits || [],
-        category: 'General',
-        source: 'jsearch-api'
-    };
-}
 
 function transformReedJob(job) {
     return {
@@ -681,39 +445,6 @@ function transformAdzunaJob(job) {
         benefits: [],
         category: job.category.label,
         source: 'adzuna-api'
-    };
-}
-
-function transformLinkedInJob(job) {
-    return {
-        jobId: `linkedin_${job.job_id}`,
-        title: job.job_title,
-        company: job.company_name,
-        location: {
-            display: job.job_location,
-            city: job.job_location.split(',')[0]?.trim(),
-            state: job.job_location.split(',')[1]?.trim(),
-            country: 'UK',
-            coordinates: { lat: null, lng: null }
-        },
-        description: job.job_description,
-        salary: {
-            min: job.salary_min,
-            max: job.salary_max,
-            currency: job.salary_currency,
-            period: 'hourly',
-            display: job.salary_min && job.salary_max ? 
-                `£${job.salary_min}-${job.salary_max}/hour` : null
-        },
-        employment_type: 'internship',
-        posted_date: job.job_posted_date + 'T00:00:00Z',
-        expiration_date: null,
-        apply_url: job.job_apply_link,
-        is_remote: false,
-        requirements: [],
-        benefits: [],
-        category: 'General',
-        source: 'linkedin-api'
     };
 }
 
