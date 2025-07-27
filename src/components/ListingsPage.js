@@ -529,20 +529,35 @@ const InternshipListings = () => {
               </Flex>
             </Card>
 
-            {/* Placeholder for additional details */}
+            {/* Job Description */}
             <Card
               padding="1.5rem"
               marginBottom="2rem"
               style={{
                 backgroundColor: 'rgba(255,255,255,0.05)',
                 borderRadius: '8px',
-                border: '1px solid rgba(102, 126, 234, 0.3)',
-                textAlign: 'center'
+                border: '1px solid rgba(102, 126, 234, 0.3)'
               }}
             >
-              <Text color="rgba(255,255,255,0.6)" fontSize="0.95rem">
-                Full job description and requirements will appear here when available from the API
+              <Heading level={4} style={{ color: 'white', marginBottom: '1rem' }}>
+                Job Description
+              </Heading>
+              <Text color="rgba(255,255,255,0.8)" style={{ whiteSpace: 'pre-wrap' }}>
+                {selectedInternship.description}
               </Text>
+              
+              {selectedInternship.requirements && selectedInternship.requirements.length > 0 && (
+                <>
+                  <Heading level={4} style={{ color: 'white', marginTop: '1.5rem', marginBottom: '1rem' }}>
+                    Requirements
+                  </Heading>
+                  <ul style={{ color: 'rgba(255,255,255,0.8)', paddingLeft: '1.5rem' }}>
+                    {selectedInternship.requirements.map((req, index) => (
+                      <li key={index} style={{ marginBottom: '0.5rem' }}>{req}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </Card>
 
             {/* Action Buttons */}
