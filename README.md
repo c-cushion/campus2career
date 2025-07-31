@@ -140,6 +140,60 @@ Combine multiple filters
 
 Result: Production-ready internship job search API with flexible mock/real data switching and unified response format.
 
+19/07/2025
+Changelog Summary
+Enhanced Internship Search Functionality
+Major Improvements:
+
+Implemented comprehensive search and filtering system similar to professional job boards (Jobserve/Indeed style)
+
+Added keyword search with support for quoted phrases
+Location search with distance radius selector (exact location to 100 miles)
+Remote working filter option
+Industries filter with checkbox selection and "Select All" option
+Job types filter focused on internships and junior roles
+Posted date filter including "Older" option for listings over 30 days
+Salary range filter with min/max fields and period selector (per annum/hour/day)
+
+
+Updated industry categories to match UK job market standards (27 categories including "Advertising, Media & Entertainment", "Finance, Accounting & Banking", etc.)
+Refined job type options to focus specifically on entry-level positions:
+
+Internship, Graduate Internship, Summer Internship
+Placement Year, Industrial Placement
+Junior Developer, Junior Analyst
+Graduate Programme, Entry Level
+Apprenticeship, Trainee Position, Work Experience
+
+
+Implemented pagination system
+
+10 listings per page maximum
+Smart page navigation with previous/next buttons
+Shows current range (e.g., "Showing 1-10")
+Smooth scroll to top on page change
+
+
+Enhanced UI/UX styling
+
+Changed checkbox colours from default blue to purple gradient (#667eea to #764ba2)
+Ensured all text in filter sections displays in white for better visibility
+Added grey background (#2a2d35) to all dropdown menus for dark theme consistency
+Maintained existing purple gradient theme throughout
+Added pound sterling (£) symbols to salary input fields
+
+
+Fixed various technical issues
+
+Resolved JSX syntax errors
+Implemented ThemeProvider for Amplify UI customisation
+Added aggressive CSS overrides to ensure styling consistency
+Wrapped checkbox labels in spans with inline styles for guaranteed white text
+
+
+
+Result: A fully functional, professional-looking internship search interface tailored specifically for UK students and graduates seeking entry-level opportunities, with comprehensive filtering options and an attractive dark theme with purple accents.
+
 20/07/2025
 Change Log - UK Internship Search API Integration
 Summary
@@ -354,3 +408,45 @@ Improved performance: Reduced Lambda package size and execution time by removing
 Better testing capabilities: Enhanced mock data provides realistic testing scenarios
 Clearer codebase: Removed approximately 40% of Lambda code related to disabled services
 Future-ready: Simplified structure makes it easier to add new job APIs if needed
+
+31/07/2025
+Change Log - CV Compatibility Feature for Internship Listings
+Added
+
+CV Compatibility Check Feature: Implemented a new feature allowing users to check how well their uploaded CV matches specific internship positions
+Check CV Compatibility Button: Added a green gradient button in the job details modal that triggers the compatibility analysis
+Compatibility Analysis Section: Created a new section within the job details modal that displays:
+
+Compatibility score with progress bar visualisation (matching CV Assistance page design)
+Analysis summary with blue card styling and hover effects
+Matching strengths section showing skills that align with the position
+Areas for improvement highlighting missing skills or experience
+
+
+Integration with CV Analysis Data: The feature reads the user's latest CV analysis from localStorage to perform compatibility checks
+Error Handling: Added appropriate error messages when no CV is uploaded or when the compatibility check fails
+Loading States: Implemented loading indicators whilst the compatibility analysis is processing
+
+Modified
+
+Modal State Management: Updated the modal's close function to reset compatibility-related states
+Import Statements: Added getCurrentUser to the auth imports for accessing user-specific CV data
+Button Layout: Modified the action buttons section to conditionally show the compatibility button
+
+Removed
+
+Match Score Indicators from Listing Cards: Removed the percentage circles from internship listing cards
+Match Score Bar: Removed the coloured indicator bar from the left side of listing cards
+
+Technical Implementation
+
+Added new state variables: showCompatibility, compatibilityResult, isCheckingCompatibility, and compatibilityError
+Created handleCheckCompatibility async function to manage the compatibility checking process
+Added getCompatibilityColor and getCompatibilityLabel helper functions for score visualisation
+Styled all compatibility feedback sections to match the CV Assistance page design with blue boxes and centre-aligned text
+
+Notes
+
+The API endpoint cv_job_compatibility needs to be configured in AWS for the feature to function
+The compatibility analysis appears within the existing job details modal rather than as a separate popup
+All styling follows the established design pattern from the CV Assistance page for consistency

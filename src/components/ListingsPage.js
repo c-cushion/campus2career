@@ -15,7 +15,7 @@ import {
   Divider
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
-import { fetchAuthSession } from 'aws-amplify/auth';
+import { fetchAuthSession, getCurrentUser} from 'aws-amplify/auth';
 import awsConfig from '../aws-exports';
 
 const InternshipListings = () => {
@@ -27,6 +27,10 @@ const InternshipListings = () => {
   const [selectedIndustries, setSelectedIndustries] = useState([]);
   const [selectedJobTypes, setSelectedJobTypes] = useState([]);
   const [postedWithin, setPostedWithin] = useState('any');
+  const [showCompatibility, setShowCompatibility] = useState(false);
+  const [compatibilityResult, setCompatibilityResult] = useState(null);
+  const [isCheckingCompatibility, setIsCheckingCompatibility] = useState(false);
+  const [compatibilityError, setCompatibilityError] = useState(null);
   const [minSalary, setMinSalary] = useState('');
   const [maxSalary, setMaxSalary] = useState('');
   const [salaryPeriod, setSalaryPeriod] = useState('annum');
@@ -333,6 +337,98 @@ const InternshipListings = () => {
     }
   };
 
+  const handleCheckCompatibility = async (internship) => {
+  try {
+    setIsCheckingCompatibility(true);
+    setCompatibilityError(null);
+    setShowCompatibility(true);
+    
+    // Get the latest CV feedback from localStorage
+    const currentUserId = await getCurrentUser().then(user => user.userId);
+    const savedFeedback = localStorage.getItem(`cv_latest_feedback_${currentUserId}`);
+    
+    if (!savedFeedback) {
+      setCompatibilityError('No CV uploaded. Please upload your CV in the CV Analysis section first.');
+      setIsCheckingCompatibility(false);
+      return;
+    }
+    
+    const cvData = JSON.parse(savedFeedback);
+    
+    // Call the API to check compatibility
+    const session = await fetchAuthSession();
+    const idToken = session.tokens?.idToken;
+    
+    if (!idToken) {
+      throw new Error('No authentication token available');
+    }
+    
+    // Find the API endpoint (you'll need to create this endpoint)
+    const apiConfig = awsConfig.aws_cloud_logic_custom.find(
+      api => api.name === 'cv_job_compatibility'
+    );
+    
+    if (!apiConfig) {
+      throw new Error('Compatibility API not configured');
+    }
+    
+    const apiEndpoint = `${apiConfig.endpoint}/check_compatibility`;
+    
+    const response = await fetch(apiEndpoint, {
+      method: 'POST',
+      headers: {
+        'Authorization': idToken.toString(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        jobTitle: internship.title,
+        jobDescription: internship.description,
+        jobRequirements: internship.requirements,
+        jobIndustry: internship.industry,
+        cvFileName: cvData.fileName,
+        cvScore: cvData.score
+      })
+    });
+    
+    if (!response.ok) {
+      throw new Error('Failed to check compatibility');
+    }
+    
+    const result = await response.json();
+    
+    // Parse the compatibility result
+    const compatibilityData = {
+      score: result.compatibility_score || 0,
+      explanation: result.explanation || 'Unable to determine compatibility.',
+      keyMatches: result.key_matches || [],
+      missingSkills: result.missing_skills || [],
+      recommendations: result.recommendations || []
+    };
+    
+    setCompatibilityResult(compatibilityData);
+    
+  } catch (error) {
+    console.error('Error checking compatibility:', error);
+    setCompatibilityError(error.message || 'Failed to check compatibility. Please try again.');
+  } finally {
+    setIsCheckingCompatibility(false);
+  }
+};
+
+const getCompatibilityColor = (score) => {
+  if (score >= 80) return '#2ECC71';
+  if (score >= 60) return '#F39C12';
+  if (score >= 40) return '#E67E22';
+  return '#E74C3C';
+};
+
+const getCompatibilityLabel = (score) => {
+  if (score >= 80) return 'Excellent Match';
+  if (score >= 60) return 'Good Match';
+  if (score >= 40) return 'Fair Match';
+  return 'Poor Match';
+};
+
   const handleInternshipClick = (internship) => {
     console.log('See Details clicked for:', internship.title);
     console.log('Setting showModal to true');
@@ -344,6 +440,9 @@ const InternshipListings = () => {
     console.log('Closing modal');
     setShowModal(false);
     setSelectedInternship(null);
+    setShowCompatibility(false);
+    setCompatibilityResult(null);
+    setCompatibilityError(null);
   };
 
   const handleRetry = () => {
@@ -375,232 +474,456 @@ const InternshipListings = () => {
     }
   };
 
-  // Modal Component
-  const InternshipModal = () => {
-    console.log('Modal render check - showModal:', showModal, 'selectedInternship:', selectedInternship);
-    
-    if (!showModal || !selectedInternship) return null;
+// Modal Component
+const InternshipModal = () => {
+  console.log('Modal render check - showModal:', showModal, 'selectedInternship:', selectedInternship);
+  
+  if (!showModal || !selectedInternship) return null;
 
-    return (
+  return (
+    <div 
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(0, 0, 0, 0.7)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 9999,
+        padding: '2rem',
+        overflowY: 'auto',
+        backdropFilter: 'blur(5px)'
+      }}
+      onClick={closeModal}
+    >
       <div 
         style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.7)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          padding: '2rem',
+          background: 'rgba(30, 35, 45, 0.95)',
+          backdropFilter: 'blur(20px)',
+          border: '1px solid rgba(255,255,255,0.1)',
+          borderRadius: '12px',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+          maxWidth: '800px',
+          width: '100%',
+          maxHeight: '90vh',
           overflowY: 'auto',
-          backdropFilter: 'blur(5px)'
+          position: 'relative'
         }}
-        onClick={closeModal}
+        onClick={(e) => e.stopPropagation()}
       >
-        <div 
+        <button 
           style={{
-            background: 'rgba(30, 35, 45, 0.95)',
-            backdropFilter: 'blur(20px)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            borderRadius: '12px',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
-            maxWidth: '800px',
-            width: '100%',
-            maxHeight: '90vh',
-            overflowY: 'auto',
-            position: 'relative'
+            position: 'absolute',
+            top: '1rem',
+            right: '1rem',
+            background: 'rgba(255,255,255,0.1)',
+            border: '1px solid rgba(255,255,255,0.2)',
+            color: 'white',
+            width: '40px',
+            height: '40px',
+            borderRadius: '50%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            fontSize: '1.5rem',
+            transition: 'all 0.2s'
           }}
-          onClick={(e) => e.stopPropagation()}
+          onClick={closeModal}
         >
-          <button 
-            style={{
-              position: 'absolute',
-              top: '1rem',
-              right: '1rem',
-              background: 'rgba(255,255,255,0.1)',
-              border: '1px solid rgba(255,255,255,0.2)',
-              color: 'white',
-              width: '40px',
-              height: '40px',
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              fontSize: '1.5rem',
-              transition: 'all 0.2s'
-            }}
-            onClick={closeModal}
-          >
-            ×
-          </button>
-          
-          <View padding="2rem">
-            {/* Header Section */}
-            <Flex direction="column" gap="1rem" marginBottom="2rem">
-              <Heading level={2} style={{ color: 'white', fontSize: '2rem' }}>
-                {selectedInternship.title}
-              </Heading>
-              
-              <Text fontSize="1.2rem" color="rgba(255,255,255,0.9)" fontWeight="600">
-                {selectedInternship.company}
-              </Text>
+          ×
+        </button>
+        
+        <View padding="2rem">
+          {/* Header Section */}
+          <Flex direction="column" gap="1rem" marginBottom="2rem">
+            <Heading level={2} style={{ color: 'white', fontSize: '2rem' }}>
+              {selectedInternship.title}
+            </Heading>
+            
+            <Text fontSize="1.2rem" color="rgba(255,255,255,0.9)" fontWeight="600">
+              {selectedInternship.company}
+            </Text>
 
-              {/* Match Score */}
-              <Flex gap="1rem" alignItems="center">
+            {/* Match Score */}
+            <Flex gap="1rem" alignItems="center">
+              <Badge 
+                style={{
+                  backgroundColor: `${getMatchScoreColor(selectedInternship.matchScore)}20`,
+                  color: getMatchScoreColor(selectedInternship.matchScore),
+                  border: `1px solid ${getMatchScoreColor(selectedInternship.matchScore)}`,
+                  fontSize: '0.9rem',
+                  padding: '0.25rem 0.75rem'
+                }}
+              >
+                {selectedInternship.matchScore}% Match
+              </Badge>
+            </Flex>
+          </Flex>
+
+          {/* Key Details Card */}
+          <Card
+            padding="1.5rem"
+            marginBottom="2rem"
+            style={{
+              backgroundColor: 'rgba(255,255,255,0.05)',
+              borderRadius: '8px',
+              border: '1px solid rgba(102, 126, 234, 0.3)'
+            }}
+          >
+            <Flex direction="column" gap="1rem">
+              <Flex gap="2rem" flexWrap="wrap">
+                <View>
+                  <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Location</Text>
+                  <Text color="white" fontWeight="500">{selectedInternship.location}</Text>
+                  <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">({selectedInternship.locationType})</Text>
+                </View>
+                <View>
+                  <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Salary</Text>
+                  <Text color="white" fontWeight="500">{selectedInternship.salary}</Text>
+                </View>
+                <View>
+                  <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Posted</Text>
+                  <Text color="white" fontWeight="500">{getPostedText(selectedInternship.postedDays)}</Text>
+                </View>
+              </Flex>
+              
+              <Divider style={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+              
+              <Flex gap="0.5rem" flexWrap="wrap">
                 <Badge 
                   style={{
-                    backgroundColor: `${getMatchScoreColor(selectedInternship.matchScore)}20`,
-                    color: getMatchScoreColor(selectedInternship.matchScore),
-                    border: `1px solid ${getMatchScoreColor(selectedInternship.matchScore)}`,
-                    fontSize: '0.9rem',
-                    padding: '0.25rem 0.75rem'
+                    backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                    color: 'rgba(255,255,255,0.8)',
+                    border: '1px solid rgba(102, 126, 234, 0.3)',
+                    fontSize: '0.8rem'
                   }}
                 >
-                  {selectedInternship.matchScore}% Match
+                  {selectedInternship.industry}
+                </Badge>
+                <Badge 
+                  style={{
+                    backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                    color: 'rgba(255,255,255,0.8)',
+                    border: '1px solid rgba(102, 126, 234, 0.3)',
+                    fontSize: '0.8rem'
+                  }}
+                >
+                  {selectedInternship.jobType}
+                </Badge>
+                <Badge 
+                  style={{
+                    backgroundColor: 'rgba(118, 75, 162, 0.2)',
+                    color: 'rgba(255,255,255,0.8)',
+                    border: '1px solid rgba(118, 75, 162, 0.3)',
+                    fontSize: '0.8rem'
+                  }}
+                >
+                  via {selectedInternship.source}
                 </Badge>
               </Flex>
             </Flex>
+          </Card>
 
-            {/* Key Details Card */}
-            <Card
-              padding="1.5rem"
-              marginBottom="2rem"
+          {/* Job Description */}
+          <Card
+            padding="1.5rem"
+            marginBottom="2rem"
+            style={{
+              backgroundColor: 'rgba(255,255,255,0.05)',
+              borderRadius: '8px',
+              border: '1px solid rgba(102, 126, 234, 0.3)'
+            }}
+          >
+            <Heading level={4} style={{ color: 'white', marginBottom: '1rem' }}>
+              Job Description
+            </Heading>
+            <Text color="rgba(255,255,255,0.8)" style={{ whiteSpace: 'pre-wrap' }}>
+              {selectedInternship.description}
+            </Text>
+            
+            {selectedInternship.requirements && selectedInternship.requirements.length > 0 && (
+              <>
+                <Heading level={4} style={{ color: 'white', marginTop: '1.5rem', marginBottom: '1rem' }}>
+                  Requirements
+                </Heading>
+                <ul style={{ color: 'rgba(255,255,255,0.8)', paddingLeft: '1.5rem' }}>
+                  {selectedInternship.requirements.map((req, index) => (
+                    <li key={index} style={{ marginBottom: '0.5rem' }}>{req}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </Card>
+
+          {/* Action Buttons */}
+          <Flex gap="1rem" justifyContent="center" flexWrap="wrap">
+            <Button
+              size="large"
+              onClick={() => handleApply(selectedInternship)}
               style={{
-                backgroundColor: 'rgba(255,255,255,0.05)',
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                border: 'none',
+                color: 'white',
                 borderRadius: '8px',
-                border: '1px solid rgba(102, 126, 234, 0.3)'
+                padding: '0.75rem 2rem',
+                fontSize: '1rem',
+                fontWeight: '600',
+                boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)',
+                cursor: 'pointer'
               }}
             >
-              <Flex direction="column" gap="1rem">
-                <Flex gap="2rem" flexWrap="wrap">
-                  <View>
-                    <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Location</Text>
-                    <Text color="white" fontWeight="500">{selectedInternship.location}</Text>
-                    <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">({selectedInternship.locationType})</Text>
-                  </View>
-                  <View>
-                    <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Salary</Text>
-                    <Text color="white" fontWeight="500">{selectedInternship.salary}</Text>
-                  </View>
-                  <View>
-                    <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Posted</Text>
-                    <Text color="white" fontWeight="500">{getPostedText(selectedInternship.postedDays)}</Text>
-                  </View>
-                </Flex>
-                
-                <Divider style={{ borderColor: 'rgba(255,255,255,0.1)' }} />
-                
-                <Flex gap="0.5rem" flexWrap="wrap">
-                  <Badge 
-                    style={{
-                      backgroundColor: 'rgba(102, 126, 234, 0.2)',
-                      color: 'rgba(255,255,255,0.8)',
-                      border: '1px solid rgba(102, 126, 234, 0.3)',
-                      fontSize: '0.8rem'
-                    }}
-                  >
-                    {selectedInternship.industry}
-                  </Badge>
-                  <Badge 
-                    style={{
-                      backgroundColor: 'rgba(102, 126, 234, 0.2)',
-                      color: 'rgba(255,255,255,0.8)',
-                      border: '1px solid rgba(102, 126, 234, 0.3)',
-                      fontSize: '0.8rem'
-                    }}
-                  >
-                    {selectedInternship.jobType}
-                  </Badge>
-                  <Badge 
-                    style={{
-                      backgroundColor: 'rgba(118, 75, 162, 0.2)',
-                      color: 'rgba(255,255,255,0.8)',
-                      border: '1px solid rgba(118, 75, 162, 0.3)',
-                      fontSize: '0.8rem'
-                    }}
-                  >
-                    via {selectedInternship.source}
-                  </Badge>
-                </Flex>
-              </Flex>
-            </Card>
-
-            {/* Job Description */}
-            <Card
-              padding="1.5rem"
-              marginBottom="2rem"
-              style={{
-                backgroundColor: 'rgba(255,255,255,0.05)',
-                borderRadius: '8px',
-                border: '1px solid rgba(102, 126, 234, 0.3)'
-              }}
-            >
-              <Heading level={4} style={{ color: 'white', marginBottom: '1rem' }}>
-                Job Description
-              </Heading>
-              <Text color="rgba(255,255,255,0.8)" style={{ whiteSpace: 'pre-wrap' }}>
-                {selectedInternship.description}
-              </Text>
-              
-              {selectedInternship.requirements && selectedInternship.requirements.length > 0 && (
-                <>
-                  <Heading level={4} style={{ color: 'white', marginTop: '1.5rem', marginBottom: '1rem' }}>
-                    Requirements
-                  </Heading>
-                  <ul style={{ color: 'rgba(255,255,255,0.8)', paddingLeft: '1.5rem' }}>
-                    {selectedInternship.requirements.map((req, index) => (
-                      <li key={index} style={{ marginBottom: '0.5rem' }}>{req}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </Card>
-
-            {/* Action Buttons */}
-            <Flex gap="1rem" justifyContent="center">
+              Apply Now
+            </Button>
+            {!showCompatibility && (
               <Button
                 size="large"
-                onClick={() => handleApply(selectedInternship)}
+                onClick={() => handleCheckCompatibility(selectedInternship)}
+                isDisabled={isCheckingCompatibility}
                 style={{
-                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  background: 'linear-gradient(135deg, #2ECC71 0%, #27AE60 100%)',
                   border: 'none',
-                  color: 'white',
-                  borderRadius: '8px',
-                  padding: '0.75rem 3rem',
-                  fontSize: '1.1rem',
-                  fontWeight: '600',
-                  boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)',
-                  cursor: 'pointer'
-                }}
-              >
-                Apply Now
-              </Button>
-              <Button
-                size="large"
-                onClick={closeModal}
-                style={{
-                  background: 'rgba(255,255,255,0.1)',
-                  border: '2px solid rgba(102, 126, 234, 0.3)',
                   color: 'white',
                   borderRadius: '8px',
                   padding: '0.75rem 2rem',
                   fontSize: '1rem',
                   fontWeight: '600',
+                  boxShadow: '0 4px 15px rgba(46, 204, 113, 0.3)',
                   cursor: 'pointer'
                 }}
               >
-                Close
+                Check CV Compatibility
               </Button>
-            </Flex>
-          </View>
-        </div>
+            )}
+            <Button
+              size="large"
+              onClick={closeModal}
+              style={{
+                background: 'rgba(255,255,255,0.1)',
+                border: '2px solid rgba(102, 126, 234, 0.3)',
+                color: 'white',
+                borderRadius: '8px',
+                padding: '0.75rem 1.5rem',
+                fontSize: '1rem',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              Close
+            </Button>
+          </Flex>
+
+          {/* Compatibility Analysis Section - CV Assistance Style */}
+          {showCompatibility && (
+            <Card
+              marginTop="2rem"
+              padding="1.5rem"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.05)',
+                borderRadius: '8px',
+                border: '1px solid rgba(102, 126, 234, 0.3)'
+              }}
+            >
+              <Heading level={4} style={{ color: 'white', marginBottom: '1.5rem', textAlign: 'center' }}>
+                CV Compatibility Analysis
+              </Heading>
+              
+              {isCheckingCompatibility && (
+                <Flex direction="column" alignItems="center" gap="1rem" padding="2rem">
+                  <Loader size="large" />
+                  <Text fontSize="1rem" color="rgba(255,255,255,0.8)">
+                    Analyzing your CV against this position...
+                  </Text>
+                </Flex>
+              )}
+              
+              {compatibilityError && !isCheckingCompatibility && (
+                <Alert
+                  variation="error"
+                  style={{
+                    backgroundColor: 'rgba(231, 76, 60, 0.2)',
+                    border: '2px solid rgba(231, 76, 60, 0.5)',
+                    color: 'white',
+                    borderRadius: '8px',
+                    marginBottom: '1rem'
+                  }}
+                >
+                  {compatibilityError}
+                </Alert>
+              )}
+              
+              {compatibilityResult && !isCheckingCompatibility && (
+                <Flex direction="column" gap="1.5rem">
+                  {/* Compatibility Score - Like CV Assistance Page */}
+                  <Card 
+                    borderRadius="12px"
+                    padding="1.5rem"
+                    backgroundColor="rgba(255,255,255,0.05)"
+                    style={{ 
+                      boxShadow: '0 5px 15px rgba(0,0,0,0.2)',
+                      backdropFilter: 'blur(20px)',
+                      border: '1px solid rgba(255,255,255,0.1)'
+                    }}
+                  >
+                    <Flex direction="column" gap="1rem">
+                      <Flex justifyContent="space-between" alignItems="center">
+                        <Text fontWeight="bold" fontSize="1.1rem" color="white">Compatibility Score</Text>
+                        <View 
+                          backgroundColor={getCompatibilityColor(compatibilityResult.score)}
+                          padding="0.25rem 0.75rem"
+                          borderRadius="20px"
+                        >
+                          <Text color="white" fontSize="0.8rem" fontWeight="bold">
+                            {getCompatibilityLabel(compatibilityResult.score)}
+                          </Text>
+                        </View>
+                      </Flex>
+                      
+                      <Flex direction="column" gap="0.5rem">
+                        <View 
+                          backgroundColor="rgba(255,255,255,0.1)" 
+                          height="12px" 
+                          borderRadius="6px"
+                          overflow="hidden"
+                        >
+                          <View 
+                            backgroundColor={getCompatibilityColor(compatibilityResult.score)}
+                            height="12px" 
+                            width={`${compatibilityResult.score}%`}
+                            style={{
+                              borderRadius: '6px',
+                              transition: 'width 0.5s ease-in-out'
+                            }}
+                          />
+                        </View>
+                        <Flex justifyContent="center" alignItems="baseline" gap="0.25rem">
+                          <Text fontWeight="bold" fontSize="1.5rem" color="white">{compatibilityResult.score}</Text>
+                          <Text fontSize="1rem" color="rgba(255,255,255,0.7)">/100</Text>
+                        </Flex>
+                      </Flex>
+                    </Flex>
+                  </Card>
+                  
+                  {/* Summary - Blue Box Style */}
+                  <Card 
+                    borderRadius="10px" 
+                    padding="1.5rem" 
+                    backgroundColor="rgba(52, 152, 219, 0.15)"
+                    border="1px solid rgba(52, 152, 219, 0.3)"
+                    style={{ transition: 'transform 0.2s' }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.transform = 'translateX(4px)';
+                      e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = 'translateX(0)';
+                      e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                    }}
+                  >
+                    <Flex direction="column" gap="0.5rem">
+                      <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                        <Text fontSize="1.2rem">📊</Text>
+                        <Text color="#67b8ff" fontWeight="bold">Analysis Summary:</Text>
+                      </Flex>
+                      <Text 
+                        color="rgba(255,255,255,0.7)" 
+                        fontSize="0.9rem" 
+                        style={{ 
+                          whiteSpace: 'pre-line',
+                          textAlign: 'center',
+                          lineHeight: '1.5'
+                        }}
+                      >
+                        {compatibilityResult.explanation}
+                      </Text>
+                    </Flex>
+                  </Card>
+                  
+                  {/* Strengths - Blue Box Style */}
+                  {compatibilityResult.keyMatches && compatibilityResult.keyMatches.length > 0 && (
+                    <Card 
+                      borderRadius="10px" 
+                      padding="1.5rem" 
+                      backgroundColor="rgba(52, 152, 219, 0.15)"
+                      border="1px solid rgba(52, 152, 219, 0.3)"
+                      style={{ transition: 'transform 0.2s' }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'translateX(4px)';
+                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'translateX(0)';
+                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                      }}
+                    >
+                      <Flex direction="column" gap="0.5rem">
+                        <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                          <Text fontSize="1.2rem">✓</Text>
+                          <Text color="#67b8ff" fontWeight="bold">Matching Strengths:</Text>
+                        </Flex>
+                        <Text 
+                          color="rgba(255,255,255,0.7)" 
+                          fontSize="0.9rem" 
+                          style={{ 
+                            whiteSpace: 'pre-line',
+                            textAlign: 'center',
+                            lineHeight: '1.5'
+                          }}
+                        >
+                          {compatibilityResult.keyMatches.join('\n\n')}
+                        </Text>
+                      </Flex>
+                    </Card>
+                  )}
+                  
+                  {/* Areas for Improvement - Blue Box Style */}
+                  {compatibilityResult.missingSkills && compatibilityResult.missingSkills.length > 0 && (
+                    <Card 
+                      borderRadius="10px" 
+                      padding="1.5rem" 
+                      backgroundColor="rgba(52, 152, 219, 0.15)"
+                      border="1px solid rgba(52, 152, 219, 0.3)"
+                      style={{ transition: 'transform 0.2s' }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'translateX(4px)';
+                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'translateX(0)';
+                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                      }}
+                    >
+                      <Flex direction="column" gap="0.5rem">
+                        <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                          <Text fontSize="1.2rem">📈</Text>
+                          <Text color="#67b8ff" fontWeight="bold">Areas for Improvement:</Text>
+                        </Flex>
+                        <Text 
+                          color="rgba(255,255,255,0.7)" 
+                          fontSize="0.9rem" 
+                          style={{ 
+                            whiteSpace: 'pre-line',
+                            textAlign: 'center',
+                            lineHeight: '1.5'
+                          }}
+                        >
+                          {compatibilityResult.missingSkills.join('\n\n')}
+                        </Text>
+                      </Flex>
+                    </Card>
+                  )}
+                </Flex>
+              )}
+            </Card>
+          )}
+        </View>
       </div>
-    );
-  };
+    </div>
+  );
+};
 
   return (
     <View style={{ position: 'relative', overflow: 'hidden', minHeight: '100vh' }}>
@@ -1267,17 +1590,6 @@ const InternshipListings = () => {
                         e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
                       }}
                     >
-                      {/* Match score indicator bar */}
-                      <View 
-                        style={{
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
-                          width: '4px',
-                          height: '100%',
-                          backgroundColor: getMatchScoreColor(internship.matchScore)
-                        }}
-                      />
                       
                       <Flex alignItems="center" gap="1.5rem">
                         {/* Company Logo Placeholder */}
@@ -1353,27 +1665,6 @@ const InternshipListings = () => {
                               via {internship.source}
                             </Badge>
                           </Flex>
-                        </Flex>
-
-                        {/* Match Score */}
-                        <Flex 
-                          justifyContent="center"
-                          alignItems="center"
-                          backgroundColor={`${getMatchScoreColor(internship.matchScore)}15`}
-                          width="60px"
-                          height="60px"
-                          borderRadius="50%"
-                          border={`2px solid ${getMatchScoreColor(internship.matchScore)}`}
-                          flexDirection="column"
-                          flexShrink="0"
-                        >
-                          <Text 
-                            fontSize="1.25rem" 
-                            fontWeight="bold" 
-                            color={getMatchScoreColor(internship.matchScore)}
-                          >
-                            {internship.matchScore}%
-                          </Text>
                         </Flex>
 
                         {/* See Details Button */}
