@@ -19,7 +19,6 @@ import { fetchAuthSession, getCurrentUser} from 'aws-amplify/auth';
 import awsConfig from '../aws-exports';
 
 const InternshipListings = () => {
-  // Search and filter states
   const [keywords, setKeywords] = useState('');
   const [location, setLocation] = useState('');
   const [distance, setDistance] = useState('50');
@@ -36,23 +35,21 @@ const InternshipListings = () => {
   const [salaryPeriod, setSalaryPeriod] = useState('annum');
   const [sortBy, setSortBy] = useState('relevance');
   
-  // UI states
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [internships, setInternships] = useState([]);
-  const [loading, setLoading] = useState(false); // Changed to false initially
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [hasSearched, setHasSearched] = useState(false); // Track if user has searched
-  const [showFilterWarning, setShowFilterWarning] = useState(false); // Show warning for no filters
+  const [hasSearched, setHasSearched] = useState(false);
+  const [showFilterWarning, setShowFilterWarning] = useState(false);
   
-  // Modal states
   const [selectedInternship, setSelectedInternship] = useState(null);
   const [showModal, setShowModal] = useState(false);
   
-  // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
-  // Industry options based on common categories
+  const API_NAME = 'chatgpt_analysis';
+
   const industryOptions = [
     'Advertising, Media & Entertainment',
     'Agriculture, Forestry & Fishing',
@@ -83,7 +80,6 @@ const InternshipListings = () => {
     'Travel & Tourism'
   ];
 
-  // Job type options - focused on internships and junior roles
   const jobTypeOptions = [
     'Internship',
     'Graduate Internship',
@@ -98,8 +94,6 @@ const InternshipListings = () => {
     'Trainee Position',
     'Work Experience'
   ];
-
-  // Don't fetch on initial load - removed useEffect that calls fetchInternships
 
   const fetchInternships = async (searchParams = {}) => {
     try {
@@ -124,7 +118,6 @@ const InternshipListings = () => {
 
       const apiEndpoint = `${apiConfig.endpoint}/get_internship_data`;
       
-      // Build query parameters based on filters
       const queryParams = new URLSearchParams();
       
       if (searchParams.keywords) {
@@ -135,13 +128,12 @@ const InternshipListings = () => {
         queryParams.append('location', searchParams.location);
       }
       
-      // Convert salary to annual if needed
       if (searchParams.minSalary) {
         let annualMin = parseFloat(searchParams.minSalary);
         if (searchParams.salaryPeriod === 'hour') {
-          annualMin = annualMin * 40 * 52; // Convert hourly to annual
+          annualMin = annualMin * 40 * 52;
         } else if (searchParams.salaryPeriod === 'day') {
-          annualMin = annualMin * 5 * 52; // Convert daily to annual
+          annualMin = annualMin * 5 * 52;
         }
         queryParams.append('salary_min', Math.round(annualMin));
       }
@@ -149,17 +141,14 @@ const InternshipListings = () => {
       if (searchParams.maxSalary) {
         let annualMax = parseFloat(searchParams.maxSalary);
         if (searchParams.salaryPeriod === 'hour') {
-          annualMax = annualMax * 40 * 52; // Convert hourly to annual
+          annualMax = annualMax * 40 * 52;
         } else if (searchParams.salaryPeriod === 'day') {
-          annualMax = annualMax * 5 * 52; // Convert daily to annual
+          annualMax = annualMax * 5 * 52;
         }
         queryParams.append('salary_max', Math.round(annualMax));
       }
       
-      // Set employment type to internship by default
       queryParams.append('employment_type', 'internship');
-      
-      // Set limit
       queryParams.append('limit', '100');
       
       const url = `${apiEndpoint}?${queryParams.toString()}`;
@@ -230,20 +219,15 @@ const InternshipListings = () => {
     return diffDays;
   };
 
-  // Filter internships locally after they've been fetched
   const filteredInternships = internships.filter(internship => {
-    // Remote filter
     const remoteMatch = !remoteOnly || internship.locationType === 'Remote';
     
-    // Industry filter
     const industryMatch = selectedIndustries.length === 0 || 
       selectedIndustries.includes(internship.industry);
     
-    // Job type filter
     const jobTypeMatch = selectedJobTypes.length === 0 || 
       selectedJobTypes.includes(internship.jobType);
     
-    // Posted within filter
     let postedMatch = true;
     if (postedWithin !== 'any') {
       if (postedWithin === 'older') {
@@ -257,7 +241,6 @@ const InternshipListings = () => {
     return remoteMatch && industryMatch && jobTypeMatch && postedMatch;
   });
 
-  // Sort internships
   const sortedInternships = [...filteredInternships].sort((a, b) => {
     if (sortBy === 'relevance') {
       return b.matchScore - a.matchScore;
@@ -269,25 +252,21 @@ const InternshipListings = () => {
     return 0;
   });
 
-  // Pagination logic
   const totalPages = Math.ceil(sortedInternships.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const paginatedInternships = sortedInternships.slice(startIndex, endIndex);
 
-  // Reset to page 1 when filters change
   useEffect(() => {
     setCurrentPage(1);
   }, [keywords, location, distance, remoteOnly, selectedIndustries, selectedJobTypes, postedWithin, minSalary, maxSalary, salaryPeriod]);
 
   const handlePageChange = (page) => {
     setCurrentPage(page);
-    // Scroll to top of results
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSearch = () => {
-    // Check if any filters are applied
     const hasFilters = keywords || location || minSalary || maxSalary;
     
     if (!hasFilters) {
@@ -295,7 +274,6 @@ const InternshipListings = () => {
       return;
     }
     
-    // Call API with search parameters
     fetchInternships({
       keywords,
       location,
@@ -338,82 +316,145 @@ const InternshipListings = () => {
   };
 
   const handleCheckCompatibility = async (internship) => {
-  try {
-    setIsCheckingCompatibility(true);
-    setCompatibilityError(null);
-    setShowCompatibility(true);
-    
-    // Get the latest CV feedback from localStorage
-    const currentUserId = await getCurrentUser().then(user => user.userId);
-    const savedFeedback = localStorage.getItem(`cv_latest_feedback_${currentUserId}`);
-    
-    if (!savedFeedback) {
-      setCompatibilityError('No CV uploaded. Please upload your CV in the CV Analysis section first.');
+    try {
+      setIsCheckingCompatibility(true);
+      setCompatibilityError(null);
+      setShowCompatibility(true);
+      
+      const currentUserId = await getCurrentUser().then(user => user.userId);
+      const savedFeedback = localStorage.getItem(`cv_latest_feedback_${currentUserId}`);
+      
+      if (!savedFeedback) {
+        setCompatibilityError('No CV uploaded. Please upload your CV in the CV Analysis section first.');
+        setIsCheckingCompatibility(false);
+        return;
+      }
+      
+      const cvData = JSON.parse(savedFeedback);
+      
+      const session = await fetchAuthSession();
+      const idToken = session.tokens?.idToken;
+      const identityId = session.identityId;
+      
+      if (!idToken || !identityId) {
+        throw new Error('No authentication token or identity available');
+      }
+      
+      const apiConfig = awsConfig.aws_cloud_logic_custom.find(
+        api => api.name === 'chatgpt_analysis'
+      );
+      
+      if (!apiConfig) {
+        throw new Error('ChatGPT analysis API not configured');
+      }
+      
+      const s3Uri = localStorage.getItem(`cv_latest_s3uri_${currentUserId}`);
+      if (!s3Uri) {
+        throw new Error('CV file location not found');
+      }
+      
+      const compatibilityPrompt = `You are an expert recruitment consultant and career adviser based in the UK, specialising in matching candidates with suitable positions. Analyse the provided CV content against the job listing details to determine compatibility and suitability.
+      
+Job Details:
+- Title: {jobTitle}
+- Industry: {jobIndustry}
+- Description: {jobDescription}
+- Requirements: {jobRequirements}
+
+CV Information:
+- Filename: {cvFileName}
+- CV Score: {cvScore}
+
+Provide a thorough compatibility analysis focusing on:
+
+1. SKILLS ALIGNMENT: Compare the candidate's technical and soft skills against the job requirements. Identify exact matches, transferable skills, and any critical gaps.
+
+2. EXPERIENCE RELEVANCE: Assess how the candidate's work history, achievements, and responsibilities align with what the employer is seeking.
+
+3. QUALIFICATIONS MATCH: Evaluate educational background, certifications, and professional development against the role's requirements.
+
+4. CULTURAL FIT INDICATORS: Based on the CV's tone, structure, and content, assess potential alignment with the company culture implied in the job listing.
+
+IMPORTANT: Use British English spelling throughout (e.g., analyse not analyze, specialising not specializing, colour not color, centre not center, programme not program).
+
+Provide your response in EXACTLY this JSON format:
+{
+  "compatibility_score": [0-100 representing overall match percentage],
+  "explanation": "[2-3 sentences providing a concise overview of the candidate's suitability for this role, highlighting the most significant strengths and any major concerns]",
+  "key_matches": [
+    "[Specific skill, experience, or qualification from CV that directly matches job requirements]",
+    "[Another strong match with specific examples]",
+    "[Additional match - be specific and reference actual content]"
+  ],
+  "missing_skills": [
+    "[Critical requirement from job listing not evident in CV]",
+    "[Another gap that could impact application success]",
+    "[Additional missing element if applicable]"
+  ],
+  "recommendations": [
+    "[Specific advice on whether to apply and how to strengthen application]",
+    "[Suggestion for addressing any gaps or enhancing CV for this role]",
+    "[Additional recommendation for maximising success]"
+  ]
+}
+
+Be specific, constructive, and honest in your assessment. Reference actual content from both the CV and job listing. Consider entry-level/internship expectations appropriately - don't penalise lack of extensive experience for junior roles. Focus on potential, transferable skills, and learning ability for such positions.`;
+
+      const formattedPrompt = compatibilityPrompt
+        .replace('{jobTitle}', internship.title)
+        .replace('{jobIndustry}', internship.industry)
+        .replace('{jobDescription}', internship.description)
+        .replace('{jobRequirements}', internship.requirements ? internship.requirements.join(', ') : 'Not specified')
+        .replace('{cvFileName}', cvData.fileName)
+        .replace('{cvScore}', cvData.score);
+
+      const apiEndpoint = `${apiConfig.endpoint}/${API_NAME}`;
+      
+      const response = await fetch(apiEndpoint, {
+        method: 'POST',
+        headers: {
+          'Authorization': idToken.toString(),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          s3Uri: s3Uri,
+          fileName: cvData.fileName,
+          identityId: identityId,
+          systemPrompt: formattedPrompt
+        })
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        throw new Error(errorData.error || 'Failed to check compatibility');
+      }
+      
+      const result = await response.json();
+      
+      let compatibilityData;
+      try {
+        const parsedResult = JSON.parse(result.translated);
+        compatibilityData = {
+          score: parsedResult.compatibility_score || 0,
+          explanation: parsedResult.explanation || 'Unable to determine compatibility.',
+          key_matches: parsedResult.key_matches || [],
+          missing_skills: parsedResult.missing_skills || [],
+          recommendations: parsedResult.recommendations || []
+        };
+      } catch (parseError) {
+        console.error('Error parsing compatibility result:', parseError);
+        throw new Error('Invalid response format from compatibility analysis');
+      }
+      
+      setCompatibilityResult(compatibilityData);
+      
+    } catch (error) {
+      console.error('Error checking compatibility:', error);
+      setCompatibilityError(error.message || 'Failed to check compatibility. Please try again.');
+    } finally {
       setIsCheckingCompatibility(false);
-      return;
     }
-    
-    const cvData = JSON.parse(savedFeedback);
-    
-    // Call the API to check compatibility
-    const session = await fetchAuthSession();
-    const idToken = session.tokens?.idToken;
-    
-    if (!idToken) {
-      throw new Error('No authentication token available');
-    }
-    
-    // Find the API endpoint (you'll need to create this endpoint)
-    const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-      api => api.name === 'cv_job_compatibility'
-    );
-    
-    if (!apiConfig) {
-      throw new Error('Compatibility API not configured');
-    }
-    
-    const apiEndpoint = `${apiConfig.endpoint}/check_compatibility`;
-    
-    const response = await fetch(apiEndpoint, {
-      method: 'POST',
-      headers: {
-        'Authorization': idToken.toString(),
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        jobTitle: internship.title,
-        jobDescription: internship.description,
-        jobRequirements: internship.requirements,
-        jobIndustry: internship.industry,
-        cvFileName: cvData.fileName,
-        cvScore: cvData.score
-      })
-    });
-    
-    if (!response.ok) {
-      throw new Error('Failed to check compatibility');
-    }
-    
-    const result = await response.json();
-    
-    // Parse the compatibility result
-    const compatibilityData = {
-      score: result.compatibility_score || 0,
-      explanation: result.explanation || 'Unable to determine compatibility.',
-      keyMatches: result.key_matches || [],
-      missingSkills: result.missing_skills || [],
-      recommendations: result.recommendations || []
-    };
-    
-    setCompatibilityResult(compatibilityData);
-    
-  } catch (error) {
-    console.error('Error checking compatibility:', error);
-    setCompatibilityError(error.message || 'Failed to check compatibility. Please try again.');
-  } finally {
-    setIsCheckingCompatibility(false);
-  }
-};
+  };
 
 const getCompatibilityColor = (score) => {
   if (score >= 80) return '#2ECC71';
@@ -459,7 +500,6 @@ const getCompatibilityLabel = (score) => {
     }
   };
 
-  // Handle salary input validation
   const handleMinSalaryChange = (e) => {
     const value = e.target.value;
     if (value === '' || parseFloat(value) >= 0) {
@@ -474,7 +514,6 @@ const getCompatibilityLabel = (score) => {
     }
   };
 
-// Modal Component
 const InternshipModal = () => {
   console.log('Modal render check - showModal:', showModal, 'selectedInternship:', selectedInternship);
   
@@ -506,11 +545,12 @@ const InternshipModal = () => {
           border: '1px solid rgba(255,255,255,0.1)',
           borderRadius: '12px',
           boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
-          maxWidth: '800px',
+          maxWidth: showCompatibility ? '1400px' : '800px',
           width: '100%',
           maxHeight: '90vh',
           overflowY: 'auto',
-          position: 'relative'
+          position: 'relative',
+          transition: 'max-width 0.3s ease-in-out'
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -530,395 +570,385 @@ const InternshipModal = () => {
             justifyContent: 'center',
             cursor: 'pointer',
             fontSize: '1.5rem',
-            transition: 'all 0.2s'
+            transition: 'all 0.2s',
+            zIndex: 10,
+            lineHeight: '1'
           }}
           onClick={closeModal}
         >
-          ×
+          <span style={{ transform: 'translateY(-2px)' }}>×</span>
         </button>
         
         <View padding="2rem">
           {/* Header Section */}
           <Flex direction="column" gap="1rem" marginBottom="2rem">
-            <Heading level={2} style={{ color: 'white', fontSize: '2rem' }}>
-              {selectedInternship.title}
-            </Heading>
-            
-            <Text fontSize="1.2rem" color="rgba(255,255,255,0.9)" fontWeight="600">
-              {selectedInternship.company}
-            </Text>
+            {/* Title and Company - Centered */}
+            <View textAlign="center">
+              <Heading level={2} style={{ color: 'white', fontSize: '2rem', marginBottom: '0.5rem' }}>
+                {selectedInternship.title}
+              </Heading>
+              <Text fontSize="1.2rem" color="rgba(255,255,255,0.9)" fontWeight="600">
+                {selectedInternship.company}
+              </Text>
+            </View>
 
-            {/* Match Score */}
-            <Flex gap="1rem" alignItems="center">
+            {/* Match Score and Buttons - Centered below title */}
+            <Flex justifyContent="center" alignItems="center" gap="1rem">
+              {/* Match Score Badge */}
               <Badge 
                 style={{
                   backgroundColor: `${getMatchScoreColor(selectedInternship.matchScore)}20`,
                   color: getMatchScoreColor(selectedInternship.matchScore),
                   border: `1px solid ${getMatchScoreColor(selectedInternship.matchScore)}`,
                   fontSize: '0.9rem',
-                  padding: '0.25rem 0.75rem'
+                  padding: '0.5rem 0.75rem',
+                  fontWeight: '600'
                 }}
               >
                 {selectedInternship.matchScore}% Match
               </Badge>
-            </Flex>
-          </Flex>
 
-          {/* Key Details Card */}
-          <Card
-            padding="1.5rem"
-            marginBottom="2rem"
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.05)',
-              borderRadius: '8px',
-              border: '1px solid rgba(102, 126, 234, 0.3)'
-            }}
-          >
-            <Flex direction="column" gap="1rem">
-              <Flex gap="2rem" flexWrap="wrap">
-                <View>
-                  <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Location</Text>
-                  <Text color="white" fontWeight="500">{selectedInternship.location}</Text>
-                  <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">({selectedInternship.locationType})</Text>
-                </View>
-                <View>
-                  <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Salary</Text>
-                  <Text color="white" fontWeight="500">{selectedInternship.salary}</Text>
-                </View>
-                <View>
-                  <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Posted</Text>
-                  <Text color="white" fontWeight="500">{getPostedText(selectedInternship.postedDays)}</Text>
-                </View>
-              </Flex>
-              
-              <Divider style={{ borderColor: 'rgba(255,255,255,0.1)' }} />
-              
-              <Flex gap="0.5rem" flexWrap="wrap">
-                <Badge 
-                  style={{
-                    backgroundColor: 'rgba(102, 126, 234, 0.2)',
-                    color: 'rgba(255,255,255,0.8)',
-                    border: '1px solid rgba(102, 126, 234, 0.3)',
-                    fontSize: '0.8rem'
-                  }}
-                >
-                  {selectedInternship.industry}
-                </Badge>
-                <Badge 
-                  style={{
-                    backgroundColor: 'rgba(102, 126, 234, 0.2)',
-                    color: 'rgba(255,255,255,0.8)',
-                    border: '1px solid rgba(102, 126, 234, 0.3)',
-                    fontSize: '0.8rem'
-                  }}
-                >
-                  {selectedInternship.jobType}
-                </Badge>
-                <Badge 
-                  style={{
-                    backgroundColor: 'rgba(118, 75, 162, 0.2)',
-                    color: 'rgba(255,255,255,0.8)',
-                    border: '1px solid rgba(118, 75, 162, 0.3)',
-                    fontSize: '0.8rem'
-                  }}
-                >
-                  via {selectedInternship.source}
-                </Badge>
-              </Flex>
-            </Flex>
-          </Card>
-
-          {/* Job Description */}
-          <Card
-            padding="1.5rem"
-            marginBottom="2rem"
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.05)',
-              borderRadius: '8px',
-              border: '1px solid rgba(102, 126, 234, 0.3)'
-            }}
-          >
-            <Heading level={4} style={{ color: 'white', marginBottom: '1rem' }}>
-              Job Description
-            </Heading>
-            <Text color="rgba(255,255,255,0.8)" style={{ whiteSpace: 'pre-wrap' }}>
-              {selectedInternship.description}
-            </Text>
-            
-            {selectedInternship.requirements && selectedInternship.requirements.length > 0 && (
-              <>
-                <Heading level={4} style={{ color: 'white', marginTop: '1.5rem', marginBottom: '1rem' }}>
-                  Requirements
-                </Heading>
-                <ul style={{ color: 'rgba(255,255,255,0.8)', paddingLeft: '1.5rem' }}>
-                  {selectedInternship.requirements.map((req, index) => (
-                    <li key={index} style={{ marginBottom: '0.5rem' }}>{req}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </Card>
-
-          {/* Action Buttons */}
-          <Flex gap="1rem" justifyContent="center" flexWrap="wrap">
-            <Button
-              size="large"
-              onClick={() => handleApply(selectedInternship)}
-              style={{
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                border: 'none',
-                color: 'white',
-                borderRadius: '8px',
-                padding: '0.75rem 2rem',
-                fontSize: '1rem',
-                fontWeight: '600',
-                boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)',
-                cursor: 'pointer'
-              }}
-            >
-              Apply Now
-            </Button>
-            {!showCompatibility && (
+              {/* Action Buttons */}
               <Button
-                size="large"
-                onClick={() => handleCheckCompatibility(selectedInternship)}
-                isDisabled={isCheckingCompatibility}
+                size="medium"
+                onClick={() => handleApply(selectedInternship)}
                 style={{
-                  background: 'linear-gradient(135deg, #2ECC71 0%, #27AE60 100%)',
+                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                   border: 'none',
                   color: 'white',
                   borderRadius: '8px',
-                  padding: '0.75rem 2rem',
-                  fontSize: '1rem',
+                  padding: '0.5rem 1rem',
+                  fontSize: '0.9rem',
                   fontWeight: '600',
-                  boxShadow: '0 4px 15px rgba(46, 204, 113, 0.3)',
-                  cursor: 'pointer'
+                  boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap'
                 }}
               >
-                Check CV Compatibility
+                Apply Now
               </Button>
-            )}
-            <Button
-              size="large"
-              onClick={closeModal}
-              style={{
-                background: 'rgba(255,255,255,0.1)',
-                border: '2px solid rgba(102, 126, 234, 0.3)',
-                color: 'white',
-                borderRadius: '8px',
-                padding: '0.75rem 1.5rem',
-                fontSize: '1rem',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
-            >
-              Close
-            </Button>
-          </Flex>
-
-          {/* Compatibility Analysis Section - CV Assistance Style */}
-          {showCompatibility && (
-            <Card
-              marginTop="2rem"
-              padding="1.5rem"
-              style={{
-                backgroundColor: 'rgba(255,255,255,0.05)',
-                borderRadius: '8px',
-                border: '1px solid rgba(102, 126, 234, 0.3)'
-              }}
-            >
-              <Heading level={4} style={{ color: 'white', marginBottom: '1.5rem', textAlign: 'center' }}>
-                CV Compatibility Analysis
-              </Heading>
-              
-              {isCheckingCompatibility && (
-                <Flex direction="column" alignItems="center" gap="1rem" padding="2rem">
-                  <Loader size="large" />
-                  <Text fontSize="1rem" color="rgba(255,255,255,0.8)">
-                    Analyzing your CV against this position...
-                  </Text>
-                </Flex>
-              )}
-              
-              {compatibilityError && !isCheckingCompatibility && (
-                <Alert
-                  variation="error"
+              {!showCompatibility && (
+                <Button
+                  size="medium"
+                  onClick={() => handleCheckCompatibility(selectedInternship)}
+                  isDisabled={isCheckingCompatibility}
                   style={{
-                    backgroundColor: 'rgba(231, 76, 60, 0.2)',
-                    border: '2px solid rgba(231, 76, 60, 0.5)',
+                    background: 'linear-gradient(135deg, #2ECC71 0%, #27AE60 100%)',
+                    border: 'none',
                     color: 'white',
                     borderRadius: '8px',
-                    marginBottom: '1rem'
+                    padding: '0.5rem 1rem',
+                    fontSize: '0.9rem',
+                    fontWeight: '600',
+                    boxShadow: '0 4px 15px rgba(46, 204, 113, 0.3)',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap'
                   }}
                 >
-                  {compatibilityError}
-                </Alert>
+                  Check CV Compatibility
+                </Button>
               )}
-              
-              {compatibilityResult && !isCheckingCompatibility && (
-                <Flex direction="column" gap="1.5rem">
-                  {/* Compatibility Score - Like CV Assistance Page */}
-                  <Card 
-                    borderRadius="12px"
-                    padding="1.5rem"
-                    backgroundColor="rgba(255,255,255,0.05)"
-                    style={{ 
-                      boxShadow: '0 5px 15px rgba(0,0,0,0.2)',
-                      backdropFilter: 'blur(20px)',
-                      border: '1px solid rgba(255,255,255,0.1)'
-                    }}
-                  >
-                    <Flex direction="column" gap="1rem">
-                      <Flex justifyContent="space-between" alignItems="center">
-                        <Text fontWeight="bold" fontSize="1.1rem" color="white">Compatibility Score</Text>
-                        <View 
-                          backgroundColor={getCompatibilityColor(compatibilityResult.score)}
-                          padding="0.25rem 0.75rem"
-                          borderRadius="20px"
-                        >
-                          <Text color="white" fontSize="0.8rem" fontWeight="bold">
-                            {getCompatibilityLabel(compatibilityResult.score)}
-                          </Text>
-                        </View>
-                      </Flex>
-                      
-                      <Flex direction="column" gap="0.5rem">
-                        <View 
-                          backgroundColor="rgba(255,255,255,0.1)" 
-                          height="12px" 
-                          borderRadius="6px"
-                          overflow="hidden"
-                        >
-                          <View 
-                            backgroundColor={getCompatibilityColor(compatibilityResult.score)}
-                            height="12px" 
-                            width={`${compatibilityResult.score}%`}
-                            style={{
-                              borderRadius: '6px',
-                              transition: 'width 0.5s ease-in-out'
-                            }}
-                          />
-                        </View>
-                        <Flex justifyContent="center" alignItems="baseline" gap="0.25rem">
-                          <Text fontWeight="bold" fontSize="1.5rem" color="white">{compatibilityResult.score}</Text>
-                          <Text fontSize="1rem" color="rgba(255,255,255,0.7)">/100</Text>
-                        </Flex>
-                      </Flex>
-                    </Flex>
-                  </Card>
+            </Flex>
+          </Flex>
+
+<Flex gap="2rem" alignItems="flex-start">
+            <View flex="1" style={{ minWidth: '350px' }}>
+              <Card
+                padding="1.5rem"
+                marginBottom="2rem"
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.05)',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(102, 126, 234, 0.3)'
+                }}
+              >
+                <Flex direction="column" gap="1rem">
+                  <Flex gap="2rem" flexWrap="wrap">
+                    <View>
+                      <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Location</Text>
+                      <Text color="white" fontWeight="500">{selectedInternship.location}</Text>
+                      <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">({selectedInternship.locationType})</Text>
+                    </View>
+                    <View>
+                      <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Salary</Text>
+                      <Text color="white" fontWeight="500">{selectedInternship.salary}</Text>
+                    </View>
+                    <View>
+                      <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem" marginBottom="0.25rem">Posted</Text>
+                      <Text color="white" fontWeight="500">{getPostedText(selectedInternship.postedDays)}</Text>
+                    </View>
+                  </Flex>
                   
-                  {/* Summary - Blue Box Style */}
-                  <Card 
-                    borderRadius="10px" 
-                    padding="1.5rem" 
-                    backgroundColor="rgba(52, 152, 219, 0.15)"
-                    border="1px solid rgba(52, 152, 219, 0.3)"
-                    style={{ transition: 'transform 0.2s' }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = 'translateX(4px)';
-                      e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = 'translateX(0)';
-                      e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
-                    }}
-                  >
-                    <Flex direction="column" gap="0.5rem">
-                      <Flex alignItems="center" gap="0.5rem" justifyContent="center">
-                        <Text fontSize="1.2rem">📊</Text>
-                        <Text color="#67b8ff" fontWeight="bold">Analysis Summary:</Text>
-                      </Flex>
-                      <Text 
-                        color="rgba(255,255,255,0.7)" 
-                        fontSize="0.9rem" 
-                        style={{ 
-                          whiteSpace: 'pre-line',
-                          textAlign: 'center',
-                          lineHeight: '1.5'
-                        }}
-                      >
-                        {compatibilityResult.explanation}
+                  <Divider style={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+                  
+                  <Flex gap="0.5rem" flexWrap="wrap">
+                    <Badge 
+                      style={{
+                        backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                        color: 'rgba(255,255,255,0.8)',
+                        border: '1px solid rgba(102, 126, 234, 0.3)',
+                        fontSize: '0.8rem'
+                      }}
+                    >
+                      {selectedInternship.industry}
+                    </Badge>
+                    <Badge 
+                      style={{
+                        backgroundColor: 'rgba(102, 126, 234, 0.2)',
+                        color: 'rgba(255,255,255,0.8)',
+                        border: '1px solid rgba(102, 126, 234, 0.3)',
+                        fontSize: '0.8rem'
+                      }}
+                    >
+                      {selectedInternship.jobType}
+                    </Badge>
+                    <Badge 
+                      style={{
+                        backgroundColor: 'rgba(118, 75, 162, 0.2)',
+                        color: 'rgba(255,255,255,0.8)',
+                        border: '1px solid rgba(118, 75, 162, 0.3)',
+                        fontSize: '0.8rem'
+                      }}
+                    >
+                      via {selectedInternship.source}
+                    </Badge>
+                  </Flex>
+                </Flex>
+              </Card>
+
+              <Card
+                padding="1.5rem"
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.05)',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(102, 126, 234, 0.3)'
+                }}
+              >
+                <Heading level={4} style={{ color: 'white', marginBottom: '1rem' }}>
+                  Job Description
+                </Heading>
+                <Text color="rgba(255,255,255,0.8)" style={{ whiteSpace: 'pre-wrap' }}>
+                  {selectedInternship.description}
+                </Text>
+                
+                {selectedInternship.requirements && selectedInternship.requirements.length > 0 && (
+                  <>
+                    <Heading level={4} style={{ color: 'white', marginTop: '1.5rem', marginBottom: '1rem' }}>
+                      Requirements
+                    </Heading>
+                    <ul style={{ color: 'rgba(255,255,255,0.8)', paddingLeft: '1.5rem' }}>
+                      {selectedInternship.requirements.map((req, index) => (
+                        <li key={index} style={{ marginBottom: '0.5rem' }}>{req}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </Card>
+            </View>
+
+            {showCompatibility && (
+              <View flex="1" style={{ minWidth: '350px' }}>
+                <Card
+                  padding="1.5rem"
+                  style={{
+                    backgroundColor: 'rgba(255,255,255,0.05)',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(102, 126, 234, 0.3)',
+                    height: '100%'
+                  }}
+                >
+                  <Heading level={4} style={{ color: 'white', marginBottom: '1.5rem', textAlign: 'center' }}>
+                    CV Compatibility Analysis
+                  </Heading>
+                  
+                  {isCheckingCompatibility && (
+                    <Flex direction="column" alignItems="center" gap="1rem" padding="2rem">
+                      <Loader size="large" />
+                      <Text fontSize="1rem" color="rgba(255,255,255,0.8)">
+                        Analysing your CV against this position...
                       </Text>
                     </Flex>
-                  </Card>
-                  
-                  {/* Strengths - Blue Box Style */}
-                  {compatibilityResult.keyMatches && compatibilityResult.keyMatches.length > 0 && (
-                    <Card 
-                      borderRadius="10px" 
-                      padding="1.5rem" 
-                      backgroundColor="rgba(52, 152, 219, 0.15)"
-                      border="1px solid rgba(52, 152, 219, 0.3)"
-                      style={{ transition: 'transform 0.2s' }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = 'translateX(4px)';
-                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'translateX(0)';
-                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
-                      }}
-                    >
-                      <Flex direction="column" gap="0.5rem">
-                        <Flex alignItems="center" gap="0.5rem" justifyContent="center">
-                          <Text fontSize="1.2rem">✓</Text>
-                          <Text color="#67b8ff" fontWeight="bold">Matching Strengths:</Text>
-                        </Flex>
-                        <Text 
-                          color="rgba(255,255,255,0.7)" 
-                          fontSize="0.9rem" 
-                          style={{ 
-                            whiteSpace: 'pre-line',
-                            textAlign: 'center',
-                            lineHeight: '1.5'
-                          }}
-                        >
-                          {compatibilityResult.keyMatches.join('\n\n')}
-                        </Text>
-                      </Flex>
-                    </Card>
                   )}
                   
-                  {/* Areas for Improvement - Blue Box Style */}
-                  {compatibilityResult.missingSkills && compatibilityResult.missingSkills.length > 0 && (
-                    <Card 
-                      borderRadius="10px" 
-                      padding="1.5rem" 
-                      backgroundColor="rgba(52, 152, 219, 0.15)"
-                      border="1px solid rgba(52, 152, 219, 0.3)"
-                      style={{ transition: 'transform 0.2s' }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = 'translateX(4px)';
-                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'translateX(0)';
-                        e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                  {compatibilityError && !isCheckingCompatibility && (
+                    <Alert
+                      variation="error"
+                      style={{
+                        backgroundColor: 'rgba(231, 76, 60, 0.2)',
+                        border: '2px solid rgba(231, 76, 60, 0.5)',
+                        color: 'white',
+                        borderRadius: '8px',
+                        marginBottom: '1rem'
                       }}
                     >
-                      <Flex direction="column" gap="0.5rem">
-                        <Flex alignItems="center" gap="0.5rem" justifyContent="center">
-                          <Text fontSize="1.2rem">📈</Text>
-                          <Text color="#67b8ff" fontWeight="bold">Areas for Improvement:</Text>
-                        </Flex>
-                        <Text 
-                          color="rgba(255,255,255,0.7)" 
-                          fontSize="0.9rem" 
-                          style={{ 
-                            whiteSpace: 'pre-line',
-                            textAlign: 'center',
-                            lineHeight: '1.5'
-                          }}
-                        >
-                          {compatibilityResult.missingSkills.join('\n\n')}
-                        </Text>
-                      </Flex>
-                    </Card>
+                      {compatibilityError}
+                    </Alert>
                   )}
-                </Flex>
-              )}
-            </Card>
-          )}
+                  
+                  {compatibilityResult && !isCheckingCompatibility && (
+                    <Flex direction="column" gap="1.5rem">
+                      {/* Compatibility Score */}
+                      <Card 
+                        borderRadius="12px"
+                        padding="1.5rem"
+                        backgroundColor="rgba(255,255,255,0.05)"
+                        style={{ 
+                          boxShadow: '0 5px 15px rgba(0,0,0,0.2)',
+                          backdropFilter: 'blur(20px)',
+                          border: '1px solid rgba(255,255,255,0.1)'
+                        }}
+                      >
+                        <Flex direction="column" gap="1rem">
+                          <Flex justifyContent="space-between" alignItems="center">
+                            <Text fontWeight="bold" fontSize="1.1rem" color="white">Compatibility Score</Text>
+                            <View 
+                              backgroundColor={getCompatibilityColor(compatibilityResult.score)}
+                              padding="0.25rem 0.75rem"
+                              borderRadius="20px"
+                            >
+                              <Text color="white" fontSize="0.8rem" fontWeight="bold">
+                                {getCompatibilityLabel(compatibilityResult.score)}
+                              </Text>
+                            </View>
+                          </Flex>
+                          
+                          <Flex direction="column" gap="0.5rem">
+                            <View 
+                              backgroundColor="rgba(255,255,255,0.1)" 
+                              height="12px" 
+                              borderRadius="6px"
+                              overflow="hidden"
+                            >
+                              <View 
+                                backgroundColor={getCompatibilityColor(compatibilityResult.score)}
+                                height="12px" 
+                                width={`${compatibilityResult.score}%`}
+                                style={{
+                                  borderRadius: '6px',
+                                  transition: 'width 0.5s ease-in-out'
+                                }}
+                              />
+                            </View>
+                            <Flex justifyContent="center" alignItems="baseline" gap="0.25rem">
+                              <Text fontWeight="bold" fontSize="1.5rem" color="white">{compatibilityResult.score}</Text>
+                              <Text fontSize="1rem" color="rgba(255,255,255,0.7)">/100</Text>
+                            </Flex>
+                          </Flex>
+                        </Flex>
+                      </Card>
+                      
+                      {/* Analysis Summary */}
+                      <Card 
+                        borderRadius="10px" 
+                        padding="1.5rem" 
+                        backgroundColor="rgba(52, 152, 219, 0.15)"
+                        border="1px solid rgba(52, 152, 219, 0.3)"
+                      >
+                        <Flex direction="column" gap="0.5rem">
+                          <Text color="#67b8ff" fontWeight="bold" textAlign="center">Analysis Summary</Text>
+                          <Text 
+                            color="rgba(255,255,255,0.85)" 
+                            fontSize="0.95rem" 
+                            style={{ 
+                              whiteSpace: 'pre-line',
+                              textAlign: 'center',
+                              lineHeight: '1.6'
+                            }}
+                          >
+                            {compatibilityResult.explanation}
+                          </Text>
+                        </Flex>
+                      </Card>
+                      
+                      {/* Key Matches */}
+                      {compatibilityResult.key_matches && compatibilityResult.key_matches.length > 0 && (
+                        <Card 
+                          borderRadius="10px" 
+                          padding="1.5rem" 
+                          backgroundColor="rgba(46, 204, 113, 0.15)"
+                          border="1px solid rgba(46, 204, 113, 0.3)"
+                        >
+                          <Flex direction="column" gap="0.75rem">
+                            <Text color="#2ECC71" fontWeight="bold" textAlign="center">Key Matches</Text>
+                            <Flex direction="column" gap="0.5rem">
+                              {compatibilityResult.key_matches.map((match, index) => (
+                                <Flex key={index} alignItems="flex-start" gap="0.5rem">
+                                  <Text color="#2ECC71" fontSize="1rem">✓</Text>
+                                  <Text 
+                                    color="rgba(255,255,255,0.85)" 
+                                    fontSize="0.9rem" 
+                                    style={{ lineHeight: '1.5' }}
+                                  >
+                                    {match}
+                                  </Text>
+                                </Flex>
+                              ))}
+                            </Flex>
+                          </Flex>
+                        </Card>
+                      )}
+                      
+                      {/* Missing Skills */}
+                      {compatibilityResult.missing_skills && compatibilityResult.missing_skills.length > 0 && (
+                        <Card 
+                          borderRadius="10px" 
+                          padding="1.5rem" 
+                          backgroundColor="rgba(231, 76, 60, 0.15)"
+                          border="1px solid rgba(231, 76, 60, 0.3)"
+                        >
+                          <Flex direction="column" gap="0.75rem">
+                            <Text color="#E74C3C" fontWeight="bold" textAlign="center">Areas for Development</Text>
+                            <Flex direction="column" gap="0.5rem">
+                              {compatibilityResult.missing_skills.map((skill, index) => (
+                                <Flex key={index} alignItems="flex-start" gap="0.5rem">
+                                  <Text color="#E74C3C" fontSize="1rem">•</Text>
+                                  <Text 
+                                    color="rgba(255,255,255,0.85)" 
+                                    fontSize="0.9rem" 
+                                    style={{ lineHeight: '1.5' }}
+                                  >
+                                    {skill}
+                                  </Text>
+                                </Flex>
+                              ))}
+                            </Flex>
+                          </Flex>
+                        </Card>
+                      )}
+                      
+                      {/* Recommendations */}
+                      {compatibilityResult.recommendations && compatibilityResult.recommendations.length > 0 && (
+                        <Card 
+                          borderRadius="10px" 
+                          padding="1.5rem" 
+                          backgroundColor="rgba(155, 89, 182, 0.15)"
+                          border="1px solid rgba(155, 89, 182, 0.3)"
+                        >
+                          <Flex direction="column" gap="0.75rem">
+                            <Text color="#9B59B6" fontWeight="bold" textAlign="center">Recommendations</Text>
+                            <Flex direction="column" gap="0.5rem">
+                              {compatibilityResult.recommendations.map((recommendation, index) => (
+                                <Flex key={index} alignItems="flex-start" gap="0.5rem">
+                                  <Text color="#9B59B6" fontSize="1rem">→</Text>
+                                  <Text 
+                                    color="rgba(255,255,255,0.85)" 
+                                    fontSize="0.9rem" 
+                                    style={{ lineHeight: '1.5' }}
+                                  >
+                                    {recommendation}
+                                  </Text>
+                                </Flex>
+                              ))}
+                            </Flex>
+                          </Flex>
+                        </Card>
+                      )}
+                    </Flex>
+                  )}
+                </Card>
+              </View>
+            )}
+          </Flex>
         </View>
       </div>
     </div>
@@ -927,14 +957,11 @@ const InternshipModal = () => {
 
   return (
     <View style={{ position: 'relative', overflow: 'hidden', minHeight: '100vh' }}>
-      {/* Modal - Rendered at top level */}
       {showModal && selectedInternship && (
         <InternshipModal />
       )}
       
-      {/* Global style overrides */}
       <style>{`
-        /* Force all text in checkboxes to be white */
         .amplify-checkboxfield,
         .amplify-checkboxfield__label,
         .amplify-checkboxfield label,
@@ -942,7 +969,6 @@ const InternshipModal = () => {
           color: white !important;
         }
         
-        /* Base checkbox state */
         input[type="checkbox"],
         .amplify-checkboxfield__input {
           border: 2px solid rgba(255, 255, 255, 0.3) !important;
@@ -954,7 +980,6 @@ const InternshipModal = () => {
           will-change: border-color !important;
         }
         
-        /* Unchecked state - force immediate reset */
         input[type="checkbox"]:not(:checked),
         .amplify-checkboxfield__input:not(:checked) {
           border: 2px solid rgba(255, 255, 255, 0.3) !important;
@@ -962,7 +987,6 @@ const InternshipModal = () => {
           box-shadow: none !important;
         }
         
-        /* Remove all focus states */
         input[type="checkbox"]:focus,
         input[type="checkbox"]:focus-visible,
         input[type="checkbox"]:focus-within,
@@ -976,13 +1000,11 @@ const InternshipModal = () => {
           border: 2px solid rgba(255, 255, 255, 0.3) !important;
         }
         
-        /* Micro animation to force repaint */
         @keyframes checkboxReset {
           from { opacity: 0.999; }
           to { opacity: 1; }
         }
         
-        /* Custom checkbox styles */
         .custom-checkbox {
           -webkit-appearance: none !important;
           -moz-appearance: none !important;
@@ -1024,14 +1046,12 @@ const InternshipModal = () => {
           border-color: #764ba2 !important;
         }
         
-        /* Remove focus outline for cleaner look */
         .custom-checkbox:focus {
           outline: 2px solid #764ba2 !important;
           outline-offset: 2px !important;
         }
       `}</style>
       
-      {/* Full page animated background */}
       <View
         style={{
           position: 'fixed',
@@ -1043,7 +1063,6 @@ const InternshipModal = () => {
           zIndex: -1
         }}
       >
-        {/* Animated bubbles */}
         <View
           style={{
             position: 'absolute',
@@ -1071,7 +1090,6 @@ const InternshipModal = () => {
       </View>
 
       <View padding="2rem" style={{ position: 'relative', zIndex: 1 }}>
-        {/* Loading State */}
         {loading && (
           <Card 
             borderRadius="12px" 
@@ -1093,7 +1111,6 @@ const InternshipModal = () => {
           </Card>
         )}
 
-        {/* Error State */}
         {error && !loading && (
           <Card 
             borderRadius="12px" 
@@ -1132,10 +1149,8 @@ const InternshipModal = () => {
           </Card>
         )}
 
-        {/* Main Content */}
         {!loading && (
           <>
-            {/* Enhanced Search Section */}
             <Card 
               borderRadius="12px" 
               padding="2rem" 
@@ -1151,7 +1166,6 @@ const InternshipModal = () => {
                 Search Internships & Junior Roles
               </Heading>
               
-              {/* Show filter warning */}
               {showFilterWarning && (
                 <Alert
                   variation="error"
@@ -1169,9 +1183,7 @@ const InternshipModal = () => {
                 </Alert>
               )}
               
-              {/* Primary Search Fields */}
               <Flex direction="column" gap="1rem">
-                {/* Keywords Row */}
                 <View>
                   <Text color="rgba(255,255,255,0.9)" fontSize="0.9rem" marginBottom="0.5rem" fontWeight="600">
                     Keywords
@@ -1190,7 +1202,6 @@ const InternshipModal = () => {
                   />
                 </View>
 
-                {/* Location Row */}
                 <Flex gap="1rem" alignItems="flex-end">
                   <View flex="1">
                     <Text color="rgba(255,255,255,0.9)" fontSize="0.9rem" marginBottom="0.5rem" fontWeight="600">
@@ -1230,7 +1241,6 @@ const InternshipModal = () => {
                   </SelectField>
                 </Flex>
 
-                {/* Remote Work Option - Centered */}
                 <Flex justifyContent="center" marginTop="0.5rem" marginBottom="0.5rem">
                   <label 
                     style={{ 
@@ -1251,7 +1261,6 @@ const InternshipModal = () => {
 
                 <Divider style={{ borderColor: 'rgba(255,255,255,0.1)', margin: '0.5rem 0' }} />
 
-                {/* Industries and Job Types Row */}
                 <Flex gap="1rem" direction={{ base: 'column', large: 'row' }}>
                   <View flex="1">
                     <Text color="rgba(255,255,255,0.9)" fontSize="0.9rem" marginBottom="0.5rem" fontWeight="600">
@@ -1267,7 +1276,6 @@ const InternshipModal = () => {
                         overflowY: 'auto'
                       }}
                     >
-                      {/* Select All checkbox */}
                       <label 
                         style={{ 
                           display: 'flex', 
@@ -1336,7 +1344,6 @@ const InternshipModal = () => {
                         overflowY: 'auto'
                       }}
                     >
-                      {/* Select All checkbox */}
                       <label 
                         style={{ 
                           display: 'flex', 
@@ -1392,7 +1399,6 @@ const InternshipModal = () => {
                   </View>
                 </Flex>
 
-                {/* Posted and Salary Row */}
                 <Flex gap="1rem" direction={{ base: 'column', large: 'row' }}>
                   <View flex="1">
                     <Text color="rgba(255,255,255,0.9)" fontSize="0.9rem" marginBottom="0.5rem" fontWeight="600">
@@ -1479,7 +1485,6 @@ const InternshipModal = () => {
                   </View>
                 </Flex>
 
-                {/* Search Buttons */}
                 <Flex gap="1rem" justifyContent="space-between" marginTop="1rem">
                   <Flex gap="1rem">
                     <Button
@@ -1517,7 +1522,6 @@ const InternshipModal = () => {
               </Flex>
             </Card>
 
-            {/* Results Count and Sort - Only show after search */}
             {hasSearched && !error && (
               <>
                 <Flex justifyContent="space-between" alignItems="center" marginBottom="1.5rem">
@@ -1565,7 +1569,6 @@ const InternshipModal = () => {
                   </Card>
                 </Flex>
 
-                {/* Internship Listings */}
                 <Flex direction="column" gap="1rem">
                   {paginatedInternships.map((internship) => (
                     <Card 
@@ -1592,7 +1595,6 @@ const InternshipModal = () => {
                     >
                       
                       <Flex alignItems="center" gap="1.5rem">
-                        {/* Company Logo Placeholder */}
                         <View
                           backgroundColor="rgba(255,255,255,0.1)"
                           width="80px"
@@ -1609,7 +1611,6 @@ const InternshipModal = () => {
                           </Text>
                         </View>
 
-                        {/* Job Details */}
                         <Flex direction="column" gap="0.5rem" flex="1">
                           <Heading level={4} fontSize="1.25rem" style={{ color: 'white' }}>
                             {internship.title}
@@ -1667,7 +1668,6 @@ const InternshipModal = () => {
                           </Flex>
                         </Flex>
 
-                        {/* See Details Button */}
                         <Button
                           variation="primary"
                           size="large"
@@ -1703,7 +1703,6 @@ const InternshipModal = () => {
                   ))}
                 </Flex>
 
-                {/* Pagination Controls */}
                 {totalPages > 1 && (
                   <Card 
                     borderRadius="12px" 
@@ -1733,9 +1732,7 @@ const InternshipModal = () => {
                         Previous
                       </Button>
                       
-                      {/* Page numbers */}
                       <Flex gap="0.25rem">
-                        {/* Always show first page */}
                         <Button
                           onClick={() => handlePageChange(1)}
                           size="small"
@@ -1752,12 +1749,10 @@ const InternshipModal = () => {
                           1
                         </Button>
                         
-                        {/* Show dots if there's a gap */}
                         {currentPage > 3 && (
                           <Text color="rgba(255,255,255,0.5)" style={{ padding: '0.5rem' }}>...</Text>
                         )}
                         
-                        {/* Show pages around current page */}
                         {Array.from({ length: totalPages }, (_, i) => i + 1)
                           .filter(page => page > 1 && page < totalPages && Math.abs(page - currentPage) <= 1)
                           .map(page => (
@@ -1779,12 +1774,10 @@ const InternshipModal = () => {
                             </Button>
                           ))}
                         
-                        {/* Show dots if there's a gap */}
                         {currentPage < totalPages - 2 && (
                           <Text color="rgba(255,255,255,0.5)" style={{ padding: '0.5rem' }}>...</Text>
                         )}
                         
-                        {/* Always show last page if more than 1 page */}
                         {totalPages > 1 && (
                           <Button
                             onClick={() => handlePageChange(totalPages)}
@@ -1823,7 +1816,6 @@ const InternshipModal = () => {
                   </Card>
                 )}
 
-                {/* Empty State */}
                 {sortedInternships.length === 0 && (
                   <Card 
                     borderRadius="12px" 
@@ -1845,7 +1837,6 @@ const InternshipModal = () => {
               </>
             )}
 
-            {/* Initial State - Before any search */}
             {!hasSearched && !loading && !error && (
               <Card 
                 borderRadius="12px" 
@@ -1884,7 +1875,6 @@ const InternshipModal = () => {
           }
         }
         
-        /* Style text inputs */
         input[type="text"], 
         input[type="number"], 
         input[type="search"] {
@@ -1896,7 +1886,6 @@ const InternshipModal = () => {
           color: rgba(255, 255, 255, 0.5) !important;
         }
         
-        /* Style select dropdowns with grey background */
         select {
           color: white !important;
           background-color: rgba(255,255,255,0.1) !important;
@@ -1915,17 +1904,14 @@ const InternshipModal = () => {
           color: white !important;
         }
         
-        /* Checkbox styling */
         input[type="checkbox"] {
           margin-right: 0.5rem;
         }
         
-        /* Label text color in checkbox lists */
         .amplify-checkboxfield__label {
           color: white !important;
         }
         
-        /* Scrollbar styling for checkbox lists */
         .amplify-card::-webkit-scrollbar {
           width: 8px;
         }
@@ -1944,7 +1930,6 @@ const InternshipModal = () => {
           background: rgba(102, 126, 234, 0.5);
         }
         
-        /* Remove default Amplify UI styles that conflict */
         .amplify-textfield__input,
         .amplify-selectfield__select {
           background-color: transparent !important;
@@ -1956,7 +1941,6 @@ const InternshipModal = () => {
           background-color: transparent !important;
         }
         
-        /* Ensure dropdown arrow is visible */
         select {
           background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.5)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
           background-repeat: no-repeat;

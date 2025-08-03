@@ -361,6 +361,9 @@ const CvAssistance = () => {
       
       console.log('File uploaded to:', s3Uri);
       showNotification(`${fileName} uploaded successfully. Analysing...`, 'info');
+
+      // Save the S3 URI to localStorage for use in job compatibility checks
+      localStorage.setItem(`cv_latest_s3uri_${currentUserId}`, s3Uri);
       
       // Wait a moment to ensure S3 consistency
       await new Promise(resolve => setTimeout(resolve, 1000));

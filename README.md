@@ -450,3 +450,109 @@ Notes
 The API endpoint cv_job_compatibility needs to be configured in AWS for the feature to function
 The compatibility analysis appears within the existing job details modal rather than as a separate popup
 All styling follows the established design pattern from the CV Assistance page for consistency
+
+03/08/2025
+No, I missed a few things. Here's the complete changelog:
+
+# Changelog - Internship Listings & CV Compatibility Feature
+
+## Version 1.0.0 - CV Job Compatibility Integration
+
+### Added
+- **CV Compatibility Check Feature**: New functionality allowing users to check their CV compatibility against job listings
+  - Integrated with existing ChatGPT analysis Lambda function
+  - Real-time compatibility scoring (0-100)
+  - Detailed analysis breakdown including skills alignment, experience relevance, and recommendations
+  - Custom prompt system for thorough UK-focused CV analysis
+
+### Modified
+
+#### Internship Listings Page
+- **Modal Layout Enhancement**: Implemented side-by-side layout for job details and CV compatibility analysis
+  - Modal expands from 800px to 1400px when compatibility check is activated
+  - Smooth transition animation for better user experience
+  - Job details remain on left, compatibility analysis appears on right
+  
+- **Button Repositioning**: 
+  - Moved action buttons (Apply Now, Check CV Compatibility) below the job title
+  - Centred title and company name at top of modal
+  - Removed redundant Close button from modal centre
+  - Adjusted X button position in close button for better alignment
+
+- **Compatibility Display**: 
+  - Added colour-coded sections for different analysis components:
+    - Green for key matches
+    - Red for areas for development
+    - Purple for recommendations
+    - Blue for analysis summary
+  - Progress bar visualisation for compatibility score
+  - Removed emoji icons from compatibility analysis
+  - Added hover effects on analysis cards
+
+#### Lambda Function Updates
+- **Environment Variable Support**: Modified Lambda function to accept custom prompts via environment variables
+  - Removed hardcoded CV analysis prompt
+  - Added support for runtime prompt override via `systemPrompt` parameter
+  - Maintains backward compatibility with existing implementations
+  - Added `CHATGPT_SYSTEM_PROMPT` environment variable requirement
+
+- **Terraform Configuration**: Updated to include new environment variables
+  - Added prompt configuration in infrastructure as code
+  - Maintained existing DynamoDB and S3 integrations
+
+#### API Integration
+- **Endpoint Configuration**: 
+  - Updated to use existing `chatgpt_analysis` endpoint instead of creating new endpoint
+  - Fixed endpoint path construction to include API name suffix
+  - Added proper S3 URI handling for CV retrieval
+  - Modified request body structure to match Lambda expectations
+
+- **Compatibility Analysis Prompt**: Implemented comprehensive UK-specific prompt including:
+  - Skills alignment analysis
+  - Experience relevance assessment
+  - Qualifications matching
+  - Cultural fit indicators
+  - Entry-level considerations for internships
+  - British English spelling requirements
+
+#### CV Upload Process
+- **S3 URI Storage**: Added localStorage save for S3 URI when CV is uploaded
+  - Enables cross-page CV reference for compatibility checks
+  - Stores using user-specific key pattern: `cv_latest_s3uri_${currentUserId}`
+
+### Technical Improvements
+- **Error Handling**: 
+  - Enhanced error messages for missing CV scenarios
+  - Added specific error for missing S3 URI
+  - Improved authentication error handling
+  
+- **State Management**: 
+  - Added `showCompatibility` state for UI control
+  - Implemented loading states during analysis
+  - Proper cleanup of compatibility data on modal close
+
+- **JSON Response Parsing**: 
+  - Updated to handle new structured JSON format from ChatGPT
+  - Added try-catch for JSON parsing with fallback values
+  - Property name conversion from snake_case to camelCase where needed
+
+### Bug Fixes
+- Fixed "CV file location not found" error by implementing S3 URI storage
+- Resolved CORS policy blocking issues with correct API endpoint construction
+- Fixed property name mismatches (camelCase to snake_case conversion)
+- Corrected `identityId` retrieval from auth session
+- Fixed modal close button X positioning
+
+### UI/UX Improvements
+- Consistent colour scheme across all components
+- Responsive design maintained for side-by-side layout
+- Loading indicators during CV analysis
+- Clear error messaging for better user guidance
+- Smooth animations and transitions
+
+### Dependencies
+- No new dependencies added
+- Utilises existing AWS Amplify storage and authentication services
+- Leverages current ChatGPT analysis infrastructure
+
+This update provides a seamless integration between CV analysis and job listings, allowing users to make more informed decisions about which positions to apply for based on AI-powered compatibility assessments, all whilst maintaining British English standards throughout the application.

@@ -170,6 +170,16 @@ exports.handler = async (event) => {
       // Parse the request body
       const body = JSON.parse(event.body || '{}');
       
+      /* Request body can now include:
+       * - s3Uri: S3 URI of the file (e.g., "s3://bucket/key")
+       * - fileName: Name of the file
+       * - bucketName: S3 bucket name (optional if s3Uri provided)
+       * - s3Key: S3 object key (optional if s3Uri provided)
+       * - identityId: User's Cognito Identity ID (for legacy format)
+       * - systemPrompt: Custom system prompt to override the default (optional)
+       * - userPromptTemplate: Custom user prompt template (optional)
+       */
+      
       // Handle both old format (for backwards compatibility) and new S3 URI format
       let s3Key, bucketName, fileName;
       
@@ -281,14 +291,18 @@ exports.handler = async (event) => {
         };
       }
       
-      // Call ChatGPT API for CV analysis
-      const analysisResult = await analyzeCVWithChatGPT(apiKey, cvContent, fileName);
+      // Extract custom prompt from request body if provided
+      const customSystemPrompt = body.systemPrompt || null;
+      const customUserPromptTemplate = body.userPromptTemplate || null;
+      
+      // Call ChatGPT API for CV analysis with optional custom prompt
+      const analysisResult = await analyzeCVWithChatGPT(apiKey, cvContent, fileName, customSystemPrompt, customUserPromptTemplate);
 
       // ===== DEBUG LOGGING =====
       console.log('DynamoDB Debug Info:');
       console.log('- Table Name from env:', DYNAMODB_TABLE_NAME || 'NOT SET');
       console.log('- User ID:', userId || 'NOT FOUND');
-      console.log('- User ID (claims.sub):', claims.sub || 'NOT FOUND');
+      console.log('- User ID (claims.sub):', claims?.sub || 'NOT FOUND');
       console.log('- User Email:', claims?.email || 'NOT FOUND');
       console.log('- Claims object:', JSON.stringify(claims, null, 2));
       // ===== END DEBUG =====
@@ -305,7 +319,7 @@ exports.handler = async (event) => {
           claims?.email || 'unknown',
           fileName,
           analysisResult, 
-          claims.sub
+          claims?.sub
         );
         console.log('DynamoDB storage result:', dynamoResult);
       } else {
@@ -357,43 +371,39 @@ exports.handler = async (event) => {
   };
 };
 
-// Function to call ChatGPT API for CV analysis (same as before)
-async function analyzeCVWithChatGPT(apiKey, cvContent, fileName) {
+// Function to call ChatGPT API for CV analysis with configurable prompt
+async function analyzeCVWithChatGPT(apiKey, cvContent, fileName, customSystemPrompt = null, customUserPromptTemplate = null) {
+  // Get the system prompt from environment variable
+  const systemPrompt = customSystemPrompt || process.env.CHATGPT_SYSTEM_PROMPT;
+  
+  // Check if system prompt is available
+  if (!systemPrompt) {
+    throw new Error('No system prompt provided. Please set CHATGPT_SYSTEM_PROMPT environment variable or provide systemPrompt in request body.');
+  }
+  
+  // Get user prompt template from environment variable
+  const userPromptTemplate = customUserPromptTemplate || process.env.CHATGPT_USER_PROMPT_TEMPLATE || `Please analyse this CV:\n\nFilename: {fileName}\n\nContent:\n{cvContent}`;
+  
+  // Replace placeholders in user prompt
+  const userPrompt = userPromptTemplate
+    .replace('{fileName}', fileName)
+    .replace('{cvContent}', cvContent);
+  
   // Prepare the request payload with CV analysis prompt
   const data = JSON.stringify({
-    model: "gpt-4o-mini",
+    model: process.env.CHATGPT_MODEL || "gpt-4o-mini",
     messages: [
       {
         role: "system",
-        content: `You are an expert CV/Resume analyst and career adviser based in the UK. Analyse the provided CV content and provide specific, actionable feedback using British English spelling and grammar throughout your response.
-
-        Focus on:
-        1. Structure and formatting
-        2. Content quality and impact
-        3. Keywords and ATS (Applicant Tracking System) optimisation
-        4. Overall effectiveness for UK job market
-
-        IMPORTANT: Use British English spelling (e.g., organisation not organization, optimise not optimize, analyse not analyze, colour not color, centre not center, programme not program, specialise not specialize, etc.)
-
-        Provide your response in EXACTLY this format:
-
-        STRUCTURE: [2-3 sentences about the CV's organisation, layout, sections, and visual hierarchy. Consider UK CV conventions.]
-
-        CONTENT: [2-3 sentences about work experience descriptions, achievements, quantifiable results, and skills presentation. Reference UK job market expectations.]
-
-        KEYWORDS: [2-3 sentences about industry-relevant keywords, ATS optimisation, missing key terms, and technical skills. Consider UK terminology and spellings.]
-
-        SCORE: [A number from 0-100 representing overall CV quality]
-
-        Be specific and constructive in your feedback. Reference actual content from the CV when possible. Ensure all feedback uses British spelling and terminology appropriate for the UK job market.`
+        content: systemPrompt
       },
       {
         role: "user",
-        content: `Please analyse this CV:\n\nFilename: ${fileName}\n\nContent:\n${cvContent}`
+        content: userPrompt
       }
     ],
-    temperature: 0.3,
-    max_tokens: 1000
+    temperature: parseFloat(process.env.CHATGPT_TEMPERATURE || "0.3"),
+    max_tokens: parseInt(process.env.CHATGPT_MAX_TOKENS || "1000")
   });
 
   // Options for the HTTPS request
