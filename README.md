@@ -556,3 +556,43 @@ No, I missed a few things. Here's the complete changelog:
 - Leverages current ChatGPT analysis infrastructure
 
 This update provides a seamless integration between CV analysis and job listings, allowing users to make more informed decisions about which positions to apply for based on AI-powered compatibility assessments, all whilst maintaining British English standards throughout the application.
+
+
+09/08/2025
+Fixed Lambda Syntax Error ✅
+
+Lambda was broken due to syntax error
+Now fully operational
+
+
+Switched from Mock Data to Real APIs ✅
+
+Reed API: Working and returning real internship data
+Adzuna API: Fixed by removing problematic content_type parameter
+
+
+Implemented Secrets Manager Integration ✅
+
+Lambda now fetches API credentials from AWS Secrets Manager
+API keys are properly hidden/redacted in logs
+
+
+Key Issues Resolved:
+
+Fixed empty search query bug (was causing +internship)
+Identified that high salary ranges (£100k+) return few/no internships
+Added better error handling to diagnose API issues
+
+
+
+Current Status:
+
+Both APIs are working and returning real job data
+Security is improved with proper secret management
+Ready for production use
+
+Recommendations:
+
+Use realistic salary ranges (£15k-£35k for internships)
+Add IAM policy attachments for Secrets Manager access (provided in terraform code)
+Consider implementing rate limiting/caching for production
