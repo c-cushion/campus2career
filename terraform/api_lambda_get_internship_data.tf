@@ -25,6 +25,9 @@ module "get_internship_data_api" {
   environment_variables = {
     S3_BUCKET_NAME = aws_s3_bucket.user_files.id
 
+    REED_API_ENDPOINT   = "https://www.reed.co.uk/api/1.0"
+    ADZUNA_API_ENDPOINT = "https://api.adzuna.com/v1/api"
+
     # API Enable/Disable flags - Only Reed and Adzuna
     REED_API_ENABLED   = var.reed_api_enabled
     ADZUNA_API_ENABLED = var.adzuna_api_enabled
@@ -36,7 +39,7 @@ module "get_internship_data_api" {
     # API Credentials - Only Reed and Adzuna
     REED_API_KEY   = module.reed_api_secret.secret_name
     ADZUNA_API_KEY = module.adzuna_api_secret.secret_name
-    ADZUNA_APP_ID  = var.adzuna_app_id
+
     
     NODE_ENV = var.node_env
   }
@@ -94,5 +97,26 @@ resource "aws_iam_role_policy_attachment" "get_internship_data_s3" {
   depends_on = [
     module.get_internship_data_api,
     aws_iam_policy.get_internship_data_s3
+  ]
+}
+
+resource "aws_iam_role_policy_attachment" "get_internship_data_reed_secret" {
+  role       = module.get_internship_data_api.lambda_role_name
+  policy_arn = module.reed_api_secret.access_policy_arn
+  
+  depends_on = [
+    module.get_internship_data_api,
+    module.reed_api_secret
+  ]
+}
+
+# Attach Adzuna secret access policy to Lambda
+resource "aws_iam_role_policy_attachment" "get_internship_data_adzuna_secret" {
+  role       = module.get_internship_data_api.lambda_role_name
+  policy_arn = module.adzuna_api_secret.access_policy_arn
+  
+  depends_on = [
+    module.get_internship_data_api,
+    module.adzuna_api_secret
   ]
 }
