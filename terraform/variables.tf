@@ -30,7 +30,7 @@ variable "reed_api_enabled" {
 variable "reed_api_use_mock" {
   description = "Use mock data for Reed API"
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "adzuna_api_enabled" {
@@ -42,7 +42,7 @@ variable "adzuna_api_enabled" {
 variable "adzuna_api_use_mock" {
   description = "Use mock data for Adzuna API"
   type        = bool
-  default     = true
+  default     = false
 }
 
 # API Credentials (sensitive) - Only Reed and Adzuna

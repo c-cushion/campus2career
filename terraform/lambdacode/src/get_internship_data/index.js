@@ -1,29 +1,93 @@
 // lambdacode/src/get_internship_data/index.js - Get internship data from Reed and Adzuna
 
 const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
 
 // Initialize S3 client
 const s3Client = new S3Client({});
 
+// Initialize Secrets Manager client
+const secretsClient = new SecretsManagerClient({});
+
 // Get configuration from environment variables
 const S3_BUCKET_NAME = process.env.S3_BUCKET_NAME;
 
-// Individual API configuration - only Reed and Adzuna
-const getApiConfig = () => ({
-    reed: {
-        enabled: process.env.REED_API_ENABLED !== 'false',
-        useMock: process.env.REED_API_USE_MOCK === 'true',
-        apiKey: process.env.REED_API_KEY,
-        endpoint: process.env.REED_API_ENDPOINT
-    },
-    adzuna: {
-        enabled: process.env.ADZUNA_API_ENABLED !== 'false',
-        useMock: process.env.ADZUNA_API_USE_MOCK === 'true',
-        apiKey: process.env.ADZUNA_API_KEY,
-        appId: process.env.ADZUNA_APP_ID,
-        endpoint: process.env.ADZUNA_API_ENDPOINT
+// Cache for secrets to avoid multiple API calls
+let secretsCache = {};
+
+// Helper function to get secret value from Secrets Manager
+async function getSecretValue(secretName) {
+    // Check cache first
+    if (secretsCache[secretName]) {
+        return secretsCache[secretName];
     }
-});
+    
+    try {
+        console.log(`Fetching secret: ${secretName}`);
+        
+        const command = new GetSecretValueCommand({
+            SecretId: secretName
+        });
+        
+        const response = await secretsClient.send(command);
+        
+        // Parse the secret string (it's stored as JSON)
+        const secret = JSON.parse(response.SecretString);
+        
+        // Cache the result
+        secretsCache[secretName] = secret;
+        
+        console.log(`Successfully retrieved secret: ${secretName}`);
+        return secret;
+    } catch (error) {
+        console.error(`Error retrieving secret ${secretName}:`, error);
+        throw new Error(`Failed to retrieve secret: ${secretName}`);
+    }
+}
+
+// Individual API configuration - only Reed and Adzuna
+const getApiConfig = async () => {
+    // Get the actual secret values if not using mock
+    let reedApiKey = null;
+    let adzunaApiKey = null;
+    let adzunaAppId = null;
+    
+    const reedUseMock = process.env.REED_API_USE_MOCK === 'true';
+    const adzunaUseMock = process.env.ADZUNA_API_USE_MOCK === 'true';
+    
+    try {
+        // Only fetch secrets if not using mock data
+        if (!reedUseMock && process.env.REED_API_KEY) {
+            const reedSecret = await getSecretValue(process.env.REED_API_KEY);
+            reedApiKey = reedSecret.api_key;
+        }
+        
+        if (!adzunaUseMock && process.env.ADZUNA_API_KEY) {
+            const adzunaSecret = await getSecretValue(process.env.ADZUNA_API_KEY);
+            adzunaApiKey = adzunaSecret['application-key'];
+            adzunaAppId = adzunaSecret['application-id'];
+        }
+    } catch (error) {
+        console.error('Error fetching secrets:', error);
+        throw error;
+    }
+    
+    return {
+        reed: {
+            enabled: process.env.REED_API_ENABLED !== 'false',
+            useMock: reedUseMock,
+            apiKey: reedApiKey,
+            endpoint: process.env.REED_API_ENDPOINT || 'https://www.reed.co.uk/api/1.0'
+        },
+        adzuna: {
+            enabled: process.env.ADZUNA_API_ENABLED !== 'false',
+            useMock: adzunaUseMock,
+            apiKey: adzunaApiKey,
+            appId: adzunaAppId,
+            endpoint: process.env.ADZUNA_API_ENDPOINT || 'https://api.adzuna.com/v1/api'
+        }
+    };
+};
 
 exports.handler = async (event) => {
     console.log('Get Internship Data - Event:', JSON.stringify(event, null, 2));
@@ -101,8 +165,8 @@ exports.handler = async (event) => {
             employment_type
         };
         
-        // Get API configuration
-        const apiConfig = getApiConfig();
+        // Get API configuration - now await this
+        const apiConfig = await getApiConfig();
         
         // Override config if specific sources requested
         if (sources.length > 0 && !sources.includes('all')) {
@@ -267,7 +331,17 @@ async function makeHttpRequest(url, options = {}) {
         });
         
         if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            // Try to get error details from response
+            let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+            try {
+                const errorBody = await response.text();
+                if (errorBody) {
+                    errorMessage += ` - ${errorBody}`;
+                }
+            } catch (e) {
+                // Ignore if we can't read the body
+            }
+            throw new Error(errorMessage);
         }
         
         return await response.json();
@@ -310,8 +384,18 @@ async function fetchReedData(config, filters) {
         return filteredResults.map(transformReedJob);
     } else {
         console.log('Fetching Reed data from real API');
+        
+        if (!config.apiKey) {
+            throw new Error('Reed API key not available');
+        }
+        
+        // Build keywords - avoid empty spaces
+        const keywords = filters.searchQuery ? 
+            `${filters.searchQuery} internship` : 
+            'internship';
+        
         const params = new URLSearchParams({
-            keywords: `${filters.searchQuery} internship`,
+            keywords: keywords,
             resultsToTake: Math.min(filters.limit, 100)
         });
         
@@ -321,9 +405,13 @@ async function fetchReedData(config, filters) {
         
         const url = `${config.endpoint}/search?${params.toString()}`;
         const auth = Buffer.from(config.apiKey + ':').toString('base64');
+        
+        console.log('Making Reed API request to:', url);
+        
         const data = await makeHttpRequest(url, { 
             headers: { 'Authorization': `Basic ${auth}` }
         });
+        
         return data.results.map(transformReedJob);
     }
 }
@@ -357,21 +445,40 @@ async function fetchAdzunaData(config, filters) {
         return filteredResults.map(transformAdzunaJob);
     } else {
         console.log('Fetching Adzuna data from real API');
+        
+        if (!config.apiKey || !config.appId) {
+            throw new Error('Adzuna API credentials not available');
+        }
+        
+        // Build what parameter - avoid empty spaces
+        const what = filters.searchQuery ? 
+            `${filters.searchQuery} internship` : 
+            'internship';
+        
         const params = new URLSearchParams({
             app_id: config.appId,
             app_key: config.apiKey,
-            what: `${filters.searchQuery} internship`,
-            results_per_page: Math.min(filters.limit, 100),
-            content_type: 'application/json'
+            what: what,
+            results_per_page: Math.min(filters.limit, 100)
         });
         
         if (filters.location) params.append('where', filters.location);
+        // Re-enable salary filters for Adzuna
         if (filters.salary_min) params.append('salary_min', filters.salary_min);
         if (filters.salary_max) params.append('salary_max', filters.salary_max);
         
         const url = `${config.endpoint}/jobs/gb/search/1?${params.toString()}`;
-        const data = await makeHttpRequest(url);
-        return data.results.map(transformAdzunaJob);
+        
+        console.log('Making Adzuna API request to:', url.replace(config.apiKey, 'REDACTED'));
+        
+        try {
+            const data = await makeHttpRequest(url);
+            return data.results.map(transformAdzunaJob);
+        } catch (error) {
+            console.error('Adzuna API error:', error.message);
+            // Log the response body if available for debugging
+            throw error;
+        }
     }
 }
 
