@@ -1,0 +1,12 @@
+{
+  "name": "adzuna-job-fetcher-lambda",
+  "version": "1.0.0",
+  "description": "Lambda function to fetch and scrape job details from Adzuna",
+  "main": "index.js",
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "^3.370.0",
+    "axios": "^1.6.0",
+    "cheerio": "^1.0.0-rc.12",
+    "puppeteer-core": "^21.0.0"
+  }
+}
