@@ -1,0 +1,9 @@
+{
+  "name": "job-details-controller-lambda",
+  "version": "1.0.0",
+  "description": "Lambda function to orchestrate job detail fetching",
+  "main": "index.js",
+  "dependencies": {
+    "@aws-sdk/client-lambda": "^3.865.0"
+  }
+}
