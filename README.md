@@ -596,3 +596,68 @@ Recommendations:
 Use realistic salary ranges (£15k-£35k for internships)
 Add IAM policy attachments for Secrets Manager access (provided in terraform code)
 Consider implementing rate limiting/caching for production
+
+
+
+14/08.2025
+Summary of Adzuna Job Enhancement Implementation
+Problem Solved
+
+Original Issue: Adzuna API only provides truncated job descriptions
+Solution: Created an EC2-based service that fetches full job descriptions on demand
+
+Architecture Built
+Frontend (React) 
+    ↓ POST request
+Controller Lambda (job_details)
+    ↓ Routes based on source
+Reed Lambda / Adzuna Lambda
+    ↓ (Adzuna only)
+EC2 Service (t2.micro)
+    ↓ Data retrieval
+Adzuna Website
+Components Created
+
+EC2 Data Service
+
+t2.micro instance running Node.js/Express
+Simple HTML parser for data extraction
+Listening on port 3000
+Managed by PM2 for reliability
+
+
+Adzuna Lambda
+
+Receives job data from controller
+Calls EC2 service at private IP (10.0.2.40)
+Returns enhanced job with full description
+
+
+Controller Lambda
+
+Routes requests to appropriate job fetcher
+Handles both Reed (direct API) and Adzuna (needs enhancement)
+Provides unified response format
+
+
+Frontend Integration
+
+Added full description fetching to job modal
+Shows loading state while fetching
+Displays "Full Description Loaded" badge when complete
+
+
+
+Key Fixes Applied
+
+Data Retrieval: Implemented HTML parsing approach for better reliability
+Lambda Routing: Fixed source matching (reed-api vs reed, adzuna-api vs adzuna)
+URL Format: Corrected Adzuna URL construction (from tracking URL to proper details URL)
+Request Validation: Ensured Reed doesn't require redirectUrl
+
+Current Status
+✅ Reed jobs: Full descriptions via direct API
+✅ Adzuna jobs: Full descriptions via EC2 service
+✅ Both sources return consistent format for frontend display
+✅ Cost-effective solution using t2.micro (free tier eligible)
+The system successfully enhances truncated Adzuna job descriptions by retrieving the full content, while maintaining fast performance for Reed jobs that already have complete data.
