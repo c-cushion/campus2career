@@ -442,7 +442,16 @@ async function fetchAdzunaData(config, filters) {
         
         filteredResults = filteredResults.slice(0, Math.min(filters.limit, 100));
         
-        return filteredResults.map(transformAdzunaJob);
+        const transformedJobs = filteredResults.map(transformAdzunaJob);
+        
+        // Log Adzuna redirect URLs
+        console.log('=== ADZUNA REDIRECT URLs (MOCK) ===');
+        transformedJobs.forEach((job, index) => {
+            console.log(`Adzuna Job ${index + 1}: ${job.apply_url || 'No URL'}`);
+        });
+        console.log('=== END ADZUNA URLs ===');
+        
+        return transformedJobs;
     } else {
         console.log('Fetching Adzuna data from real API');
         
@@ -473,7 +482,17 @@ async function fetchAdzunaData(config, filters) {
         
         try {
             const data = await makeHttpRequest(url);
-            return data.results.map(transformAdzunaJob);
+            const transformedJobs = data.results.map(transformAdzunaJob);
+            
+            // Log Adzuna redirect URLs
+            console.log('=== ADZUNA REDIRECT URLs (REAL API) ===');
+            transformedJobs.forEach((job, index) => {
+                console.log(`Adzuna Job ${index + 1}: ${job.apply_url || 'No URL'}`);
+            });
+            console.log(`Total Adzuna jobs found: ${transformedJobs.length}`);
+            console.log('=== END ADZUNA URLs ===');
+            
+            return transformedJobs;
         } catch (error) {
             console.error('Adzuna API error:', error.message);
             // Log the response body if available for debugging

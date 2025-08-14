@@ -1,12 +1,7 @@
 {
-  "name": "adzuna-job-fetcher-lambda",
+  "name": "ec2-scraper-test",
   "version": "1.0.0",
-  "description": "Lambda function to fetch and scrape job details from Adzuna",
+  "description": "Test Lambda for EC2 scraper connectivity",
   "main": "index.js",
-  "dependencies": {
-    "@aws-sdk/client-secrets-manager": "^3.370.0",
-    "axios": "^1.6.0",
-    "cheerio": "^1.0.0-rc.12",
-    "puppeteer-core": "^21.0.0"
-  }
+  "dependencies": {}
 }
