@@ -1,4 +1,3 @@
-// job_details_controller/index.js
 const { LambdaClient, InvokeCommand } = require('@aws-sdk/client-lambda');
 
 const lambdaClient = new LambdaClient({});
@@ -15,7 +14,7 @@ exports.handler = async (event) => {
     try {
         // Parse the request body from frontend
         const body = JSON.parse(event.body);
-        const { jobId, source } = body;
+        const { jobId, source, redirectUrl, job } = body;  // Also extract 'job'
         
         if (!jobId || !source) {
             return {
@@ -28,22 +27,52 @@ exports.handler = async (event) => {
             };
         }
         
+        // Validate Adzuna-specific requirements
+        if (source === 'adzuna' && !redirectUrl) {
+            return {
+                statusCode: 400,
+                headers,
+                body: JSON.stringify({
+                    success: false,
+                    error: 'Missing redirectUrl for Adzuna job'
+                })
+            };
+        }
+        
+        // Validate Adzuna job object
+        if (source === 'adzuna' && !job) {
+            return {
+                statusCode: 400,
+                headers,
+                body: JSON.stringify({
+                    success: false,
+                    error: 'Missing job object for Adzuna'
+                })
+            };
+        }
+        
         // Determine which lambda to call
-        const lambdaName = source === 'reed' 
+        const lambdaName = source === 'reed-api' 
             ? process.env.REED_LAMBDA_NAME 
             : process.env.ADZUNA_LAMBDA_NAME;
         
         console.log(`Invoking ${lambdaName} for job ${jobId}`);
         
-        // Invoke the appropriate fetcher lambda
+        // Prepare payload based on source
+        const payload = source === 'reed-api' 
+            ? { jobId: jobId }
+            : { 
+                redirectUrl: redirectUrl,
+                job: job  // Pass the job object to Adzuna Lambda
+              };
+        
+        console.log(`Payload for ${source}:`, JSON.stringify(payload, null, 2));
+        
+        // Invoke the appropriate lambda
         const invokeParams = {
             FunctionName: lambdaName,
             InvocationType: 'RequestResponse',
-            Payload: JSON.stringify({
-                jobId: jobId,
-                // Pass any other needed data
-                originalUrl: body.redirectUrl // for Adzuna
-            })
+            Payload: JSON.stringify(payload)
         };
         
         const invokeCommand = new InvokeCommand(invokeParams);
@@ -52,22 +81,24 @@ exports.handler = async (event) => {
         // Parse the response from the fetcher lambda
         const responsePayload = JSON.parse(new TextDecoder().decode(response.Payload));
         
+        console.log(`Response from ${lambdaName}:`, JSON.stringify(responsePayload, null, 2));
+        
+        // The fetcher lambdas already return a properly formatted response
         if (responsePayload.statusCode !== 200) {
-            throw new Error(responsePayload.body || 'Failed to fetch job details');
+            const errorBody = JSON.parse(responsePayload.body);
+            throw new Error(errorBody.error || 'Failed to fetch job details');
         }
         
-        const jobDetails = JSON.parse(responsePayload.body);
+        // Parse the successful response body
+        const jobData = JSON.parse(responsePayload.body);
         
-        // Now you have the full job details, you can:
-        // 1. Return them to frontend, or
-        // 2. Call ChatGPT lambda here if needed
-        
+        // Return the job details to frontend
         return {
             statusCode: 200,
             headers,
             body: JSON.stringify({
                 success: true,
-                job: jobDetails
+                job: jobData.job
             })
         };
         

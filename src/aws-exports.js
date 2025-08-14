@@ -77,6 +77,13 @@ const awsConfig = {
       "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_GET_INTERNSHIP_DATA'),
       "region": getEnvVar('REACT_APP_AWS_REGION'),
       "authorizationType": "AMAZON_COGNITO_USER_POOLS"
+    },
+
+     {
+      "name": "job_details",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_JOB_DETAILS'),
+      "region": getEnvVar('REACT_APP_AWS_REGION'),
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"
     }
   ],
   "aws_user_files_s3_bucket": getEnvVar('REACT_APP_S3_BUCKET'),

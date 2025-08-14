@@ -1,154 +1,81 @@
-// adzuna_job_fetcher/index.js
-const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
-const axios = require('axios');
-const chromium = require('chrome-aws-lambda');
-const puppeteer = require('puppeteer-core');
-
-const secretsClient = new SecretsManagerClient({});
-let secretsCache = {};
-
-async function getSecretValue(secretName) {
-    if (secretsCache[secretName]) {
-        return secretsCache[secretName];
-    }
-    
-    const command = new GetSecretValueCommand({ SecretId: secretName });
-    const response = await secretsClient.send(command);
-    const secret = JSON.parse(response.SecretString);
-    secretsCache[secretName] = secret;
-    return secret;
-}
-
-async function scrapeFullDescription(redirectUrl) {
-    let browser = null;
-    
-    try {
-        browser = await puppeteer.launch({
-            args: chromium.args,
-            defaultViewport: chromium.defaultViewport,
-            executablePath: await chromium.executablePath,
-            headless: chromium.headless
-        });
-        
-        const page = await browser.newPage();
-        await page.goto(redirectUrl, { waitUntil: 'networkidle2', timeout: 30000 });
-        
-        // Wait for redirect
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        
-        const currentUrl = page.url();
-        console.log(`Navigated to: ${currentUrl}`);
-        
-        // Extract full description
-        const fullDescription = await page.evaluate(() => {
-            const selectors = [
-                '.job-description',
-                '.jobDescription',
-                '[data-test="job-description"]',
-                '#jobDescriptionText',
-                '.description',
-                'article'
-            ];
-            
-            for (const selector of selectors) {
-                const element = document.querySelector(selector);
-                if (element && element.textContent.trim().length > 200) {
-                    return element.textContent.trim();
-                }
-            }
-            
-            // Fallback to body text
-            return document.body.innerText;
-        });
-        
-        return fullDescription;
-        
-    } finally {
-        if (browser) {
-            await browser.close();
-        }
-    }
-}
+const http = require('http');
 
 exports.handler = async (event) => {
     console.log('Adzuna Job Fetcher - Event:', JSON.stringify(event, null, 2));
     
     try {
-        // Extract jobId and redirectUrl from event
-        const { jobId, originalUrl } = event;
+        // Extract redirectUrl and job from the event
+        const { redirectUrl, job } = event;
         
-        if (!jobId) {
+        if (!redirectUrl) {
             return {
                 statusCode: 400,
                 body: JSON.stringify({
                     success: false,
-                    error: 'Missing jobId'
+                    error: 'Missing redirect URL'
                 })
             };
         }
         
-        // Remove 'adzuna_' prefix if present
-        const actualJobId = jobId.replace('adzuna_', '');
-        
-        // Get Adzuna API credentials
-        const adzunaSecret = await getSecretValue(process.env.ADZUNA_API_KEY);
-        const appId = adzunaSecret['application-id'];
-        const apiKey = adzunaSecret['application-key'];
-        
-        // First, get job from Adzuna API
-        const url = `${process.env.ADZUNA_API_ENDPOINT}/jobs/gb/search/1?app_id=${appId}&app_key=${apiKey}&what=id:${actualJobId}`;
-        
-        console.log(`Fetching job ${actualJobId} from Adzuna API`);
-        
-        const response = await axios.get(url);
-        
-        if (!response.data.results || response.data.results.length === 0) {
-            throw new Error('Job not found');
+        // Get EC2 scraper URL from environment variables
+        const scraperHost = process.env.SCRAPER_EC2_IP;
+        if (!scraperHost) {
+            throw new Error('SCRAPER_EC2_IP not configured');
         }
         
-        const job = response.data.results[0];
+        const scraperPort = process.env.SCRAPER_EC2_PORT || '3000';
+        const scraperUrl = `http://${scraperHost}:${scraperPort}/scrape-adzuna`;
         
-        // Try to get full description if truncated
-        let fullDescription = job.description;
+        console.log(`Calling scraper at: ${scraperUrl}`);
         
-        if (job.description.endsWith('…') && job.redirect_url) {
-            console.log('Description truncated, scraping full version...');
-            try {
-                fullDescription = await scrapeFullDescription(job.redirect_url);
-                console.log(`Scraped ${fullDescription.length} chars (was ${job.description.length})`);
-            } catch (scrapeError) {
-                console.error('Scraping failed, using truncated:', scrapeError.message);
-            }
+        // Call EC2 scraper service - it only needs redirectUrl
+        const scrapeResult = await makeRequest(scraperUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                redirectUrl: redirectUrl
+            })
+        });
+        
+        console.log('Scrape result:', JSON.stringify(scrapeResult, null, 2));
+        
+        // Check if scraping was successful
+        if (!scrapeResult.success) {
+            throw new Error(scrapeResult.error || 'Scraping failed');
         }
         
-        // Transform to standard format
-        const transformedJob = {
-            jobId: `adzuna_${job.id}`,
-            title: job.title,
-            company: job.company.display_name,
-            location: job.location.display_name,
-            description: fullDescription,
-            fullDescription: fullDescription,
-            originalDescription: job.description,
-            descriptionEnhanced: fullDescription !== job.description,
-            salary: {
-                min: job.salary_min,
-                max: job.salary_max,
+        // Extract the scraped job data
+        const scrapedJob = scrapeResult.job;
+        
+        // Build enhanced job object combining original and scraped data
+        const enhancedJob = {
+            jobId: job?.id ? `adzuna_${job.id}` : 'unknown',
+            title: scrapedJob.title || job?.title || 'Unknown Title',
+            company: scrapedJob.company || job?.company?.display_name || 'Unknown Company',
+            location: job?.location?.display_name || job?.location || 'Unknown Location',
+            description: scrapedJob.description || job?.description || '',
+            fullDescription: scrapedJob.description || job?.description || '',
+            originalDescription: job?.description || '',
+            descriptionEnhanced: !!scrapedJob.description,
+            salary: job?.salary || {
+                min: job?.salary_min,
+                max: job?.salary_max,
                 currency: 'GBP'
             },
-            category: job.category?.label,
-            postedDate: job.created,
-            applyUrl: job.redirect_url,
             source: 'adzuna',
-            contractType: job.contract_type,
-            contractTime: job.contract_time
+            scrapedAt: new Date().toISOString(),
+            redirectUrl: redirectUrl,
+            applyUrl: redirectUrl
         };
         
+        // Return the enhanced job details
         return {
             statusCode: 200,
             body: JSON.stringify({
                 success: true,
-                job: transformedJob
+                job: enhancedJob
             })
         };
         
@@ -163,3 +90,51 @@ exports.handler = async (event) => {
         };
     }
 };
+
+function makeRequest(url, options = {}) {
+    return new Promise((resolve, reject) => {
+        const urlParts = new URL(url);
+        const reqOptions = {
+            hostname: urlParts.hostname,
+            port: urlParts.port,
+            path: urlParts.pathname,
+            method: options.method || 'GET',
+            headers: options.headers || {},
+            timeout: 30000 // 30 second timeout for scraping
+        };
+        
+        const req = http.request(reqOptions, (res) => {
+            let data = '';
+            res.on('data', chunk => data += chunk);
+            res.on('end', () => {
+                try {
+                    const parsed = JSON.parse(data);
+                    if (res.statusCode !== 200) {
+                        reject(new Error(parsed.error || `HTTP ${res.statusCode}: ${data}`));
+                    } else {
+                        resolve(parsed);
+                    }
+                } catch (e) {
+                    // If response is not JSON, return raw data
+                    if (res.statusCode !== 200) {
+                        reject(new Error(`HTTP ${res.statusCode}: ${data}`));
+                    } else {
+                        resolve(data);
+                    }
+                }
+            });
+        });
+        
+        req.on('error', reject);
+        req.on('timeout', () => {
+            req.destroy();
+            reject(new Error('Request timeout - EC2 scraper took too long'));
+        });
+        
+        if (options.body) {
+            req.write(options.body);
+        }
+        
+        req.end();
+    });
+}

@@ -1,10 +1,7 @@
 {
-  "name": "reed-job-fetcher-lambda",
+  "name": "adzuna-job-fetcher-lambda",
   "version": "1.0.0",
-  "description": "Lambda function to fetch job details from Reed API",
+  "description": "Lambda function to fetch and scrape job details from Adzuna",
   "main": "index.js",
-  "dependencies": {
-    "@aws-sdk/client-secrets-manager": "^3.864.0",
-    "axios": "^1.11.0"
-  }
+  "dependencies": {}
 }
