@@ -19,8 +19,10 @@ module "adzuna_job_fetcher" {
     ADZUNA_API_ENDPOINT = "https://api.adzuna.com/v1/api"
     ADZUNA_API_KEY      = module.adzuna_api_secret.secret_name
     NODE_ENV            = var.node_env
-    SCRAPER_EC2_IP      = "10.0.2.40"  
-    SCRAPER_EC2_PORT    = "3000"      
+    SCRAPER_EC2_IP      = module.ec2_scraper.private_ip
+    SCRAPER_EC2_PORT    = "3000"     
+
+ 
   }
 }
 
