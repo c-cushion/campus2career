@@ -700,3 +700,25 @@ Technical Notes
 All changes maintain existing functionality without breaking the authentication flow. The interface uses UK English throughout and preserves responsive design across all screen sizes.
 User Impact
 The registration process is now simpler with one less required field, and users have clearer information about which account details can be modified. The visual consistency and alignment across the profile page have been significantly improved.
+
+CHANGELOG - Saved Listings Feature Implementation
+State Management Additions
+Added six state variables for saved listings functionality: showSavedListings controls section visibility, showSaveNotification manages the save popup, savedListingTitle stores the notification text, currentUserId enables user-specific storage, savedListings maintains the saved items map, and compatMap preserves compatibility scores.
+Core Functionality
+Enhanced toggleSaveListing Function
+Now saves complete listing data including description, requirements, and metadata. Automatically displays the saved section on first save and triggers a 3-second notification. Uses localStorage with user-specific keys (saved_listings_[userId]) for data isolation.
+Data Persistence
+Implemented localStorage persistence that loads on component mount and synchronises across browser tabs via storage event listeners. Compatibility scores persist alongside saved listings.
+UI Components
+Search Bar Integration
+Added a toggle button beside the Search button showing "View Saved (X)" or "Hide Saved (X)" with item count. Uses green gradient styling when active, transparent green when inactive.
+Saved Listings Section
+New collapsible section between search bar and welcome message displaying full-size listing cards with complete functionality. Cards feature red removal buttons, preserved compatibility scores, green "SAVED" badges, and functional "See Details" buttons that open the standard modal.
+Save Notification
+Fixed-position popup appearing on save, displaying the listing title with green gradient styling and 3-second auto-dismiss animation.
+Layout Corrections
+Reorganised rendering order so the Welcome message always appears above Saved Listings. Standardised 2rem spacing between all sections. Section auto-hides when the last saved item is removed.
+Modal Integration
+Updated handleInternshipClick to accept saved listings by constructing complete listing objects with sensible defaults, ensuring full modal functionality including compatibility checking and description loading.
+Text Improvements
+Clarified toggle button text from "Show/Hide (X)" to "View Saved/Hide Saved (X)" for better user understanding.

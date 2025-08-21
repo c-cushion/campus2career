@@ -35,6 +35,10 @@ const InternshipListings = () => {
   const [loadingFullDescription, setLoadingFullDescription] = useState(false);
   const [fullDescriptionError, setFullDescriptionError] = useState(null);
 
+  const [showSaveNotification, setShowSaveNotification] = useState(false);
+  const [savedListingTitle, setSavedListingTitle] = useState('');
+  const [showSavedListings, setShowSavedListings] = useState(false);
+
   // Compatibility states
   const [showCompatibility, setShowCompatibility] = useState(false);
   const [compatibilityResult, setCompatibilityResult] = useState(null);
@@ -61,7 +65,12 @@ const InternshipListings = () => {
 
     const load = () => {
       try {
-        setSavedListings(JSON.parse(localStorage.getItem(getUserStorageKey('saved_listings')) || '{}'));
+        const saved = JSON.parse(localStorage.getItem(getUserStorageKey('saved_listings')) || '{}');
+        setSavedListings(saved);
+        // Auto-show saved listings if there are any
+        if (Object.keys(saved).length > 0) {
+          setShowSavedListings(true);
+        }
       } catch { setSavedListings({}); }
       try {
         setCompatMap(JSON.parse(localStorage.getItem(getUserStorageKey('compat_scores')) || '{}'));
@@ -115,8 +124,10 @@ const InternshipListings = () => {
     const key = getUserStorageKey('saved_listings');
     let map = {};
     try { map = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
+    
     if (map[listing.id]) {
       delete map[listing.id];
+      // Don't show notification for removal
     } else {
       map[listing.id] = {
         id: listing.id,
@@ -126,9 +137,25 @@ const InternshipListings = () => {
         locationType: listing.locationType,
         salary: listing.salary,
         apply_url: listing.apply_url,
+        postedDays: listing.postedDays,
+        industry: listing.industry,
+        jobType: listing.jobType,
+        source: listing.source,
+        description: listing.description,
+        requirements: listing.requirements,
+        raw: listing.raw,
         timestamp: Date.now()
       };
+      
+      // Show notification popup for saving
+      setSavedListingTitle(listing.title);
+      setShowSaveNotification(true);
+      setShowSavedListings(true);
+      setTimeout(() => {
+        setShowSaveNotification(false);
+      }, 3000);
     }
+    
     localStorage.setItem(key, JSON.stringify(map));
     setSavedListings(map);
     window.dispatchEvent(new Event('saved-listings-updated'));
@@ -1359,7 +1386,55 @@ Be specific, constructive, and honest in your assessment. Reference actual conte
                     >
                       Search
                     </button>
+                    
+                    {/* Saved Listings Toggle Button - Next to Search */}
+                    {Object.keys(savedListings).length > 0 && (
+                      <button
+                        onClick={() => setShowSavedListings(!showSavedListings)}
+                        style={{
+                          background: showSavedListings 
+                            ? 'linear-gradient(135deg, #2ECC71 0%, #27AE60 100%)' 
+                            : 'rgba(46, 204, 113, 0.2)',
+                          border: '1px solid rgba(46, 204, 113, 0.4)',
+                          color: 'white',
+                          borderRadius: '8px',
+                          padding: '0 1.5rem',
+                          fontSize: '1rem',
+                          fontWeight: '600',
+                          height: '48px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.5rem',
+                          cursor: 'pointer',
+                          transition: 'all 0.3s',
+                          whiteSpace: 'nowrap',
+                          boxShadow: showSavedListings ? '0 4px 15px rgba(46, 204, 113, 0.3)' : 'none'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.target.style.transform = 'translateY(-1px)';
+                          e.target.style.boxShadow = '0 6px 20px rgba(46, 204, 113, 0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.target.style.transform = 'translateY(0)';
+                          e.target.style.boxShadow = showSavedListings ? '0 4px 15px rgba(46, 204, 113, 0.3)' : 'none';
+                        }}
+                      >
+                        <svg 
+                          width="16" 
+                          height="20" 
+                          viewBox="0 0 18 22" 
+                          fill={showSavedListings ? 'white' : 'none'}
+                          stroke="white"
+                          strokeWidth="2"
+                        >
+                          <path d="M1 3v18l8-5 8 5V3c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2z"/>
+                        </svg>
+                        {showSavedListings ? 'Hide Saved' : 'Show Saved'} ({Object.keys(savedListings).length})
+                      </button>
+                    )}
                   </View>
+                  
+                  {/* Clear Search button below if searched */}
                   {hasSearched && (
                     <Flex justifyContent="center" marginTop="1rem">
                       <Button
@@ -1381,6 +1456,297 @@ Be specific, constructive, and honest in your assessment. Reference actual conte
                 </View>
               </Flex>
             </Card>
+
+            {/* Save Notification Popup */}
+            {showSaveNotification && (
+              <View
+                style={{
+                  position: 'fixed',
+                  top: '100px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 10000,
+                  animation: 'slideDown 0.3s ease-out'
+                }}
+              >
+                <Card
+                  padding="1rem 1.5rem"
+                  style={{
+                    background: 'linear-gradient(135deg, #2ECC71 0%, #27AE60 100%)',
+                    border: '2px solid rgba(255,255,255,0.2)',
+                    borderRadius: '12px',
+                    boxShadow: '0 10px 30px rgba(46, 204, 113, 0.4)',
+                    minWidth: '300px',
+                    maxWidth: '500px'
+                  }}
+                >
+                  <Flex alignItems="center" gap="1rem">
+                    <View
+                      style={{
+                        width: '40px',
+                        height: '40px',
+                        borderRadius: '50%',
+                        background: 'rgba(255,255,255,0.2)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      <svg 
+                        width="20" 
+                        height="24" 
+                        viewBox="0 0 18 22" 
+                        fill="white"
+                        stroke="white"
+                        strokeWidth="2"
+                      >
+                        <path d="M1 3v18l8-5 8 5V3c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2z"/>
+                      </svg>
+                    </View>
+                    <View flex="1">
+                      <Text color="white" fontWeight="bold" fontSize="1rem">
+                        Listing Saved!
+                      </Text>
+                      <Text color="rgba(255,255,255,0.9)" fontSize="0.85rem">
+                        "{savedListingTitle}" has been added to your saved listings
+                      </Text>
+                    </View>
+                    <button
+                      onClick={() => setShowSaveNotification(false)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'white',
+                        fontSize: '1.5rem',
+                        cursor: 'pointer',
+                        padding: '0',
+                        width: '24px',
+                        height: '24px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      ×
+                    </button>
+                  </Flex>
+                </Card>
+              </View>
+            )}
+
+           {!hasSearched && !loading && !error && (
+             <Card 
+               borderRadius="12px" 
+               padding="3rem"
+               textAlign="center"
+               marginBottom="2rem"
+               style={{
+                 background: 'rgba(30, 35, 45, 0.85)',
+                 backdropFilter: 'blur(20px)',
+                 border: '1px solid rgba(255,255,255,0.1)',
+                 boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+               }}
+             >
+               <Heading level={3} marginBottom="1rem" style={{ color: 'white' }}>
+                 Welcome to the Internship Search
+               </Heading>
+               <Text color="rgba(255,255,255,0.7)" fontSize="1.1rem">
+                 Search for internships and junior roles by entering keywords above.
+                 Try searching for locations, job types, or skills (e.g., "Manchester Computing" or "London Marketing").
+               </Text>
+             </Card>
+           )}
+
+            {/* Saved Listings Section - Full-size cards with See Details */}
+            {showSavedListings && Object.keys(savedListings).length > 0 && (
+              <Card 
+                borderRadius="12px" 
+                padding="2rem" 
+                marginBottom="2rem"
+                style={{
+                  background: 'rgba(30, 35, 45, 0.9)',
+                  backdropFilter: 'blur(20px)',
+                  border: '2px solid rgba(46, 204, 113, 0.3)',
+                  boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+                }}
+              >
+                <Flex justifyContent="space-between" alignItems="center" marginBottom="1.5rem">
+                  <Heading level={3} style={{ color: 'white' }}>
+                    Saved Listings ({Object.keys(savedListings).length})
+                  </Heading>
+                </Flex>
+
+                <Flex direction="column" gap="1rem">
+                  {Object.values(savedListings).sort((a, b) => b.timestamp - a.timestamp).map((listing) => {
+                    const compatScore = compatMap[listing.id]?.score;
+                    const ringColor = typeof compatScore === 'number'
+                      ? (compatScore >= 80 ? '#2ECC71' : compatScore >= 60 ? '#F39C12' : compatScore >= 40 ? '#E67E22' : '#E74C3C')
+                      : null;
+
+                    // Create a full internship object for the modal
+                    const fullListing = {
+                      ...listing,
+                      postedDays: listing.postedDays || 0,
+                      industry: listing.industry || 'General',
+                      jobType: listing.jobType || 'Full-time',
+                      source: listing.source || 'Saved',
+                      description: listing.description || 'No description available',
+                      requirements: listing.requirements || []
+                    };
+
+                    return (
+                      <Card 
+                        key={listing.id} 
+                        borderRadius="12px" 
+                        padding="1.5rem"
+                        style={{
+                          background: 'rgba(30, 35, 45, 0.85)',
+                          backdropFilter: 'blur(20px)',
+                          border: '1px solid rgba(46, 204, 113, 0.2)',
+                          boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+                          transition: 'all 0.3s',
+                          position: 'relative',
+                          overflow: 'hidden'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.transform = 'translateY(-2px)';
+                          e.currentTarget.style.boxShadow = '0 15px 40px rgba(0,0,0,0.4)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.transform = 'translateY(0)';
+                          e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
+                        }}
+                      >
+                        {/* Remove from saved button */}
+                        <button
+                          onClick={(e) => { 
+                            e.stopPropagation(); 
+                            toggleSaveListing(listing);
+                            // Hide saved listings section if no more saved items
+                            if (Object.keys(savedListings).length === 1) {
+                              setShowSavedListings(false);
+                            }
+                          }}
+                          title="Remove from saved"
+                          aria-label="Remove from saved listings"
+                          style={{
+                            position:'absolute',
+                            left:12,
+                            top:12,
+                            width:36,
+                            height:36,
+                            borderRadius:8,
+                            border:'2px solid #E74C3C',
+                            background: 'rgba(231, 76, 60, 0.15)',
+                            display:'flex',
+                            alignItems:'center',
+                            justifyContent:'center',
+                            cursor:'pointer',
+                            zIndex:2,
+                            transition: 'all 0.3s'
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = 'rgba(231, 76, 60, 0.3)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = 'rgba(231, 76, 60, 0.15)';
+                          }}
+                        >
+                          <span style={{ color: '#E74C3C', fontSize: '1.2rem', lineHeight: '1' }}>×</span>
+                        </button>
+
+                        {/* Compatibility circle chip if score exists */}
+                        {typeof compatScore === 'number' && (
+                          <div className="compat-chip">
+                            <div className="compat-ring" style={{ background: `conic-gradient(${ringColor} ${compatScore * 3.6}deg, rgba(255,255,255,0.12) 0deg)` }}>
+                              <div className="compat-inner"><span>{compatScore}</span></div>
+                            </div>
+                          </div>
+                        )}
+                        
+                        <Flex alignItems="center" gap="1.5rem">
+                          <View
+                            backgroundColor="rgba(46, 204, 113, 0.1)"
+                            width="80px"
+                            height="80px"
+                            borderRadius="8px"
+                            display="flex"
+                            alignItems="center"
+                            justifyContent="center"
+                            flexShrink="0"
+                            border="1px solid rgba(46, 204, 113, 0.3)"
+                          >
+                            <Text color="rgba(46, 204, 113, 0.8)" fontSize="0.875rem" fontWeight="bold">
+                              {listing.company.substring(0, 3).toUpperCase()}
+                            </Text>
+                          </View>
+
+                          <Flex direction="column" gap="0.5rem" flex="1">
+                            <Heading level={4} fontSize="1.25rem" style={{ color: 'white', paddingLeft: '2.75rem' }}>
+                              {listing.title}
+                            </Heading>
+                            <Text fontSize="1rem" color="rgba(255,255,255,0.9)" style={{ paddingLeft: '2.75rem' }}>
+                              {listing.company}
+                            </Text>
+                            <Flex gap="0.5rem" alignItems="center" flexWrap="wrap" style={{ paddingLeft: '2.75rem' }}>
+                              <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
+                                {listing.location} ({listing.locationType})
+                              </Text>
+                              <Text color="rgba(255,255,255,0.5)">•</Text>
+                              <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
+                                {listing.salary}
+                              </Text>
+                              <Text color="rgba(255,255,255,0.5)">•</Text>
+                              <Badge 
+                                size="small"
+                                style={{
+                                  backgroundColor: 'rgba(46, 204, 113, 0.2)',
+                                  color: '#2ECC71',
+                                  border: '1px solid rgba(46, 204, 113, 0.3)',
+                                  fontSize: '0.7rem'
+                                }}
+                              >
+                                SAVED
+                              </Badge>
+                            </Flex>
+                          </Flex>
+
+                          <Button
+                            variation="primary"
+                            size="large"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleInternshipClick(fullListing);
+                            }}
+                            style={{
+                              background: 'linear-gradient(135deg, #2ECC71 0%, #27AE60 100%)',
+                              border: 'none',
+                              minWidth: '120px',
+                              fontSize: '1rem',
+                              fontWeight: '600',
+                              color: 'white',
+                              borderRadius: '8px',
+                              transition: 'all 0.3s',
+                              boxShadow: '0 4px 15px rgba(46, 204, 113, 0.3)'
+                            }}
+                            onMouseEnter={(e) => {
+                              e.target.style.transform = 'translateY(-2px)';
+                              e.target.style.boxShadow = '0 6px 20px rgba(46, 204, 113, 0.4)';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.target.style.transform = 'translateY(0)';
+                              e.target.style.boxShadow = '0 4px 15px rgba(46, 204, 113, 0.3)';
+                            }}
+                          >
+                            See Details
+                          </Button>
+                        </Flex>
+                      </Card>
+                    );
+                  })}
+                </Flex>
+              </Card>
+            )}    
 
             {hasSearched && !error && (
               <>
@@ -1749,33 +2115,22 @@ Be specific, constructive, and honest in your assessment. Reference actual conte
                )}
              </>
            )}
-
-           {!hasSearched && !loading && !error && (
-             <Card 
-               borderRadius="12px" 
-               padding="3rem"
-               textAlign="center"
-               style={{
-                 background: 'rgba(30, 35, 45, 0.85)',
-                 backdropFilter: 'blur(20px)',
-                 border: '1px solid rgba(255,255,255,0.1)',
-                 boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
-               }}
-             >
-               <Heading level={3} marginBottom="1rem" style={{ color: 'white' }}>
-                 Welcome to the Internship Search
-               </Heading>
-               <Text color="rgba(255,255,255,0.7)" fontSize="1.1rem">
-                 Search for internships and junior roles by entering keywords above.
-                 Try searching for locations, job types, or skills (e.g., "Manchester Computing" or "London Marketing").
-               </Text>
-             </Card>
-           )}
          </>
        )}
      </View>
 
      <style jsx>{`
+     @keyframes slideDown {
+          from {
+            opacity: 0;
+            transform: translateX(-50%) translateY(-20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+          }
+        }
+
        @keyframes float {
          0% {
            transform: translateY(0px);
