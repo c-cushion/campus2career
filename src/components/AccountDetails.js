@@ -70,8 +70,7 @@ const UserProfile = ({ setUser }) => {
 
       const updatableFields = {
         given_name: editedAttributes.given_name,
-        family_name: editedAttributes.family_name,
-        'custom:location': editedAttributes['custom:location']
+        family_name: editedAttributes.family_name
       };
 
       await updateUserAttributes({
@@ -296,10 +295,25 @@ const UserProfile = ({ setUser }) => {
                         justifyContent="center"
                         style={{
                           border: '3px solid rgba(255,255,255,0.3)',
-                          backdropFilter: 'blur(10px)'
+                          backdropFilter: 'blur(10px)',
+                          position: 'relative'
                         }}
                       >
-                        <Text fontSize="2.5rem" color="white" fontWeight="bold">
+                        <Text 
+                          fontSize="2.5rem" 
+                          color="white" 
+                          fontWeight="bold"
+                          style={{
+                            lineHeight: '1',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            transform: 'translate(-50%, calc(-50% - 3px))' // Adjust the 3px value to move up/down
+                          }}
+                        >
                           {userAttributes.given_name?.charAt(0) || 'U'}
                         </Text>
                       </View>
@@ -336,7 +350,8 @@ const UserProfile = ({ setUser }) => {
                   background: 'rgba(30, 35, 45, 0.85)',
                   backdropFilter: 'blur(20px)',
                   border: '1px solid rgba(255,255,255,0.1)',
-                  boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+                  boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+                  minHeight: '450px' // Added to match the height with delete account section
                 }}
               >
                 <Flex direction="column" gap="1.5rem">
@@ -438,25 +453,36 @@ const UserProfile = ({ setUser }) => {
                       />
                     </Flex>
 
-                    {/* Location Field */}
-                    <Flex direction="column" gap="0.5rem">
-                      <Text fontWeight="bold" fontSize="0.9rem" color="rgba(255,255,255,0.9)">Location</Text>
-                      <TextField
-                        value={editedAttributes['custom:location'] || ''}
-                        onChange={(e) => handleInputChange('custom:location', e.target.value)}
-                        placeholder="Enter your location"
-                        isReadOnly={!isEditing}
-                        style={{ 
-                          backgroundColor: isEditing ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.1)',
-                          color: isEditing ? '#333' : 'white',
-                          cursor: isEditing ? 'text' : 'not-allowed',
-                          border: isEditing ? '2px solid #667eea' : '1px solid rgba(255,255,255,0.2)',
-                          borderRadius: '8px',
-                          padding: '0.75rem',
-                          transition: 'all 0.2s'
-                        }}
-                      />
-                    </Flex>
+                    {/* Information Notice Card */}
+                    <Card 
+                      backgroundColor="rgba(102, 126, 234, 0.15)" 
+                      padding="0.75rem 1rem" 
+                      borderRadius="8px"
+                      style={{ 
+                        border: '1px solid rgba(102, 126, 234, 0.3)',
+                        marginTop: '0.5rem'
+                      }}
+                    >
+                      <Flex direction="column" gap="0.25rem" alignItems="center">
+                        <Text 
+                          fontSize="0.95rem" 
+                          fontWeight="bold" 
+                          color="rgba(255,255,255,0.95)"
+                          textAlign="center"
+                        >
+                          Account Information
+                        </Text>
+                        <Text 
+                          fontSize="0.8rem" 
+                          color="rgba(255,255,255,0.85)" 
+                          lineHeight="1.4"
+                          textAlign="center"
+                        >
+                          Personal details can be updated at any time. Email addresses are permanent for security 
+                          and data integrity purposes.
+                        </Text>
+                      </Flex>
+                    </Card>
                   </Flex>
 
                   {/* Success/Error Alerts */}

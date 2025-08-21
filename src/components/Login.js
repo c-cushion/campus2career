@@ -272,7 +272,6 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
       input[type="text"]:not(.amplify-field-group input),
       input[name="given_name"],
       input[name="family_name"],
-      input[name="custom:location"],
       input[name="username"],
       input[name="confirmation_code"] {
         border-radius: 12px !important;
@@ -292,7 +291,6 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
       input[type="text"]:focus:not(.amplify-field-group input),
       input[name="given_name"]:focus,
       input[name="family_name"]:focus,
-      input[name="custom:location"]:focus,
       input[name="username"]:focus,
       input[name="confirmation_code"]:focus {
         border-color: #667eea !important;
@@ -747,7 +745,7 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         <div className="auth-content" style={{ maxWidth: '500px', width: '100%', position: 'relative' }}>
           <div style={{ position: 'absolute', top: '-2px', left: '-2px', right: '-2px', bottom: '-2px', background: 'linear-gradient(135deg, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.1) 100%)', borderRadius: '18px', zIndex: -1 }} />
           
-          <div style={{ background: 'rgba(255,255,255,0.95)', borderRadius: '16px', overflow: 'hidden', backdropFilter: 'blur(20px)', boxShadow: '0 20px 40px rgba(0,0,0,0.1)', padding: '2rem 3rem 2rem 2rem', border: '3px solid rgba(255,255,255,0.3)', position: 'relative', minHeight: initialAuthMode === 'signup' ? '650px' : '500px' }}>
+          <div style={{ background: 'rgba(255,255,255,0.95)', borderRadius: '16px', overflow: 'hidden', backdropFilter: 'blur(20px)', boxShadow: '0 20px 40px rgba(0,0,0,0.1)', padding: '2rem 3rem 2rem 2rem', border: '3px solid rgba(255,255,255,0.3)', position: 'relative', minHeight: initialAuthMode === 'signup' ? '550px' : '500px' }}>
             
             {/* Loading overlay */}
             {isLoading && (
@@ -768,7 +766,6 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
                   signUp: {
                     given_name: { label: 'First Name', placeholder: 'Enter your first name', isRequired: true },
                     family_name: { label: 'Last Name', placeholder: 'Enter your last name', isRequired: true },
-                    'custom:location': { label: 'Location', placeholder: 'Enter your location', isRequired: true },
                     phone_number: { isRequired: false, display: 'none' },
                   },
                   confirmSignUp: {
