@@ -661,3 +661,42 @@ Current Status
 ✅ Both sources return consistent format for frontend display
 ✅ Cost-effective solution using t2.micro (free tier eligible)
 The system successfully enhances truncated Adzuna job descriptions by retrieving the full content, while maintaining fast performance for Reed jobs that already have complete data.
+
+21/08/2025
+Changelog - Internship Listings Component
+Added
+
+Save/Bookmark Functionality - Users can now save listings for later reference with bookmark icons on both listing cards and detail modal views. Saved listings persist across sessions using localStorage
+CV Compatibility Scoring - Integrated compatibility checking that analyses uploaded CVs against job listings, displaying match percentages as circular progress indicators on saved listings
+Persistent Search State - Search queries and results are now saved to sessionStorage, allowing users to return to their previous search when navigating back to the page
+
+Changed
+
+Simplified Search Interface - Replaced complex multi-filter system with a single keyword search bar that accepts multiple search terms (e.g., "Manchester, computing")
+Enhanced Search Algorithm - Implemented intelligent filtering that ensures only listings matching ALL search keywords are displayed, searching across job titles, locations, descriptions, and requirements
+Improved UI Alignment - Redesigned search bar with proper height matching and alignment with the search button for a cleaner, more professional appearance
+
+Removed
+
+Advanced Filters - Removed location distance selector, industry checkboxes, job type filters, salary range inputs, and posted date filters to streamline the user experience
+Redundant UI Elements - Moved example search text from above the search bar into the input placeholder for a cleaner interface
+
+Changelog - User Profile & Login Components
+Version: Location Field Removal Update
+
+Login Component
+Removed the location field entirely from the signup process. This includes deletion of the 'custom:location' form field, all associated CSS styling, and adjustment of the signup container height from 650px to 550px to maintain proper proportions.
+User Profile Component
+Location Field Removal
+Completely removed the location input field from the profile information section and updated the save functionality to exclude location from updatable fields.
+Avatar Initial Positioning
+Fixed the centring issue for the letter in the avatar circle using absolute positioning with transform translate. Added manual adjustment capability through CSS calc() function with a current 3px upward offset that can be modified as needed.
+Layout Improvements
+Increased the Profile Information card's minimum height to 450px to align with the combined height of the Account Information and Delete Account sections, creating better visual balance across the page.
+Information Notice Card
+Added a new compact information card to fill the space previously occupied by the location field. The card uses centred text across two lines to explain that personal details can be updated whilst email addresses remain permanent for security and data integrity purposes. Styled with a soft blue background and reduced padding for a cleaner appearance.
+
+Technical Notes
+All changes maintain existing functionality without breaking the authentication flow. The interface uses UK English throughout and preserves responsive design across all screen sizes.
+User Impact
+The registration process is now simpler with one less required field, and users have clearer information about which account details can be modified. The visual consistency and alignment across the profile page have been significantly improved.
