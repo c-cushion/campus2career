@@ -661,3 +661,22 @@ Current Status
 ✅ Both sources return consistent format for frontend display
 ✅ Cost-effective solution using t2.micro (free tier eligible)
 The system successfully enhances truncated Adzuna job descriptions by retrieving the full content, while maintaining fast performance for Reed jobs that already have complete data.
+
+21/08/2025
+Changelog - Internship Listings Component
+Added
+
+Save/Bookmark Functionality - Users can now save listings for later reference with bookmark icons on both listing cards and detail modal views. Saved listings persist across sessions using localStorage
+CV Compatibility Scoring - Integrated compatibility checking that analyses uploaded CVs against job listings, displaying match percentages as circular progress indicators on saved listings
+Persistent Search State - Search queries and results are now saved to sessionStorage, allowing users to return to their previous search when navigating back to the page
+
+Changed
+
+Simplified Search Interface - Replaced complex multi-filter system with a single keyword search bar that accepts multiple search terms (e.g., "Manchester, computing")
+Enhanced Search Algorithm - Implemented intelligent filtering that ensures only listings matching ALL search keywords are displayed, searching across job titles, locations, descriptions, and requirements
+Improved UI Alignment - Redesigned search bar with proper height matching and alignment with the search button for a cleaner, more professional appearance
+
+Removed
+
+Advanced Filters - Removed location distance selector, industry checkboxes, job type filters, salary range inputs, and posted date filters to streamline the user experience
+Redundant UI Elements - Moved example search text from above the search bar into the input placeholder for a cleaner interface

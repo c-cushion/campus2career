@@ -15,4 +15,3 @@ terraform apply
 terraform apply -var="enable_nat_gateway=false"
 
 terraform apply -var="enable_nat_gateway=true"
-
