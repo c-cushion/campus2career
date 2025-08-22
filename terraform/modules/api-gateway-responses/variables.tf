@@ -8,5 +8,5 @@ variable "rest_api_id" {
 variable "cors_origin" {
   description = "Origin for CORS headers"
   type        = string
-  default     = "http://localhost:3000"
+  default     = "*"
 }

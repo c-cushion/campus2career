@@ -38,7 +38,7 @@ variable "cognito_user_pool_arn" {
 variable "cors_origin" {
   description = "Origin for CORS headers"
   type        = string
-  default     = "http://localhost:3000"
+  default     = "*"
 }
 
 variable "stage_name" {

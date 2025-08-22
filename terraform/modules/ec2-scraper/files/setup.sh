@@ -23,7 +23,7 @@ echo "NPM version: $(npm --version)"
 mkdir -p /home/ec2-user/scraper-service
 cd /home/ec2-user/scraper-service
 
-# Create package.json with axios instead of puppeteer
+# Create package.json
 cat > package.json << 'EOF'
 {
   "name": "adzuna-scraper-service",
@@ -44,7 +44,7 @@ EOF
 echo "Installing npm packages..."
 npm install
 
-# Create the server script with axios
+# Create the server script with automatic recovery
 cat > server.js << 'EOF'
 const express = require('express');
 const axios = require('axios');
@@ -52,8 +52,112 @@ const axios = require('axios');
 const app = express();
 app.use(express.json());
 
-// Simple HTML parsing without Puppeteer
+// Configuration
+const MAX_CONCURRENT = 3;
+const REQUEST_TIMEOUT = 10000; // 10 seconds
+const MAX_REQUEST_AGE = 30000; // 30 seconds
+const STUCK_CHECK_INTERVAL = 5000; // Check every 5 seconds
+
+// Request tracking
+let activeRequests = new Map(); // Track active requests with timestamps
+const requestQueue = [];
+
+// Auto-recovery: Clean up stuck requests
+setInterval(() => {
+  const now = Date.now();
+  let cleaned = 0;
+  
+  // Check all active requests
+  for (const [id, request] of activeRequests.entries()) {
+    const age = now - request.startTime;
+    if (age > REQUEST_TIMEOUT + 5000) { // Give 5 extra seconds before cleaning
+      console.log(`Cleaning stuck request ${id}, age: ${age}ms`);
+      
+      // Send timeout response
+      if (request.res && !request.res.headersSent) {
+        request.res.status(504).json({
+          success: false,
+          error: 'Request timeout - automatically cleared'
+        });
+      }
+      
+      activeRequests.delete(id);
+      cleaned++;
+    }
+  }
+  
+  if (cleaned > 0) {
+    console.log(`Cleaned ${cleaned} stuck requests. Active: ${activeRequests.size}`);
+    // Process next requests
+    processQueuedRequests();
+  }
+  
+  // Clean old queued requests
+  while (requestQueue.length > 0) {
+    const age = now - requestQueue[0].timestamp;
+    if (age > MAX_REQUEST_AGE) {
+      const old = requestQueue.shift();
+      if (!old.res.headersSent) {
+        old.res.status(504).json({
+          success: false,
+          error: 'Request expired in queue'
+        });
+      }
+    } else {
+      break; // Rest are newer
+    }
+  }
+}, STUCK_CHECK_INTERVAL);
+
+// Process requests with concurrency control
+async function processQueuedRequests() {
+  while (activeRequests.size < MAX_CONCURRENT && requestQueue.length > 0) {
+    const request = requestQueue.shift();
+    processRequest(request);
+  }
+}
+
+async function processRequest({ req, res, timestamp, id }) {
+  // Double-check age
+  if (Date.now() - timestamp > MAX_REQUEST_AGE) {
+    if (!res.headersSent) {
+      res.status(504).json({ success: false, error: 'Request too old' });
+    }
+    return;
+  }
+  
+  // Track this request
+  activeRequests.set(id, { req, res, startTime: Date.now() });
+  
+  try {
+    const { redirectUrl } = req.body;
+    console.log(`[${id}] Processing: ${redirectUrl} (Queue: ${requestQueue.length}, Active: ${activeRequests.size})`);
+    
+    const jobData = await scrapeWithAxios(redirectUrl);
+    
+    if (!res.headersSent) {
+      res.json({ success: true, job: jobData });
+      console.log(`[${id}] Success: ${jobData.title}`);
+    }
+  } catch (error) {
+    console.error(`[${id}] Error:`, error.message);
+    if (!res.headersSent) {
+      res.status(500).json({
+        success: false,
+        error: error.message.includes('timeout') ? 'Scraping timeout' : 'Failed to scrape page'
+      });
+    }
+  } finally {
+    activeRequests.delete(id);
+    // Process next request
+    processQueuedRequests();
+  }
+}
+
 async function scrapeWithAxios(url) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+  
   try {
     const response = await axios.get(url, {
       headers: {
@@ -65,12 +169,16 @@ async function scrapeWithAxios(url) {
         'Connection': 'keep-alive',
         'Upgrade-Insecure-Requests': '1'
       },
-      timeout: 30000
+      timeout: REQUEST_TIMEOUT,
+      signal: controller.signal,
+      maxRedirects: 5,
+      validateStatus: (status) => status < 400
     });
 
+    clearTimeout(timeout);
     const html = response.data;
 
-    // Extract data using regex (since we can't use DOM)
+    // Extract data using regex
     const extractText = (pattern) => {
       const match = html.match(pattern);
       return match ? match[1].trim() : '';
@@ -101,7 +209,6 @@ async function scrapeWithAxios(url) {
     // Extract from body section
     const bodyMatch = html.match(/<section class="adp-body[^>]*>(.+?)<\/section>/s);
     if (bodyMatch) {
-      // Remove HTML tags
       fullDescription = bodyMatch[1]
         .replace(/<[^>]+>/g, ' ')
         .replace(/\s+/g, ' ')
@@ -117,35 +224,11 @@ async function scrapeWithAxios(url) {
     };
 
   } catch (error) {
+    clearTimeout(timeout);
+    if (controller.signal.aborted) {
+      throw new Error('Request timeout');
+    }
     throw error;
-  }
-}
-
-// Queue for requests
-const requestQueue = [];
-let isProcessing = false;
-
-async function processNextRequest() {
-  if (isProcessing || requestQueue.length === 0) return;
-
-  isProcessing = true;
-  const { req, res } = requestQueue.shift();
-
-  try {
-    const { redirectUrl } = req.body;
-    console.log(`Processing: ${redirectUrl} (${requestQueue.length} in queue)`);
-
-    const jobData = await scrapeWithAxios(redirectUrl);
-
-    res.json({ success: true, job: jobData });
-    console.log('Successfully scraped:', jobData.title);
-
-  } catch (error) {
-    console.error('Scraping error:', error.message);
-    res.status(500).json({ success: false, error: error.message });
-  } finally {
-    isProcessing = false;
-    setTimeout(processNextRequest, 100);
   }
 }
 
@@ -158,31 +241,54 @@ app.post('/scrape-adzuna', (req, res) => {
     });
   }
 
-  requestQueue.push({ req, res });
-  console.log(`Request queued. Queue length: ${requestQueue.length}`);
-  processNextRequest();
+  const request = {
+    req,
+    res,
+    timestamp: Date.now(),
+    id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+  };
+
+  requestQueue.push(request);
+  console.log(`Request ${request.id} queued. Queue: ${requestQueue.length}, Active: ${activeRequests.size}`);
+  
+  processQueuedRequests();
 });
 
 app.get('/health', (req, res) => {
   res.json({
     status: 'healthy',
-    isProcessing: isProcessing,
+    activeRequests: activeRequests.size,
     queueLength: requestQueue.length,
-    type: 'simple-scraper',
-    uptime: process.uptime()
+    maxConcurrent: MAX_CONCURRENT,
+    uptime: process.uptime(),
+    memory: process.memoryUsage(),
+    timestamp: new Date().toISOString()
   });
 });
 
 app.get('/test', (req, res) => {
   res.json({
-    message: 'Simple scraper service is running!',
+    message: 'Scraper service with auto-recovery is running!',
+    activeRequests: activeRequests.size,
+    queueLength: requestQueue.length,
     timestamp: new Date().toISOString()
   });
 });
 
+// Graceful shutdown
+process.on('SIGTERM', () => {
+  console.log('SIGTERM received, closing server...');
+  server.close(() => {
+    console.log('Server closed');
+    process.exit(0);
+  });
+});
+
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Simple scraper service running on port ${PORT}`);
+const server = app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Scraper service with auto-recovery running on port ${PORT}`);
+  console.log(`Max concurrent requests: ${MAX_CONCURRENT}`);
+  console.log(`Request timeout: ${REQUEST_TIMEOUT}ms`);
 });
 EOF
 
@@ -196,10 +302,10 @@ sudo npm install -g pm2
 # Create logs directory
 mkdir -p /home/ec2-user/scraper-service/logs
 
-# Start the service with PM2
+# Start the service with PM2 with auto-restart on failure
 echo "Starting service with PM2..."
 cd /home/ec2-user/scraper-service
-pm2 start server.js --name adzuna-scraper
+pm2 start server.js --name adzuna-scraper --max-memory-restart 300M --restart-delay 5000
 pm2 save
 
 # Setup PM2 to start on boot
@@ -207,6 +313,6 @@ pm2 startup systemd -u ec2-user --hp /home/ec2-user
 sudo env PATH=$PATH:/usr/bin /usr/lib/node_modules/pm2/bin/pm2 startup systemd -u ec2-user --hp /home/ec2-user
 
 echo "Setup complete!"
-echo "Service should be running on port 3000"
+echo "Service should be running on port 3000 with auto-recovery"
 echo "Check status with: pm2 status"
 echo "View logs with: pm2 logs adzuna-scraper"
