@@ -10,7 +10,7 @@ module "get_cv_results_api" {
   vpc_cidr              = var.vpc_cidr
   subnet_id             = aws_subnet.private_subnet.id
   cognito_user_pool_arn = aws_cognito_user_pool.main.arn
-  cors_origin           = "http://localhost:3000"
+  cors_origin           = "*"
   stage_name            = "prod"
   region                = var.region
   api_name              = "results"

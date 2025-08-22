@@ -292,6 +292,7 @@ resource "aws_api_gateway_deployment" "api_deployment" {
       aws_api_gateway_integration.lambda_integration[0],
       aws_api_gateway_integration.post_lambda_integration[0],
       aws_api_gateway_integration.options_integration[0],
+      var.cors_origin,
     ]))
   }
 

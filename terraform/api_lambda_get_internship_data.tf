@@ -7,7 +7,7 @@ module "get_internship_data_api" {
   vpc_cidr              = var.vpc_cidr
   subnet_id             = aws_subnet.private_subnet.id  # This ensures it's in the private subnet
   cognito_user_pool_arn = aws_cognito_user_pool.main.arn
-  cors_origin           = "http://localhost:3000"
+  cors_origin           = "*"
   stage_name            = "prod"
   region                = var.region
   api_name              = "get_internship_data"
@@ -50,7 +50,7 @@ module "get_internship_data_gateway_responses" {
   source = "./modules/api-gateway-responses"
   
   rest_api_id = module.get_internship_data_api.api_gateway_id
-  cors_origin = "http://localhost:3000"
+  cors_origin = "*"
 }
 
 output "get_internship_data_api_url" {

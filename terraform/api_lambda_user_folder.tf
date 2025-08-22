@@ -22,7 +22,7 @@ resource "aws_s3_bucket_cors_configuration" "user_files" {
   cors_rule {
     allowed_headers = ["*"]
     allowed_methods = ["GET", "PUT", "POST", "DELETE", "HEAD"]
-    allowed_origins = ["http://localhost:3000"] 
+    allowed_origins = ["*"] 
     expose_headers  = ["ETag"]
     max_age_seconds = 3000
   }
@@ -39,7 +39,7 @@ module "user_folder_lambda" {
   vpc_cidr              = var.vpc_cidr
   subnet_id             = aws_subnet.private_subnet.id
   cognito_user_pool_arn = aws_cognito_user_pool.main.arn
-  cors_origin           = "http://localhost:3000"
+  cors_origin           = "*"
   region                = var.region
   api_name              = "user_folder"
   add_api               = false
