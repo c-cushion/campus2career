@@ -722,3 +722,55 @@ Modal Integration
 Updated handleInternshipClick to accept saved listings by constructing complete listing objects with sensible defaults, ensuring full modal functionality including compatibility checking and description loading.
 Text Improvements
 Clarified toggle button text from "Show/Hide (X)" to "View Saved/Hide Saved (X)" for better user understanding.
+
+
+22/08/2025
+
+Deploying React App to AWS S3 + CloudFront
+What we built:
+
+React app hosted on S3 as static website
+CloudFront CDN for HTTPS and performance
+Custom domain (campus2career.co.uk) via Route 53
+API Gateway + Lambda backend with Cognito authentication
+
+Initial Setup Steps:
+1. Prepared React app:
+
+Created .env.production with production URLs
+Updated OAuth redirects from localhost to campus2career.co.uk
+Ran npm run build to create production files
+
+2. Created S3 bucket:
+
+Bucket name: campus2career.co.uk
+Enabled static website hosting
+Index document: index.html
+Error document: index.html
+Added bucket policy for public read access
+Uploaded all files from build folder
+
+3. Set up CloudFront:
+
+Created distribution pointing to S3 website endpoint
+Added SSL certificate from ACM (free)
+Set alternate domain names: campus2career.co.uk, www.campus2career.co.uk
+Added error pages (403→index.html, 404→index.html) for React Router
+
+4. Configured Route 53:
+
+Created A records for root and www domains
+Pointed both to CloudFront distribution as aliases
+
+5. Fixed API CORS issues:
+
+Updated Lambda functions to return Access-Control-Allow-Origin: '*'
+Deployed Lambda changes
+Manually deployed API Gateway stages (critical step!)
+
+Common Issues We Hit:
+
+CloudFront origin had wrong S3 endpoint (had suffix -melp97m957s)
+API Gateway changes weren't deployed to prod stage
+CORS headers were set to localhost instead of production domain
+Cognito callback URLs needed production domains added
