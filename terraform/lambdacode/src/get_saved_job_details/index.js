@@ -1,6 +1,8 @@
-// lambdacode/src/get_job_details/index.js
-const AWS = require('aws-sdk');
-const dynamoDB = new AWS.DynamoDB.DocumentClient();
+const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBDocumentClient, GetCommand } = require('@aws-sdk/lib-dynamodb');
+
+const client = new DynamoDBClient({});
+const dynamoDB = DynamoDBDocumentClient.from(client);
 
 exports.handler = async (event) => {
     const headers = {
@@ -32,15 +34,15 @@ exports.handler = async (event) => {
         console.log(`Fetching job details for jobId: ${jobId}, userId: ${userId}`);
         
         // Get job details from DynamoDB
-        const params = {
+        const command = new GetCommand({
             TableName: process.env.SAVED_JOBS_TABLE_NAME,
             Key: {
                 userId,
                 jobId
             }
-        };
+        });
         
-        const result = await dynamoDB.get(params).promise();
+        const result = await dynamoDB.send(command);
         
         if (!result.Item) {
             console.log('Job not found');

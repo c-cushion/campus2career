@@ -1,6 +1,8 @@
-// lambdacode/src/get_saved_jobs/index.js
-const AWS = require('aws-sdk');
-const dynamoDB = new AWS.DynamoDB.DocumentClient();
+const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBDocumentClient, QueryCommand } = require('@aws-sdk/lib-dynamodb');
+
+const client = new DynamoDBClient({});
+const dynamoDB = DynamoDBDocumentClient.from(client);
 
 exports.handler = async (event) => {
     const headers = {
@@ -18,7 +20,7 @@ exports.handler = async (event) => {
         
         // Get parameters from query string
         const limit = parseInt(event.queryStringParameters?.limit || process.env.MAX_JOBS_LIMIT || '5');
-        const sortBy = event.queryStringParameters?.sortBy || 'score'; // 'score' or 'date'
+        const sortBy = event.queryStringParameters?.sortBy || 'score';
         const includeUnscored = event.queryStringParameters?.includeUnscored === 'true';
         
         console.log(`Fetching saved jobs for user ${userId}, limit: ${limit}, sortBy: ${sortBy}`);
@@ -26,19 +28,19 @@ exports.handler = async (event) => {
         let result;
         
         if (sortBy === 'score') {
-            // Query using the UserScoreIndex to get jobs sorted by score
-            const params = {
+            // Query using the UserScoreIndex
+            const command = new QueryCommand({
                 TableName: process.env.SAVED_JOBS_TABLE_NAME,
                 IndexName: 'UserScoreIndex',
                 KeyConditionExpression: 'userId = :userId',
                 ExpressionAttributeValues: {
                     ':userId': userId
                 },
-                ScanIndexForward: false,  // Sort descending (highest score first)
+                ScanIndexForward: false,  // Sort descending
                 Limit: limit * 2  // Get more to filter if needed
-            };
+            });
             
-            result = await dynamoDB.query(params).promise();
+            result = await dynamoDB.send(command);
             
             // Filter out unscored jobs if not including them
             if (!includeUnscored) {
@@ -49,19 +51,19 @@ exports.handler = async (event) => {
             result.Items = result.Items.slice(0, limit);
             
         } else {
-            // Query using the UserDateIndex to get jobs sorted by save date
-            const params = {
+            // Query using the UserDateIndex
+            const command = new QueryCommand({
                 TableName: process.env.SAVED_JOBS_TABLE_NAME,
                 IndexName: 'UserDateIndex',
                 KeyConditionExpression: 'userId = :userId',
                 ExpressionAttributeValues: {
                     ':userId': userId
                 },
-                ScanIndexForward: false,  // Sort descending (most recent first)
+                ScanIndexForward: false,  // Sort descending
                 Limit: limit
-            };
+            });
             
-            result = await dynamoDB.query(params).promise();
+            result = await dynamoDB.send(command);
         }
         
         // If no jobs found, return empty array
