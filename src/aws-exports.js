@@ -84,6 +84,36 @@ const awsConfig = {
       "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_JOB_DETAILS'),
       "region": getEnvVar('REACT_APP_AWS_REGION'),
       "authorizationType": "AMAZON_COGNITO_USER_POOLS"
+    },
+     {
+      "name": "delete_saved_job",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_DELETE_SAVED_JOB'),
+      "region": getEnvVar('REACT_APP_AWS_REGION'),
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"
+    },
+     {
+      "name": "save_job",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_SAVE_JOB'),
+      "region": getEnvVar('REACT_APP_AWS_REGION'),
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"
+    },
+    {
+      "name": "score_cv_job",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_SCORE_CV_JOB'),
+      "region": getEnvVar('REACT_APP_AWS_REGION'),
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"
+    },
+    {
+      "name": "get_saved_job",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_GET_SAVED_JOBS'),
+      "region": getEnvVar('REACT_APP_AWS_REGION'),
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"
+    },
+    {
+      "name": "get_saved_job_details",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_GET_SAVED_JOB_DETAILS'),
+      "region": getEnvVar('REACT_APP_AWS_REGION'),
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"
     }
   ],
   "aws_user_files_s3_bucket": getEnvVar('REACT_APP_S3_BUCKET'),
