@@ -1,6 +1,8 @@
-// lambdacode/src/delete_saved_job/index.js
-const AWS = require('aws-sdk');
-const dynamoDB = new AWS.DynamoDB.DocumentClient();
+const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBDocumentClient, DeleteCommand, GetCommand } = require('@aws-sdk/lib-dynamodb');
+
+const client = new DynamoDBClient({});
+const dynamoDB = DynamoDBDocumentClient.from(client);
 
 exports.handler = async (event) => {
     const headers = {
@@ -42,15 +44,15 @@ exports.handler = async (event) => {
         console.log(`Deleting job ${jobId} for user ${userId}`);
         
         // Check if job exists before deleting
-        const checkParams = {
+        const checkCommand = new GetCommand({
             TableName: process.env.SAVED_JOBS_TABLE_NAME,
             Key: {
                 userId,
                 jobId
             }
-        };
+        });
         
-        const existingJob = await dynamoDB.get(checkParams).promise();
+        const existingJob = await dynamoDB.send(checkCommand);
         
         if (!existingJob.Item) {
             return {
@@ -64,16 +66,16 @@ exports.handler = async (event) => {
         }
         
         // Delete from DynamoDB
-        const deleteParams = {
+        const deleteCommand = new DeleteCommand({
             TableName: process.env.SAVED_JOBS_TABLE_NAME,
             Key: {
                 userId,
                 jobId
             },
             ReturnValues: 'ALL_OLD'  // Return the deleted item
-        };
+        });
         
-        const deleteResult = await dynamoDB.delete(deleteParams).promise();
+        const deleteResult = await dynamoDB.send(deleteCommand);
         
         console.log('Job deleted successfully:', jobId);
         

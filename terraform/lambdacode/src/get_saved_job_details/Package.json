@@ -1,0 +1,10 @@
+{
+  "name": "get-job-details-lambda",
+  "version": "1.0.0",
+  "description": "Lambda function to retrieve job details from DynamoDB",
+  "main": "index.js",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.370.0",
+    "@aws-sdk/lib-dynamodb": "^3.370.0"
+  }
+}

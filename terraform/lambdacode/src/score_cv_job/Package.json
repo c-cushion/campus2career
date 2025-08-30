@@ -1,0 +1,11 @@
+{
+  "name": "score-cv-job-lambda",
+  "version": "1.0.0",
+  "description": "Lambda function to score CV against job listings",
+  "main": "index.js",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.370.0",
+    "@aws-sdk/lib-dynamodb": "^3.370.0",
+    "@aws-sdk/client-secrets-manager": "^3.370.0"
+  }
+}

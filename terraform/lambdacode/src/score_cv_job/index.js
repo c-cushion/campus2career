@@ -1,16 +1,20 @@
-// lambdacode/src/score_cv_job/index.js
-const AWS = require('aws-sdk');
-const dynamoDB = new AWS.DynamoDB.DocumentClient();
-const secretsManager = new AWS.SecretsManager();
+const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBDocumentClient, GetCommand, UpdateCommand, QueryCommand } = require('@aws-sdk/lib-dynamodb');
+const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
+
+const client = new DynamoDBClient({});
+const dynamoDB = DynamoDBDocumentClient.from(client);
+const secretsManager = new SecretsManagerClient({});
 
 // Function to get OpenAI API key from Secrets Manager
 async function getOpenAIKey() {
     try {
-        const secret = await secretsManager.getSecretValue({ 
-            SecretId: process.env.CHATGPT_SECRET_NAME 
-        }).promise();
+        const command = new GetSecretValueCommand({
+            SecretId: process.env.CHATGPT_SECRET_NAME
+        });
+        const secret = await secretsManager.send(command);
         
-        if ('SecretString' in secret) {
+        if (secret.SecretString) {
             const secretObj = JSON.parse(secret.SecretString);
             return secretObj.apiKey || secretObj.OPENAI_API_KEY || secretObj.chatgpt_api_key;
         }
@@ -22,7 +26,6 @@ async function getOpenAIKey() {
 
 // Function to calculate keyword matches
 function calculateKeywordMatch(cvText, jobText) {
-    // Extract important keywords from job description
     const stopWords = new Set(['the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'from', 'as', 'is', 'was', 'are', 'were']);
     
     const extractKeywords = (text) => {
@@ -99,7 +102,7 @@ async function calculateScore(cvData, jobDetails) {
             expMatch += 15;
         }
     });
-    scoreDetails.experienceMatch = Math.min(100, expMatch + 40); // Base score + matches
+    scoreDetails.experienceMatch = Math.min(100, expMatch + 40);
     
     // Education matching
     const educationKeywords = ['bachelor', 'master', 'phd', 'degree', 'university', 'college'];
@@ -109,9 +112,9 @@ async function calculateScore(cvData, jobDetails) {
             eduMatch += 20;
         }
     });
-    scoreDetails.educationMatch = Math.min(100, eduMatch + 30); // Base score + matches
+    scoreDetails.educationMatch = Math.min(100, eduMatch + 30);
     
-    // Calculate overall score (weighted average)
+    // Calculate overall score
     scoreDetails.overallFit = Math.round(
         (scoreDetails.skillsMatch * 0.35) +
         (scoreDetails.experienceMatch * 0.25) +
@@ -119,7 +122,7 @@ async function calculateScore(cvData, jobDetails) {
         (scoreDetails.keywordMatch * 0.25)
     );
     
-    // Generate insights based on score
+    // Generate insights
     if (scoreDetails.overallFit >= 80) {
         scoreDetails.insights.recommendation = 'Excellent match! You should definitely apply.';
         scoreDetails.insights.strengths.push('Strong alignment with job requirements');
@@ -182,12 +185,12 @@ exports.handler = async (event) => {
         }
         
         // Get job details from saved jobs table
-        const jobParams = {
+        const jobCommand = new GetCommand({
             TableName: process.env.SAVED_JOBS_TABLE_NAME,
             Key: { userId, jobId }
-        };
+        });
         
-        const jobResult = await dynamoDB.get(jobParams).promise();
+        const jobResult = await dynamoDB.send(jobCommand);
         
         if (!jobResult.Item) {
             return {
@@ -197,7 +200,7 @@ exports.handler = async (event) => {
             };
         }
         
-        // Check if already scored recently (within last hour) unless forced
+        // Check if already scored recently
         if (!forceRescore && jobResult.Item.lastScored) {
             const lastScoredTime = new Date(jobResult.Item.lastScored).getTime();
             const oneHourAgo = Date.now() - (60 * 60 * 1000);
@@ -219,29 +222,27 @@ exports.handler = async (event) => {
             }
         }
         
-        // Get CV data if available
+        // Get CV data
         let cvData = {};
         if (process.env.CV_TABLE_NAME) {
             try {
-                // Try to get the most recent CV for the user
-                const cvParams = {
+                const cvCommand = new QueryCommand({
                     TableName: process.env.CV_TABLE_NAME,
                     KeyConditionExpression: 'userId = :userId',
                     ExpressionAttributeValues: {
                         ':userId': userId
                     },
-                    ScanIndexForward: false,  // Sort descending by timestamp
+                    ScanIndexForward: false,
                     Limit: 1
-                };
+                });
                 
-                const cvResult = await dynamoDB.query(cvParams).promise();
+                const cvResult = await dynamoDB.send(cvCommand);
                 if (cvResult.Items && cvResult.Items.length > 0) {
                     cvData = cvResult.Items[0];
                     console.log('CV data found for user');
                 }
             } catch (error) {
                 console.log('Could not fetch CV data:', error);
-                // Continue with empty CV data
             }
         }
         
@@ -253,7 +254,7 @@ exports.handler = async (event) => {
         );
         
         // Update the saved job with score
-        const updateParams = {
+        const updateCommand = new UpdateCommand({
             TableName: process.env.SAVED_JOBS_TABLE_NAME,
             Key: { userId, jobId },
             UpdateExpression: 'SET score = :score, scoreDetails = :details, lastScored = :timestamp',
@@ -263,9 +264,9 @@ exports.handler = async (event) => {
                 ':timestamp': new Date().toISOString()
             },
             ReturnValues: 'ALL_NEW'
-        };
+        });
         
-        const updateResult = await dynamoDB.update(updateParams).promise();
+        const updateResult = await dynamoDB.send(updateCommand);
         
         console.log('Score calculated and saved:', score);
         

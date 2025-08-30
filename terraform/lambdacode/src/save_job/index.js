@@ -1,6 +1,8 @@
-// lambdacode/src/save_job/index.js
-const AWS = require('aws-sdk');
-const dynamoDB = new AWS.DynamoDB.DocumentClient();
+const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBDocumentClient, PutCommand, GetCommand } = require('@aws-sdk/lib-dynamodb');
+
+const client = new DynamoDBClient({});
+const dynamoDB = DynamoDBDocumentClient.from(client);
 
 exports.handler = async (event) => {
     const headers = {
@@ -45,17 +47,18 @@ exports.handler = async (event) => {
         }
         
         // Check if job already exists for this user
-        const checkParams = {
+        const checkCommand = new GetCommand({
             TableName: process.env.SAVED_JOBS_TABLE_NAME,
             Key: {
                 userId,
                 jobId
             }
-        };
+        });
         
-        const existingJob = await dynamoDB.get(checkParams).promise();
+        const existingJob = await dynamoDB.send(checkCommand);
         
         // Prepare item for DynamoDB
+        // In your Lambda, update the item construction:
         const item = {
             userId,
             jobId,
@@ -73,11 +76,11 @@ exports.handler = async (event) => {
                 experienceLevel: experienceLevel || '',
                 skills: skills || []
             },
-            score: 0,  // Initial score
-            scoreDetails: {},
-            lastScored: null,
-            notes: '',  // User can add notes later
-            applicationStatus: 'saved',  // saved, applied, interviewing, rejected, offer
+            score: body.score || 0,  // Use the score from request if provided
+            scoreDetails: body.scoreDetails || {},  // Use scoreDetails from request if provided
+            lastScored: body.score ? new Date().toISOString() : null,
+            notes: '',
+            applicationStatus: 'saved',
             applicationDate: null
         };
         
@@ -92,12 +95,12 @@ exports.handler = async (event) => {
         }
         
         // Save to DynamoDB
-        const params = {
+        const putCommand = new PutCommand({
             TableName: process.env.SAVED_JOBS_TABLE_NAME,
             Item: item
-        };
+        });
         
-        await dynamoDB.put(params).promise();
+        await dynamoDB.send(putCommand);
         
         console.log('Job saved successfully:', jobId);
         

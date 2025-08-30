@@ -118,48 +118,199 @@ const InternshipListings = () => {
 
   // Save/unsave listing functions
   const isSaved = (listingId) => !!savedListings[listingId];
-  
-  const toggleSaveListing = (listing) => {
+    
+  // Add a new state for saving status at the top of your component
+  const [isSavingJob, setIsSavingJob] = useState(false);
+
+  // Updated toggleSaveListing function with loading state
+  const toggleSaveListing = async (listing) => {
     if (!currentUserId) return;
-    const key = getUserStorageKey('saved_listings');
-    let map = {};
-    try { map = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
     
-    if (map[listing.id]) {
-      delete map[listing.id];
-      // Don't show notification for removal
-    } else {
-      map[listing.id] = {
-        id: listing.id,
-        title: listing.title,
-        company: listing.company,
-        location: listing.location,
-        locationType: listing.locationType,
-        salary: listing.salary,
-        apply_url: listing.apply_url,
-        postedDays: listing.postedDays,
-        industry: listing.industry,
-        jobType: listing.jobType,
-        source: listing.source,
-        description: listing.description,
-        requirements: listing.requirements,
-        raw: listing.raw,
-        timestamp: Date.now()
-      };
+    setIsSavingJob(true); // Start loading
+    
+    try {
+      const session = await fetchAuthSession();
+      const idToken = session.tokens?.idToken;
       
-      // Show notification popup for saving
-      setSavedListingTitle(listing.title);
-      setShowSaveNotification(true);
-      setShowSavedListings(true);
-      setTimeout(() => {
-        setShowSaveNotification(false);
-      }, 3000);
+      if (!idToken) {
+        throw new Error('No authentication token available');
+      }
+
+      const saveJobApi = awsConfig.aws_cloud_logic_custom.find(
+        api => api.name === 'save_job'
+      );
+      
+      if (isSaved(listing.id)) {
+        // Delete the job
+        const deleteApi = awsConfig.aws_cloud_logic_custom.find(
+          api => api.name === 'delete_saved_job'
+        );
+        
+        const response = await fetch(`${deleteApi.endpoint}/delete-job`, {
+          method: 'POST',
+          headers: {
+            'Authorization': idToken.toString(),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ jobId: listing.id })
+        });
+        
+        if (response.ok) {
+          // Update local state
+          setSavedListings(prev => {
+            const updated = {...prev};
+            delete updated[listing.id];
+            localStorage.setItem(getUserStorageKey('saved_listings'), JSON.stringify(updated));
+            return updated;
+          });
+          
+          // Also remove from compat map if it exists
+          setCompatMap(prev => {
+            const updated = {...prev};
+            delete updated[listing.id];
+            return updated;
+          });
+        }
+      } else {
+        // Check if we have compatibility data for this specific listing
+        const hasCompatibilityData = compatibilityResult && selectedInternship?.id === listing.id;
+        
+        // Build the request body
+        const requestBody = {
+          jobId: listing.id,
+          jobTitle: listing.title,
+          company: listing.company,
+          location: listing.location,
+          description: listing.fullDescription || listing.description || '',
+          requirements: Array.isArray(listing.requirements) ? listing.requirements : [],
+          url: listing.apply_url || '',
+          source: listing.source || '',
+          salary: listing.salary || '',
+          jobType: listing.jobType || '',
+          experienceLevel: 'Internship/Entry Level',
+          skills: []
+        };
+
+        // Add compatibility data if it exists
+        if (hasCompatibilityData) {
+          requestBody.score = compatibilityResult.score || 0;
+          requestBody.scoreDetails = {
+            explanation: compatibilityResult.explanation || '',
+            keyMatches: compatibilityResult.key_matches || [],
+            missingSkills: compatibilityResult.missing_skills || [],
+            recommendations: compatibilityResult.recommendations || []
+          };
+        }
+
+        const response = await fetch(`${saveJobApi.endpoint}/save-job`, {
+          method: 'POST',
+          headers: {
+            'Authorization': idToken.toString(),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(requestBody)
+        });
+        
+        if (response.ok) {
+          // Update local state IMMEDIATELY
+          const savedListing = {
+            ...listing,
+            savedAt: new Date().toISOString(),
+            score: hasCompatibilityData ? compatibilityResult.score : undefined
+          };
+          
+          setSavedListings(prev => {
+            const updated = {
+              ...prev,
+              [listing.id]: savedListing
+            };
+            // Also update localStorage
+            localStorage.setItem(getUserStorageKey('saved_listings'), JSON.stringify(updated));
+            window.dispatchEvent(new Event('saved-listings-updated'));
+            return updated;
+          });
+          
+          // If we saved with compatibility data, also update the compat map
+          if (hasCompatibilityData) {
+            saveCompatEntry(listing, compatibilityResult.score, compatibilityResult);
+          }
+          
+          // Show notifications
+          setSavedListingTitle(listing.title);
+          setShowSaveNotification(true);
+          setShowSavedListings(true);
+          setTimeout(() => setShowSaveNotification(false), 3000);
+        }
+      }
+    } catch (error) {
+      console.error('Error saving/deleting job:', error);
+      setError('Failed to save/delete job. Please try again.');
+    } finally {
+      setIsSavingJob(false); // Stop loading
     }
-    
-    localStorage.setItem(key, JSON.stringify(map));
-    setSavedListings(map);
-    window.dispatchEvent(new Event('saved-listings-updated'));
   };
+
+  // Add this function to fetch saved jobs
+  const fetchSavedJobs = async () => {
+    if (!currentUserId) return;
+    
+    try {
+      const session = await fetchAuthSession();
+      const idToken = session.tokens?.idToken;
+      
+      if (!idToken) return;
+
+      const getSavedJobsApi = awsConfig.aws_cloud_logic_custom.find(
+        api => api.name === 'get_saved_job'
+      );
+      
+      const response = await fetch(`${getSavedJobsApi.endpoint}/saved-job?limit=100`, {
+        method: 'GET',
+        headers: {
+          'Authorization': idToken.toString(),
+          'Content-Type': 'application/json',
+        }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        const savedMap = {};
+        data.jobs.forEach(job => {
+          savedMap[job.jobId] = {
+            id: job.jobId,
+            title: job.title,
+            company: job.company,
+            location: job.location,
+            score: job.score,
+            savedAt: job.savedAt,
+            scoreDetails: job.scoreHighlights
+          };
+        });
+        setSavedListings(savedMap);
+        
+        // Also update compat scores
+        const scoreMap = {};
+        data.jobs.forEach(job => {
+          if (job.score > 0) {
+            scoreMap[job.jobId] = {
+              score: job.score,
+              explanation: job.scoreHighlights?.recommendation || ''
+            };
+          }
+        });
+        setCompatMap(scoreMap);
+      }
+    } catch (error) {
+      console.error('Error fetching saved jobs:', error);
+    }
+  };
+
+  // Update the useEffect to call this
+  useEffect(() => {
+    if (currentUserId) {
+      fetchSavedJobs();
+    }
+  }, [currentUserId]);
 
   // Persist compat score after a successful check
   const saveCompatEntry = (listing, score, parsedPayload) => {
@@ -707,6 +858,7 @@ Be specific, constructive, and honest in your assessment. Reference actual conte
                   onClick={() => toggleSaveListing(selectedInternship)}
                   aria-label={saved ? 'Unsave listing' : 'Save listing'}
                   title={saved ? 'Unsave listing' : 'Save listing'}
+                  disabled={isSavingJob}
                   style={{
                     position: 'absolute',
                     left: 0,
@@ -720,7 +872,8 @@ Be specific, constructive, and honest in your assessment. Reference actual conte
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    cursor: 'pointer',
+                    cursor: isSavingJob ? 'not-allowed' : 'pointer',
+                    opacity: isSavingJob ? 0.5 : 1,
                     zIndex: 10
                   }}
                 >
@@ -1531,6 +1684,36 @@ Be specific, constructive, and honest in your assessment. Reference actual conte
                     </button>
                   </Flex>
                 </Card>
+              </View>
+            )}
+
+            {/* Processing Indicator - Add this right after the Save Notification Popup */}
+            {isSavingJob && (
+              <View
+                style={{
+                  position: 'fixed',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  zIndex: 10001,
+                  backgroundColor: 'rgba(30, 35, 45, 0.95)',
+                  padding: '2rem',
+                  borderRadius: '12px',
+                  border: '2px solid rgba(102, 126, 234, 0.5)',
+                  boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+                  minWidth: '250px',
+                  textAlign: 'center'
+                }}
+              >
+                <Flex direction="column" alignItems="center" gap="1rem">
+                  <Loader size="large" />
+                  <Text color="white" fontSize="1.1rem" fontWeight="600">
+                    Processing...
+                  </Text>
+                  <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
+                    Saving job details
+                  </Text>
+                </Flex>
               </View>
             )}
 
