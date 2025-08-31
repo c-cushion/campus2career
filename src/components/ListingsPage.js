@@ -54,40 +54,13 @@ const InternshipListings = () => {
 
   const getUserStorageKey = (base) => (currentUserId ? `${base}_${currentUserId}` : base);
 
+
+
   // Get current user ID on mount
   useEffect(() => {
     getCurrentUser().then(u => setCurrentUserId(u.userId)).catch(() => setCurrentUserId(null));
   }, []);
 
-  // Load saved listings & compat scores for this user
-  useEffect(() => {
-    if (!currentUserId) return;
-
-    const load = () => {
-      try {
-        const saved = JSON.parse(localStorage.getItem(getUserStorageKey('saved_listings')) || '{}');
-        setSavedListings(saved);
-        // Auto-show saved listings if there are any
-        if (Object.keys(saved).length > 0) {
-          setShowSavedListings(true);
-        }
-      } catch { setSavedListings({}); }
-      try {
-        setCompatMap(JSON.parse(localStorage.getItem(getUserStorageKey('compat_scores')) || '{}'));
-      } catch { setCompatMap({}); }
-    };
-
-    load();
-    const onCompat = () => load();
-    window.addEventListener('saved-listings-updated', onCompat);
-    window.addEventListener('compatibility-updated', onCompat);
-    window.addEventListener('storage', onCompat);
-    return () => {
-      window.removeEventListener('saved-listings-updated', onCompat);
-      window.removeEventListener('compatibility-updated', onCompat);
-      window.removeEventListener('storage', onCompat);
-    };
-  }, [currentUserId]);
 
   // Save search state
   useEffect(() => {
@@ -252,57 +225,123 @@ const InternshipListings = () => {
 
   // Add this function to fetch saved jobs
   const fetchSavedJobs = async () => {
+    console.log('1. fetchSavedJobs started');
     if (!currentUserId) return;
     
     try {
+      console.log('2. Getting session...');
       const session = await fetchAuthSession();
       const idToken = session.tokens?.idToken;
       
-      if (!idToken) return;
+      if (!idToken) {
+        console.log('No token, exiting');
+        return;
+      }
+      console.log('3. Got token');
 
       const getSavedJobsApi = awsConfig.aws_cloud_logic_custom.find(
         api => api.name === 'get_saved_job'
       );
+      console.log('4. API config found');
       
-      const response = await fetch(`${getSavedJobsApi.endpoint}/saved-job?limit=100`, {
+      const url = `${getSavedJobsApi.endpoint}/saved-job?limit=100`;
+      console.log('5. URL:', url);
+      
+      console.log('6. Making fetch...');
+      const response = await fetch(url, {
         method: 'GET',
         headers: {
           'Authorization': idToken.toString(),
           'Content-Type': 'application/json',
         }
       });
+      console.log('7. Fetch complete, status:', response.status);
       
       if (response.ok) {
+        console.log('8. Response OK, parsing JSON...');
         const data = await response.json();
+        console.log('9. Data received:', data);
+        
+        // Check if data structure is what we expect
+        if (!data.jobs) {
+          console.log('WARNING: No jobs property in response. Full response:', data);
+        }
+        
         const savedMap = {};
-        data.jobs.forEach(job => {
-          savedMap[job.jobId] = {
-            id: job.jobId,
-            title: job.title,
-            company: job.company,
-            location: job.location,
-            score: job.score,
-            savedAt: job.savedAt,
-            scoreDetails: job.scoreHighlights
-          };
-        });
+        if (data.jobs && Array.isArray(data.jobs)) {
+          console.log('10. Processing', data.jobs.length, 'jobs');
+          data.jobs.forEach(job => {
+            // Extract from jobDetails if it exists
+            const details = job.jobDetails || {};
+            
+            savedMap[job.jobId] = {
+              // Core identifiers
+              id: job.jobId,
+              title: details.title || job.title || 'Untitled',
+              company: details.company || job.company || '',
+              location: details.location || job.location || '',
+              locationType: details.locationType || 'On-site',
+              salary: details.salary || job.salary || 'Not specified',
+              
+              // Important fields for modal
+              description: details.description || 'No description available',
+              requirements: details.requirements || [],
+              apply_url: details.url || job.url || '',  // This fixes the "Missing redirect URL" error
+              source: details.source || job.source || 'Saved',
+              industry: details.industry || details.category || 'General',
+              jobType: details.jobType || job.jobType || 'Full-time',
+              
+              // Salary details if available
+              salaryMin: details.salaryMin || 0,
+              salaryMax: details.salaryMax || 0,
+              salaryPeriod: details.salaryPeriod || 'annum',
+              
+              // Dates and scores
+              postedDate: job.postedDate || job.savedAt,
+              postedDays: 0,
+              score: job.score || 0,
+              savedAt: job.savedAt,
+              matchScore: job.score || 0,
+              
+              // Store the full details for reference
+              fullDescription: details.description || '',
+              scoreDetails: job.scoreDetails || null, 
+              // Include raw data for debugging
+              raw: job
+            };
+          });
+        }
+        
+        console.log('11. Setting state with', Object.keys(savedMap).length, 'jobs');
         setSavedListings(savedMap);
         
-        // Also update compat scores
+        if (Object.keys(savedMap).length > 0) {
+          setShowSavedListings(true);
+        }
+        
+        // Also update compat scores if they exist
         const scoreMap = {};
-        data.jobs.forEach(job => {
-          if (job.score > 0) {
-            scoreMap[job.jobId] = {
-              score: job.score,
-              explanation: job.scoreHighlights?.recommendation || ''
-            };
-          }
-        });
+        if (data.jobs && Array.isArray(data.jobs)) {
+          data.jobs.forEach(job => {
+            if (job.score > 0) {
+              scoreMap[job.jobId] = {
+                score: job.score,
+                explanation: job.scoreHighlights?.recommendation || ''
+              };
+            }
+          });
+        }
         setCompatMap(scoreMap);
+        
+      } else {
+        console.log('ERROR: Response not OK');
+        const errorText = await response.text();
+        console.log('Error details:', errorText);
       }
     } catch (error) {
-      console.error('Error fetching saved jobs:', error);
+      console.error('CATCH: Error in fetchSavedJobs:', error.message);
     }
+    console.log('12. fetchSavedJobs finished');
   };
 
   // Update the useEffect to call this
@@ -646,50 +685,50 @@ const fetchInternships = async (searchKeywords = '') => {
       
       const compatibilityPrompt = `You are an expert recruitment consultant and career adviser based in the UK, specialising in matching candidates with suitable positions. Analyse the provided CV content against the job listing details to determine compatibility and suitability.
       
-Job Details:
-- Title: {jobTitle}
-- Industry: {jobIndustry}
-- Description: {jobDescription}
-- Requirements: {jobRequirements}
+  Job Details:
+  - Title: {jobTitle}
+  - Industry: {jobIndustry}
+  - Description: {jobDescription}
+  - Requirements: {jobRequirements}
 
-CV Information:
-- Filename: {cvFileName}
-- CV Score: {cvScore}
+  CV Information:
+  - Filename: {cvFileName}
+  - CV Score: {cvScore}
 
-Provide a thorough compatibility analysis focusing on:
+  Provide a thorough compatibility analysis focusing on:
 
-1. SKILLS ALIGNMENT: Compare the candidate's technical and soft skills against the job requirements. Identify exact matches, transferable skills, and any critical gaps.
+  1. SKILLS ALIGNMENT: Compare the candidate's technical and soft skills against the job requirements. Identify exact matches, transferable skills, and any critical gaps.
 
-2. EXPERIENCE RELEVANCE: Assess how the candidate's work history, achievements, and responsibilities align with what the employer is seeking.
+  2. EXPERIENCE RELEVANCE: Assess how the candidate's work history, achievements, and responsibilities align with what the employer is seeking.
 
-3. QUALIFICATIONS MATCH: Evaluate educational background, certifications, and professional development against the role's requirements.
+  3. QUALIFICATIONS MATCH: Evaluate educational background, certifications, and professional development against the role's requirements.
 
-4. CULTURAL FIT INDICATORS: Based on the CV's tone, structure, and content, assess potential alignment with the company culture implied in the job listing.
+  4. CULTURAL FIT INDICATORS: Based on the CV's tone, structure, and content, assess potential alignment with the company culture implied in the job listing.
 
-IMPORTANT: Use British English spelling throughout (e.g., analyse not analyze, specialising not specializing, colour not color, centre not center, programme not program).
+  IMPORTANT: Use British English spelling throughout (e.g., analyse not analyze, specialising not specializing, colour not color, centre not center, programme not program).
 
-Provide your response in EXACTLY this JSON format:
-{
-  "compatibility_score": [0-100 representing overall match percentage],
-  "explanation": "[2-3 sentences providing a concise overview of the candidate's suitability for this role, highlighting the most significant strengths and any major concerns]",
-  "key_matches": [
-    "[Specific skill, experience, or qualification from CV that directly matches job requirements]",
-    "[Another strong match with specific examples]",
-    "[Additional match - be specific and reference actual content]"
-  ],
-  "missing_skills": [
-    "[Critical requirement from job listing not evident in CV]",
-    "[Another gap that could impact application success]",
-    "[Additional missing element if applicable]"
-  ],
-  "recommendations": [
-    "[Specific advice on whether to apply and how to strengthen application]",
-    "[Suggestion for addressing any gaps or enhancing CV for this role]",
-    "[Additional recommendation for maximising success]"
-  ]
-}
+  Provide your response in EXACTLY this JSON format:
+  {
+    "compatibility_score": [0-100 representing overall match percentage],
+    "explanation": "[2-3 sentences providing a concise overview of the candidate's suitability for this role, highlighting the most significant strengths and any major concerns]",
+    "key_matches": [
+      "[Specific skill, experience, or qualification from CV that directly matches job requirements]",
+      "[Another strong match with specific examples]",
+      "[Additional match - be specific and reference actual content]"
+    ],
+    "missing_skills": [
+      "[Critical requirement from job listing not evident in CV]",
+      "[Another gap that could impact application success]",
+      "[Additional missing element if applicable]"
+    ],
+    "recommendations": [
+      "[Specific advice on whether to apply and how to strengthen application]",
+      "[Suggestion for addressing any gaps or enhancing CV for this role]",
+      "[Additional recommendation for maximising success]"
+    ]
+  }
 
-Be specific, constructive, and honest in your assessment. Reference actual content from both the CV and job listing. Consider entry-level/internship expectations appropriately - don't penalise lack of extensive experience for junior roles. Focus on potential, transferable skills, and learning ability for such positions.`;
+  Be specific, constructive, and honest in your assessment. Reference actual content from both the CV and job listing. Consider entry-level/internship expectations appropriately - don't penalise lack of extensive experience for junior roles. Focus on potential, transferable skills, and learning ability for such positions.`;
 
       const formattedPrompt = compatibilityPrompt
         .replace('{jobTitle}', internship.title)
@@ -740,6 +779,77 @@ Be specific, constructive, and honest in your assessment. Reference actual conte
       setCompatibilityResult(compatibilityData);
       saveCompatEntry(internship, compatibilityData.score, compatibilityData);
       
+      // If this job is already saved, update it with the score
+      if (isSaved(internship.id)) {
+        console.log('Updating saved job with compatibility score...');
+        
+        try {
+          const saveJobApi = awsConfig.aws_cloud_logic_custom.find(
+            api => api.name === 'save_job'
+          );
+          
+          // Prepare the update request with all job details plus the new score
+          const updateBody = {
+            jobId: internship.id,
+            jobTitle: internship.title,
+            company: internship.company,
+            location: internship.location,
+            description: internship.fullDescription || internship.description || '',
+            requirements: Array.isArray(internship.requirements) ? internship.requirements : [],
+            url: internship.apply_url || '',
+            source: internship.source || '',
+            salary: internship.salary || '',
+            jobType: internship.jobType || '',
+            experienceLevel: 'Internship/Entry Level',
+            skills: [],
+            score: compatibilityData.score,
+            scoreDetails: {
+              explanation: compatibilityData.explanation || '',
+              keyMatches: compatibilityData.key_matches || [],
+              missingSkills: compatibilityData.missing_skills || [],
+              recommendations: compatibilityData.recommendations || []
+            }
+          };
+          
+          const updateResponse = await fetch(`${saveJobApi.endpoint}/save-job`, {
+            method: 'POST',
+            headers: {
+              'Authorization': idToken.toString(),
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(updateBody)
+          });
+          
+          if (updateResponse.ok) {
+            console.log('Saved job updated with score successfully');
+            
+            // Update local state to reflect the score immediately
+            setSavedListings(prev => ({
+              ...prev,
+              [internship.id]: {
+                ...prev[internship.id],
+                score: compatibilityData.score,
+                scoreDetails: compatibilityData
+              }
+            }));
+            
+            // Also update the compat map
+            setCompatMap(prev => ({
+              ...prev,
+              [internship.id]: {
+                score: compatibilityData.score,
+                explanation: compatibilityData.explanation
+              }
+            }));
+          } else {
+            console.error('Failed to update saved job with score');
+          }
+        } catch (updateError) {
+          console.error('Error updating saved job:', updateError);
+          // Don't throw - the scoring worked, just the update failed
+        }
+      }
+      
     } catch (error) {
       console.error('Error checking compatibility:', error);
       setCompatibilityError(error.message || 'Failed to check compatibility. Please try again.');
@@ -765,6 +875,22 @@ Be specific, constructive, and honest in your assessment. Reference actual conte
   const handleInternshipClick = async (internship) => {
     setSelectedInternship(internship);
     setShowModal(true);
+ 
+     // If this saved job has a score, set the compatibility result
+    if (internship.score && internship.scoreDetails) {
+      setCompatibilityResult({
+        score: internship.score,
+        explanation: internship.scoreDetails.explanation || '',
+        key_matches: internship.scoreDetails.keyMatches || [],
+        missing_skills: internship.scoreDetails.missingSkills || [],
+        recommendations: internship.scoreDetails.recommendations || []
+      });
+      setShowCompatibility(true);  // Show the compatibility panel immediately
+    } else {
+      setCompatibilityResult(null);
+      setShowCompatibility(false);
+    }
+
     await fetchFullJobDescription(internship);
   };
 
