@@ -160,7 +160,7 @@ const LandingPage = ({ toggleAuth }) => {
             </Text>
           </View>
 
-          <Flex gap="1rem" flexWrap="wrap" justifyContent="center">
+          <Flex justifyContent="center">
             <Button
               variation="primary"
               size="large"
@@ -186,31 +186,6 @@ const LandingPage = ({ toggleAuth }) => {
               }}
             >
               Get Started
-            </Button>
-            
-            <Button
-              variation="link"
-              size="large"
-              style={{
-                color: 'white',
-                fontSize: '1.2rem',
-                padding: '1rem 2.5rem',
-                borderRadius: '30px',
-                fontWeight: '600',
-                border: '2px solid rgba(255,255,255,0.3)',
-                backgroundColor: 'transparent',
-                transition: 'all 0.3s'
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.backgroundColor = 'rgba(255,255,255,0.1)';
-                e.target.style.borderColor = 'rgba(255,255,255,0.5)';
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.backgroundColor = 'transparent';
-                e.target.style.borderColor = 'rgba(255,255,255,0.3)';
-              }}
-            >
-              Learn More →
             </Button>
           </Flex>
         </Flex>
@@ -266,7 +241,7 @@ const LandingPage = ({ toggleAuth }) => {
             position="relative"
             zIndex="2"
           >
-          {/* Step 1 - Updated to dark theme */}
+          {/* Step 1 - Upload CV */}
           <Card
             borderRadius="16px"
             padding="2.5rem"
@@ -323,7 +298,7 @@ const LandingPage = ({ toggleAuth }) => {
             </Flex>
           </Card>
 
-          {/* Step 2 - Updated to dark theme */}
+          {/* Step 2 - Search & Browse */}
           <Card
             borderRadius="16px"
             padding="2.5rem"
@@ -372,15 +347,15 @@ const LandingPage = ({ toggleAuth }) => {
                 <Text color="white" fontSize="2.5rem">🔍</Text>
               </View>
               <Heading level={4} textAlign="center" fontSize="1.5rem" style={{ color: 'white' }}>
-                Discover Internships
+                Search & Discover
               </Heading>
               <Text textAlign="center" color="rgba(255,255,255,0.7)" lineHeight="1.6">
-                Browse personalised internship matches based on your skills and preferences
+                Filter opportunities by location, field, and interests from multiple platforms
               </Text>
             </Flex>
           </Card>
 
-          {/* Step 3 - Updated to dark theme */}
+          {/* Step 3 - Check & Apply */}
           <Card
             borderRadius="16px"
             padding="2.5rem"
@@ -426,13 +401,13 @@ const LandingPage = ({ toggleAuth }) => {
                   boxShadow: '0 5px 20px rgba(102, 126, 234, 0.3)'
                 }}
               >
-                <Text color="white" fontSize="2.5rem">✨</Text>
+                <Text color="white" fontSize="2.5rem">🎯</Text>
               </View>
               <Heading level={4} textAlign="center" fontSize="1.5rem" style={{ color: 'white' }}>
-                Apply With Ease
+                Check & Apply
               </Heading>
               <Text textAlign="center" color="rgba(255,255,255,0.7)" lineHeight="1.6">
-                One-click applications to your top-matched roles with optimised CVs
+                Get CV compatibility analysis, then apply directly on the original platform
               </Text>
             </Flex>
           </Card>
