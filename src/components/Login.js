@@ -99,8 +99,35 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
     }
   };
 
+  // Add state to track which form is being displayed
+  const [currentFormType, setCurrentFormType] = useState(initialAuthMode);
+
   // Enhanced form submission handling
   useEffect(() => {
+    // Function to detect form type based on visible fields
+    const detectFormType = () => {
+      const firstNameField = document.querySelector('input[name="given_name"]');
+      const lastNameField = document.querySelector('input[name="family_name"]');
+      
+      // If we find name fields, it's the signup form
+      if (firstNameField || lastNameField) {
+        setCurrentFormType('signup');
+      } else {
+        setCurrentFormType('signin');
+      }
+    };
+
+    // Check form type on mount and when DOM changes
+    detectFormType();
+    
+    // Create observer to detect form changes
+    const observer = new MutationObserver(detectFormType);
+    observer.observe(document.body, { 
+      childList: true, 
+      subtree: true,
+      attributes: true 
+    });
+
     const handleSubmit = async (e) => {
       const form = e.target.closest('form');
       if (!form) return;
@@ -182,6 +209,7 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
 
     return () => {
       document.removeEventListener('submit', handleSubmit);
+      observer.disconnect();
     };
   }, []);
 
@@ -710,13 +738,13 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         </span>
       </div>
 
-      {/* Title section */}
-      <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(20px)', padding: '3rem 1rem', textAlign: 'center', width: '100%', position: 'relative', overflow: 'hidden', zIndex: 1 }}>
-        <h1 style={{ fontSize: '2.5rem', fontWeight: 'bold', margin: 0, color: 'white', textShadow: '0 2px 10px rgba(0,0,0,0.2)', position: 'relative', zIndex: 1 }}>
+      {/* Title section - Reduced padding for more compact design */}
+      <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(20px)', padding: '1.5rem 1rem', textAlign: 'center', width: '100%', position: 'relative', overflow: 'hidden', zIndex: 1 }}>
+        <h1 style={{ fontSize: '2rem', fontWeight: 'bold', margin: 0, color: 'white', textShadow: '0 2px 10px rgba(0,0,0,0.2)', position: 'relative', zIndex: 1 }}>
           {initialAuthMode === 'signin' ? 'Welcome Back!' : 'Join Campus2Career'}
         </h1>
-        <p style={{ color: 'rgba(255,255,255,0.9)', fontSize: '1.1rem', marginTop: '0.5rem', position: 'relative', zIndex: 1 }}>
-          {initialAuthMode === 'signin' ? 'Sign in to continue your internship journey' : 'Create an account to find your perfect internship'}
+        <p style={{ color: 'rgba(255,255,255,0.9)', fontSize: '1rem', marginTop: '0.3rem', position: 'relative', zIndex: 1 }}>
+          {initialAuthMode === 'signin' ? 'Sign in to continue your career journey' : 'Create an account to kickstart your career'}
         </p>
       </div>
 
@@ -740,8 +768,18 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         </div>
       )}
 
-      {/* Main auth container */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: '3rem 1rem', position: 'relative', zIndex: 1 }}>
+      {/* Main auth container - Add padding bottom for signup to account for fixed footer */}
+      <div style={{ 
+        flex: 1, 
+        display: 'flex', 
+        flexDirection: 'column', 
+        justifyContent: 'center', 
+        alignItems: 'center', 
+        padding: '2rem 1rem', 
+        paddingBottom: currentFormType === 'signup' ? '150px' : '2rem', // Extra padding for signup
+        position: 'relative', 
+        zIndex: 1 
+      }}>
         <div className="auth-content" style={{ maxWidth: '500px', width: '100%', position: 'relative' }}>
           <div style={{ position: 'absolute', top: '-2px', left: '-2px', right: '-2px', bottom: '-2px', background: 'linear-gradient(135deg, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.1) 100%)', borderRadius: '18px', zIndex: -1 }} />
           
@@ -804,18 +842,27 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
       {/* Email verification modal */}
       {showUnconfirmedModal && <EmailVerificationModal />}
 
-      {/* Footer */}
-      <div style={{ backgroundColor: '#2e3a46', padding: '2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem', boxShadow: '0 -2px 10px rgba(0,0,0,0.1)', marginTop: 'auto', position: 'relative', zIndex: 1 }}>
+      {/* Footer - Fixed at bottom of viewport */}
+      <div style={{ 
+        position: 'fixed',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        backgroundColor: '#2e3a46', 
+        padding: '2rem', 
+        display: 'flex', 
+        flexDirection: 'column', 
+        alignItems: 'center', 
+        gap: '1rem', 
+        boxShadow: '0 -2px 10px rgba(0,0,0,0.1)', 
+        zIndex: 1 
+      }}>
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <span style={{ color: 'white', fontSize: '1rem', fontWeight: '500', letterSpacing: '0.5px' }}>© 2025 Campus2Career</span>
+          <span style={{ color: 'white', fontSize: '1rem', fontWeight: '500', letterSpacing: '0.5px' }}>2025 Campus2Career</span>
           <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '1rem', margin: '0 0.5rem' }}>•</span>
           <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: '0.95rem' }}>Powered by <strong style={{ color: '#ffffff', fontWeight: '600' }}>OpenAI GPT-4o</strong></span>
         </div>
-        <div style={{ width: '100px', height: '3px', background: 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)', borderRadius: '2px', opacity: 0.8 }} />
-        <div style={{ display: 'flex', gap: '2rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-          <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.9rem', cursor: 'pointer', transition: 'all 0.2s', borderBottom: '2px solid transparent' }}>Privacy Policy</span>
-          <span style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.9rem', cursor: 'pointer', transition: 'all 0.2s', borderBottom: '2px solid transparent' }}>Terms of Service</span>
-        </div>
+        <div style={{ width: '300px', height: '3px', background: 'linear-gradient(90deg, #667eea 0%, #764ba2 100%)', borderRadius: '2px', opacity: 0.8 }} />
       </div>
     </div>
   );

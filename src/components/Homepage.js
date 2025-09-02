@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Flex,
   View,
@@ -290,7 +290,6 @@ const HomePage = ({ userAttributes }) => {
 
   // Updated to use actual file count instead of boolean check
   const activityStats = {
-    applications: 0,
     cvUploads: fileCount,
     savedJobs: 0
   };
@@ -308,9 +307,10 @@ const HomePage = ({ userAttributes }) => {
     return 'No CV Uploaded';
   };
 
+  // IMPORTANT: Changed return statement - removed minHeight: '100vh'
   return (
-    <View style={{ position: 'relative', overflow: 'hidden', minHeight: '100vh' }}>
-      {/* Full page animated background */}
+    <View style={{ position: 'relative', overflow: 'hidden', paddingBottom: '20px' }}>
+      {/* Full page animated background - stays fixed to viewport */}
       <View
         style={{
           position: 'fixed',
@@ -405,7 +405,7 @@ const HomePage = ({ userAttributes }) => {
                   Welcome back, {userAttributes?.given_name || 'User'}!
                 </Heading>
                 <Text fontSize="1.1rem" style={{ color: 'rgba(255,255,255,0.8)' }}>
-                  Your internship journey at a glance
+                  Your career journey at a glance
                 </Text>
               </Flex>
               
@@ -422,7 +422,7 @@ const HomePage = ({ userAttributes }) => {
               >
                 <Flex direction="column" gap="1rem">
                   <Flex justifyContent="space-between" alignItems="center">
-                    <Text fontWeight="bold" fontSize="1.1rem" color="white">Your ATS Score</Text>
+                    <Text fontWeight="bold" fontSize="1.1rem" color="white">Latest ATS Score</Text>
                     <View 
                       backgroundColor={currentScore > 0 ? getScoreColor(currentScore) : '#667eea'}
                       padding="0.25rem 0.75rem"
@@ -500,125 +500,7 @@ const HomePage = ({ userAttributes }) => {
             </Flex>
           </Card>
           
-          {/* Activity Card with dark theme */}
-          <Card 
-            borderRadius="12px" 
-            padding="2rem" 
-            margin="0 0 2rem 0"
-            style={{ 
-              background: 'rgba(30, 35, 45, 0.85)',
-              backdropFilter: 'blur(20px)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
-            }}
-          >
-            <Flex direction="column" gap="1.5rem">
-              <Heading level={3} style={{ color: 'white' }}>Your Activity</Heading>
-              
-              <Grid 
-                templateColumns={{base: '1fr', medium: 'repeat(3, 1fr)'}}
-                gap="1rem"
-              >
-                <Card 
-                  borderRadius="10px"
-                  padding="1.5rem"
-                  backgroundColor="rgba(52, 152, 219, 0.15)"
-                  border="1px solid rgba(52, 152, 219, 0.3)"
-                  style={{ transition: 'transform 0.2s' }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'translateY(0)';
-                  }}
-                >
-                  <Flex direction="column" gap="1rem" alignItems="center">
-                    <View 
-                      backgroundColor="#3498DB"
-                      width="48px"
-                      height="48px"
-                      borderRadius="12px"
-                      display="flex"
-                      alignItems="center"
-                      justifyContent="center"
-                    >
-                      <Text fontSize="1.5rem">📝</Text>
-                    </View>
-                    <Flex direction="column" alignItems="center" gap="0.25rem">
-                      <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">Applications</Text>
-                      <Text fontWeight="bold" fontSize="2rem" color="white">{activityStats.applications}</Text>
-                    </Flex>
-                  </Flex>
-                </Card>
-                
-                <Card 
-                  borderRadius="10px"
-                  padding="1.5rem"
-                  backgroundColor="rgba(46, 204, 113, 0.15)"
-                  border="1px solid rgba(46, 204, 113, 0.3)"
-                  style={{ transition: 'transform 0.2s' }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'translateY(0)';
-                  }}
-                >
-                  <Flex direction="column" gap="1rem" alignItems="center">
-                    <View 
-                      backgroundColor="#2ECC71"
-                      width="48px"
-                      height="48px"
-                      borderRadius="12px"
-                      display="flex"
-                      alignItems="center"
-                      justifyContent="center"
-                    >
-                      <Text fontSize="1.5rem">📄</Text>
-                    </View>
-                    <Flex direction="column" alignItems="center" gap="0.25rem">
-                      <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">CV Uploads</Text>
-                      <Text fontWeight="bold" fontSize="2rem" color="white">{activityStats.cvUploads}</Text>
-                    </Flex>
-                  </Flex>
-                </Card>
-                
-                <Card 
-                  borderRadius="10px"
-                  padding="1.5rem"
-                  backgroundColor="rgba(243, 156, 18, 0.15)"
-                  border="1px solid rgba(243, 156, 18, 0.3)"
-                  style={{ transition: 'transform 0.2s' }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'translateY(0)';
-                  }}
-                >
-                  <Flex direction="column" gap="1rem" alignItems="center">
-                    <View 
-                      backgroundColor="#F39C12"
-                      width="48px"
-                      height="48px"
-                      borderRadius="12px"
-                      display="flex"
-                      alignItems="center"
-                      justifyContent="center"
-                    >
-                      <Text fontSize="1.5rem">⭐</Text>
-                    </View>
-                    <Flex direction="column" alignItems="center" gap="0.25rem">
-                      <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">Saved Jobs</Text>
-                      <Text fontWeight="bold" fontSize="2rem" color="white">{activityStats.savedJobs}</Text>
-                    </Flex>
-                  </Flex>
-                </Card>
-              </Grid>
-            </Flex>
-          </Card>
-          
-          {/* Two-column layout for Recommendations and Tips */}
+          {/* Two-column layout with Activity on top right */}
           <Grid
             templateColumns={{
               base: "1fr",
@@ -626,7 +508,7 @@ const HomePage = ({ userAttributes }) => {
             }}
             gap="2rem"
           >
-            {/* Recommended Internships with dark theme */}
+            {/* Left Column - Most Compatible Jobs extending full height */}
             <Card 
               borderRadius="12px" 
               padding="2rem"
@@ -634,12 +516,13 @@ const HomePage = ({ userAttributes }) => {
                 background: 'rgba(30, 35, 45, 0.85)',
                 backdropFilter: 'blur(20px)',
                 border: '1px solid rgba(255,255,255,0.1)',
-                boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+                boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+                height: '100%'
               }}
             >
-              <Flex direction="column" gap="1.5rem">
+              <Flex direction="column" gap="1.5rem" height="100%">
                 <Flex justifyContent="space-between" alignItems="center">
-                  <Heading level={3} style={{ color: 'white' }}>Recommended Internships</Heading>
+                  <Heading level={3} style={{ color: 'white', fontSize: '1.3rem' }}>Most Compatible Jobs</Heading>
                   <Button
                     variation="link"
                     onClick={handleViewInternships}
@@ -667,360 +550,411 @@ const HomePage = ({ userAttributes }) => {
                   </Button>
                 </Flex>
                 
-                <Flex direction="column" gap="1rem">
-                  {/* Internship 1 */}
-                  <Card 
-                    borderRadius="10px" 
-                    padding="1.5rem" 
-                    backgroundColor="rgba(255,255,255,0.05)"
-                    border="1px solid rgba(255,255,255,0.1)"
-                    style={{ 
-                      cursor: 'pointer', 
-                      transition: 'all 0.2s',
-                      position: 'relative',
-                      overflow: 'hidden'
-                    }}
-                    onClick={handleViewInternships}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)';
-                      e.currentTarget.style.transform = 'translateY(-2px)';
-                      e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.2)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)';
-                      e.currentTarget.style.transform = 'translateY(0)';
-                      e.currentTarget.style.boxShadow = 'none';
-                    }}
-                  >
-                    <View 
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '4px',
-                        height: '100%',
-                        backgroundColor: '#2ECC71'
-                      }}
-                    />
-                    <Flex justifyContent="space-between" alignItems="center">
-                      <Flex direction="column" gap="0.5rem" marginLeft="0.5rem">
-                        <Heading level={4} style={{ color: 'white' }}>Data Science Intern</Heading>
-                        <Flex alignItems="center" gap="0.5rem">
-                          <Text color="rgba(255,255,255,0.7)">TechCorp UK</Text>
-                          <Text color="rgba(255,255,255,0.7)">•</Text>
-                          <Text color="rgba(255,255,255,0.7)">London</Text>
-                        </Flex>
-                      </Flex>
-                      <Flex 
-                        justifyContent="center"
-                        alignItems="center"
-                        backgroundColor="rgba(46, 204, 113, 0.15)"
-                        width="60px"
-                        height="60px"
-                        borderRadius="50%"
-                        border="2px solid #2ECC71"
-                      >
-                        <Text color="#2ECC71" fontWeight="bold" fontSize="1.1rem">92%</Text>
-                      </Flex>
+                <Flex direction="column" gap="1rem" flex="1">
+                  {/* Placeholder for when no compatible jobs are available */}
+                  <View style={{ 
+                    flex: 1, 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center',
+                    padding: '3rem 2rem',
+                    backgroundColor: 'rgba(255,255,255,0.03)',
+                    borderRadius: '10px',
+                    border: '1px dashed rgba(255,255,255,0.15)'
+                  }}>
+                    <Flex direction="column" gap="1rem" alignItems="center">
+                      <Text fontSize="2rem" style={{ opacity: 0.3 }}>🎯</Text>
+                      <Text color="rgba(255,255,255,0.6)" fontSize="1rem" fontWeight="500" textAlign="center">
+                        No Compatible Listings Yet
+                      </Text>
+                      <Text color="rgba(255,255,255,0.4)" fontSize="0.9rem" textAlign="center" lineHeight="1.6">
+                        Visit the Listings page and use the CV compatibility checker to compare your CV against internship descriptions. Your most compatible matches will appear here.
+                      </Text>
                     </Flex>
-                  </Card>
-                  
-                  {/* Internship 2 */}
-                  <Card 
-                    borderRadius="10px" 
-                    padding="1.5rem" 
-                    backgroundColor="rgba(255,255,255,0.05)"
-                    border="1px solid rgba(255,255,255,0.1)"
-                    style={{ 
-                      cursor: 'pointer', 
-                      transition: 'all 0.2s',
-                      position: 'relative',
-                      overflow: 'hidden'
-                    }}
-                    onClick={handleViewInternships}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)';
-                      e.currentTarget.style.transform = 'translateY(-2px)';
-                      e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,0,0,0.2)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)';
-                      e.currentTarget.style.transform = 'translateY(0)';
-                      e.currentTarget.style.boxShadow = 'none';
-                    }}
-                  >
-                    <View 
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '4px',
-                        height: '100%',
-                        backgroundColor: '#F39C12'
-                      }}
-                    />
-                    <Flex justifyContent="space-between" alignItems="center">
-                      <Flex direction="column" gap="0.5rem" marginLeft="0.5rem">
-                        <Heading level={4} style={{ color: 'white' }}>Software Engineering Intern</Heading>
-                        <Flex alignItems="center" gap="0.5rem">
-                          <Text color="rgba(255,255,255,0.7)">FinTech Solutions</Text>
-                          <Text color="rgba(255,255,255,0.7)">•</Text>
-                          <Text color="rgba(255,255,255,0.7)">Manchester</Text>
-                        </Flex>
-                      </Flex>
-                      <Flex 
-                        justifyContent="center"
-                        alignItems="center"
-                        backgroundColor="rgba(243, 156, 18, 0.15)"
-                        width="60px"
-                        height="60px"
-                        borderRadius="50%"
-                        border="2px solid #F39C12"
-                      >
-                        <Text color="#F39C12" fontWeight="bold" fontSize="1.1rem">78%</Text>
-                      </Flex>
-                    </Flex>
-                  </Card>
+                  </View>
                 </Flex>
               </Flex>
             </Card>
             
-            {/* CV Tips with dark theme */}
-            <Card 
-              borderRadius="12px" 
-              padding="2rem"
-              style={{ 
-                background: 'rgba(30, 35, 45, 0.85)',
-                backdropFilter: 'blur(20px)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
-              }}
-            >
-              <Flex direction="column" gap="1.5rem">
-                <Heading level={3} style={{ color: 'white' }}>AI Feedback</Heading>
-                
-                <Flex direction="column" gap="1rem">
-                  {loading && !cvFeedback ? (
-                    <Flex justifyContent="center" alignItems="center" height="120px">
-                      <Loader size="large" />
-                    </Flex>
-                  ) : cvFeedback && (cvFeedback.structure || cvFeedback.content || cvFeedback.keywords) ? (
-                    <>
-                      {/* Structure Feedback */}
-                      <Card 
-                        borderRadius="10px" 
-                        padding="1.5rem" 
-                        backgroundColor="rgba(52, 152, 219, 0.15)"
-                        border="1px solid rgba(52, 152, 219, 0.3)"
-                        style={{ transition: 'transform 0.2s', cursor: 'pointer' }}
-                        onClick={handleViewAllTips}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.transform = 'translateX(4px)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.transform = 'translateX(0)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
-                        }}
-                      >
-                        <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
-                            <Text fontSize="1.2rem">📋</Text>
-                            <Text color="#67b8ff" fontWeight="bold">Structure:</Text>
-                          </Flex>
-                          <Text 
-                            color="rgba(255,255,255,0.7)" 
-                            fontSize="0.9rem"
-                            style={{
-                              whiteSpace: 'pre-line',
-                              textAlign: 'center',
-                              lineHeight: '1.5'
-                            }}
-                          >
-                            {formatFeedbackText(cvFeedback.structure || 'Your CV structure will be analysed...')}
-                          </Text>
-                        </Flex>
-                      </Card>
-                      
-                      {/* Content Feedback */}
-                      <Card 
-                        borderRadius="10px" 
-                        padding="1.5rem" 
-                        backgroundColor="rgba(52, 152, 219, 0.15)"
-                        border="1px solid rgba(52, 152, 219, 0.3)"
-                        style={{ transition: 'transform 0.2s', cursor: 'pointer' }}
-                        onClick={handleViewAllTips}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.transform = 'translateX(4px)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.transform = 'translateX(0)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
-                        }}
-                      >
-                        <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
-                            <Text fontSize="1.2rem">📝</Text>
-                            <Text color="#67b8ff" fontWeight="bold">Content:</Text>
-                          </Flex>
-                          <Text 
-                            color="rgba(255,255,255,0.7)" 
-                            fontSize="0.9rem"
-                            style={{
-                              whiteSpace: 'pre-line',
-                              textAlign: 'center',
-                              lineHeight: '1.5'
-                            }}
-                          >
-                            {formatFeedbackText(cvFeedback.content || 'Content quality assessment will appear here...')}
-                          </Text>
-                        </Flex>
-                      </Card>
-                      
-                      {/* Keywords Feedback */}
-                      <Card 
-                        borderRadius="10px" 
-                        padding="1.5rem" 
-                        backgroundColor="rgba(52, 152, 219, 0.15)"
-                        border="1px solid rgba(52, 152, 219, 0.3)"
-                        style={{ transition: 'transform 0.2s', cursor: 'pointer' }}
-                        onClick={handleViewAllTips}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.transform = 'translateX(4px)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.transform = 'translateX(0)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
-                        }}
-                      >
-                        <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
-                            <Text fontSize="1.2rem">🔍</Text>
-                            <Text color="#67b8ff" fontWeight="bold">Keywords:</Text>
-                          </Flex>
-                          <Text 
-                            color="rgba(255,255,255,0.7)" 
-                            fontSize="0.9rem"
-                            style={{
-                              whiteSpace: 'pre-line',
-                              textAlign: 'center',
-                              lineHeight: '1.5'
-                            }}
-                          >
-                            {formatFeedbackText(cvFeedback.keywords || 'Industry keywords and ATS optimisation tips...')}
-                          </Text>
-                        </Flex>
-                      </Card>
-                    </>
-                  ) : (
-                    <>
-                      {/* Default tips when no CV analysis available */}
-                      <Card 
-                        borderRadius="10px" 
-                        padding="1.5rem" 
-                        backgroundColor="rgba(52, 152, 219, 0.15)"
-                        border="1px solid rgba(52, 152, 219, 0.3)"
-                        style={{ transition: 'transform 0.2s' }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.transform = 'translateX(4px)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.transform = 'translateX(0)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
-                        }}
-                      >
-                        <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
-                            <Text fontSize="1.2rem">💡</Text>
-                            <Text color="#67b8ff" fontWeight="bold">Upload your CV</Text>
-                          </Flex>
-                          <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ textAlign: 'center' }}>Get personalised AI feedback on structure, content, and keywords</Text>
-                        </Flex>
-                      </Card>
-                      
-                      <Card 
-                        borderRadius="10px" 
-                        padding="1.5rem" 
-                        backgroundColor="rgba(52, 152, 219, 0.15)"
-                        border="1px solid rgba(52, 152, 219, 0.3)"
-                        style={{ transition: 'transform 0.2s' }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.transform = 'translateX(4px)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.transform = 'translateX(0)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
-                        }}
-                      >
-                        <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
-                            <Text fontSize="1.2rem">📊</Text>
-                            <Text color="#67b8ff" fontWeight="bold">ATS Optimisation</Text>
-                          </Flex>
-                          <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ textAlign: 'center' }}>Improve your CV's compatibility with Applicant Tracking Systems</Text>
-                        </Flex>
-                      </Card>
-                      
-                      <Card 
-                        borderRadius="10px" 
-                        padding="1.5rem" 
-                        backgroundColor="rgba(52, 152, 219, 0.15)"
-                        border="1px solid rgba(52, 152, 219, 0.3)"
-                        style={{ transition: 'transform 0.2s' }}
-                        onMouseEnter={(e) => {
-                          e.currentTarget.style.transform = 'translateX(4px)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.currentTarget.style.transform = 'translateX(0)';
-                          e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
-                        }}
-                      >
-                        <Flex direction="column" gap="0.5rem">
-                          <Flex alignItems="center" gap="0.5rem" justifyContent="center">
-                            <Text fontSize="1.2rem">🎯</Text>
-                            <Text color="#67b8ff" fontWeight="bold">Industry Keywords</Text>
-                          </Flex>
-                          <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ textAlign: 'center' }}>Match your CV with industry-specific requirements</Text>
-                        </Flex>
-                      </Card>
-                    </>
-                  )}
+            {/* Right Column - Activity and AI Feedback stacked */}
+            <Flex direction="column" gap="2rem">
+              {/* Activity Card - Compact version */}
+              <Card 
+                borderRadius="12px" 
+                padding="1.5rem" 
+                style={{ 
+                  background: 'rgba(30, 35, 45, 0.85)',
+                  backdropFilter: 'blur(20px)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+                  position: 'relative',
+                  overflow: 'hidden'
+                }}
+              >
+                {/* Left side - Document/CV icon */}
+                <View style={{
+                  position: 'absolute',
+                  left: '50px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  opacity: 0.08,
+                  fontSize: '80px'
+                }}>
+                  📋
+                </View>
+
+                {/* Right side - Briefcase icon */}
+                <View style={{
+                  position: 'absolute',
+                  right: '50px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  opacity: 0.08,
+                  fontSize: '80px'
+                }}>
+                  💼
+                </View>
+
+                <Flex direction="column" gap="1rem" position="relative" zIndex="1">
+                  <Heading level={3} style={{ color: 'white', fontSize: '1.3rem' }}>Your Activity</Heading>
                   
-                  <Button
-                    variation="primary"
-                    onClick={handleViewAllTips}
-                    width="100%"
-                    fontSize="1rem"
-                    fontWeight="600"
-                    marginTop="0.5rem"
-                    style={{
-                      borderRadius: '8px',
-                      padding: '0.75rem',
-                      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                      border: 'none',
-                      color: 'white',
-                      transition: 'all 0.3s',
-                      boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.target.style.transform = 'translateY(-2px)';
-                      e.target.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.target.style.transform = 'translateY(0)';
-                      e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
-                    }}
+                  <Flex 
+                    gap="2rem"
+                    justifyContent="center"
+                    alignItems="center"
+                    padding="1rem 0"
                   >
-                    {cvFeedback ? 'Upload & Get New Analysis' : 'Upload CV & Get Analysis'}
-                  </Button>
+                    {/* CV Uploads Stat - Smaller */}
+                    <Flex 
+                      direction="column" 
+                      alignItems="center" 
+                      gap="0.5rem"
+                      style={{
+                        padding: '1.5rem 2.5rem',
+                        background: 'linear-gradient(135deg, rgba(46, 204, 113, 0.1) 0%, rgba(46, 204, 113, 0.2) 100%)',
+                        borderRadius: '15px',
+                        border: '2px solid rgba(46, 204, 113, 0.3)',
+                        position: 'relative',
+                        minWidth: '160px'
+                      }}
+                    >
+                      <View 
+                        style={{
+                          width: '50px',
+                          height: '50px',
+                          borderRadius: '50%',
+                          background: 'linear-gradient(135deg, #2ECC71 0%, #27AE60 100%)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          boxShadow: '0 5px 15px rgba(46, 204, 113, 0.3)'
+                        }}
+                      >
+                        <Text fontSize="1.5rem">📄</Text>
+                      </View>
+                      <View style={{ textAlign: 'center' }}>
+                        <Text fontWeight="bold" fontSize="2rem" color="white" style={{ lineHeight: '1' }}>
+                          {activityStats.cvUploads}
+                        </Text>
+                        <Text color="rgba(255,255,255,0.8)" fontSize="0.95rem" marginTop="0.25rem">
+                          CV Uploads
+                        </Text>
+                        <Text color="rgba(255,255,255,0.5)" fontSize="0.75rem" marginTop="0.25rem">
+                          {activityStats.cvUploads === 0 ? 'Start your journey' : 'Keep improving'}
+                        </Text>
+                      </View>
+                    </Flex>
+
+                    {/* Divider */}
+                    <View 
+                      style={{
+                        width: '1px',
+                        height: '60px',
+                        background: 'linear-gradient(180deg, transparent, rgba(255,255,255,0.15), transparent)',
+                      }}
+                    />
+
+                    {/* Saved Jobs Stat - Smaller */}
+                    <Flex 
+                      direction="column" 
+                      alignItems="center" 
+                      gap="0.5rem"
+                      style={{
+                        padding: '1.5rem 2.5rem',
+                        background: 'linear-gradient(135deg, rgba(243, 156, 18, 0.1) 0%, rgba(243, 156, 18, 0.2) 100%)',
+                        borderRadius: '15px',
+                        border: '2px solid rgba(243, 156, 18, 0.3)',
+                        position: 'relative',
+                        minWidth: '160px'
+                      }}
+                    >
+                      <View 
+                        style={{
+                          width: '50px',
+                          height: '50px',
+                          borderRadius: '50%',
+                          background: 'linear-gradient(135deg, #F39C12 0%, #E67E22 100%)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          boxShadow: '0 5px 15px rgba(243, 156, 18, 0.3)'
+                        }}
+                      >
+                        <Text fontSize="1.5rem">⭐</Text>
+                      </View>
+                      <View style={{ textAlign: 'center' }}>
+                        <Text fontWeight="bold" fontSize="2rem" color="white" style={{ lineHeight: '1' }}>
+                          {activityStats.savedJobs}
+                        </Text>
+                        <Text color="rgba(255,255,255,0.8)" fontSize="0.95rem" marginTop="0.25rem">
+                          Saved Jobs
+                        </Text>
+                        <Text color="rgba(255,255,255,0.5)" fontSize="0.75rem" marginTop="0.25rem">
+                          {activityStats.savedJobs === 0 ? 'Explore opportunities' : 'Ready to apply'}
+                        </Text>
+                      </View>
+                    </Flex>
+                  </Flex>
                 </Flex>
-              </Flex>
-            </Card>
+              </Card>
+            
+              {/* AI Feedback Card */}
+              <Card 
+                borderRadius="12px" 
+                padding="2rem"
+                style={{ 
+                  background: 'rgba(30, 35, 45, 0.85)',
+                  backdropFilter: 'blur(20px)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+                }}
+              >
+                <Flex direction="column" gap="1.5rem">
+                  <Heading level={3} style={{ color: 'white' }}>AI Feedback</Heading>
+                  
+                  <Flex direction="column" gap="1rem">
+                    {loading && !cvFeedback ? (
+                      <Flex justifyContent="center" alignItems="center" height="120px">
+                        <Loader size="large" />
+                      </Flex>
+                    ) : cvFeedback && (cvFeedback.structure || cvFeedback.content || cvFeedback.keywords) ? (
+                      <>
+                        {/* Structure Feedback */}
+                        <Card 
+                          borderRadius="10px" 
+                          padding="1.5rem" 
+                          backgroundColor="rgba(52, 152, 219, 0.15)"
+                          border="1px solid rgba(52, 152, 219, 0.3)"
+                          style={{ transition: 'transform 0.2s', cursor: 'pointer' }}
+                          onClick={handleViewAllTips}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateX(4px)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateX(0)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                          }}
+                        >
+                          <Flex direction="column" gap="0.5rem">
+                            <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                              <Text fontSize="1.2rem">📋</Text>
+                              <Text color="#67b8ff" fontWeight="bold">Structure:</Text>
+                            </Flex>
+                            <Text 
+                              color="rgba(255,255,255,0.7)" 
+                              fontSize="0.9rem"
+                              style={{
+                                whiteSpace: 'pre-line',
+                                textAlign: 'center',
+                                lineHeight: '1.5'
+                              }}
+                            >
+                              {formatFeedbackText(cvFeedback.structure || 'Your CV structure will be analysed...')}
+                            </Text>
+                          </Flex>
+                        </Card>
+                        
+                        {/* Content Feedback */}
+                        <Card 
+                          borderRadius="10px" 
+                          padding="1.5rem" 
+                          backgroundColor="rgba(52, 152, 219, 0.15)"
+                          border="1px solid rgba(52, 152, 219, 0.3)"
+                          style={{ transition: 'transform 0.2s', cursor: 'pointer' }}
+                          onClick={handleViewAllTips}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateX(4px)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateX(0)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                          }}
+                        >
+                          <Flex direction="column" gap="0.5rem">
+                            <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                              <Text fontSize="1.2rem">📝</Text>
+                              <Text color="#67b8ff" fontWeight="bold">Content:</Text>
+                            </Flex>
+                            <Text 
+                              color="rgba(255,255,255,0.7)" 
+                              fontSize="0.9rem"
+                              style={{
+                                whiteSpace: 'pre-line',
+                                textAlign: 'center',
+                                lineHeight: '1.5'
+                              }}
+                            >
+                              {formatFeedbackText(cvFeedback.content || 'Content quality assessment will appear here...')}
+                            </Text>
+                          </Flex>
+                        </Card>
+                        
+                        {/* Keywords Feedback */}
+                        <Card 
+                          borderRadius="10px" 
+                          padding="1.5rem" 
+                          backgroundColor="rgba(52, 152, 219, 0.15)"
+                          border="1px solid rgba(52, 152, 219, 0.3)"
+                          style={{ transition: 'transform 0.2s', cursor: 'pointer' }}
+                          onClick={handleViewAllTips}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateX(4px)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateX(0)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                          }}
+                        >
+                          <Flex direction="column" gap="0.5rem">
+                            <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                              <Text fontSize="1.2rem">🔍</Text>
+                              <Text color="#67b8ff" fontWeight="bold">Keywords:</Text>
+                            </Flex>
+                            <Text 
+                              color="rgba(255,255,255,0.7)" 
+                              fontSize="0.9rem"
+                              style={{
+                                whiteSpace: 'pre-line',
+                                textAlign: 'center',
+                                lineHeight: '1.5'
+                              }}
+                            >
+                              {formatFeedbackText(cvFeedback.keywords || 'Industry keywords and ATS optimisation tips...')}
+                            </Text>
+                          </Flex>
+                        </Card>
+                      </>
+                    ) : (
+                      <>
+                        {/* Default tips when no CV analysis available */}
+                        <Card 
+                          borderRadius="10px" 
+                          padding="1.5rem" 
+                          backgroundColor="rgba(52, 152, 219, 0.15)"
+                          border="1px solid rgba(52, 152, 219, 0.3)"
+                          style={{ transition: 'transform 0.2s' }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateX(4px)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateX(0)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                          }}
+                        >
+                          <Flex direction="column" gap="0.5rem">
+                            <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                              <Text fontSize="1.2rem">💡</Text>
+                              <Text color="#67b8ff" fontWeight="bold">Upload your CV</Text>
+                            </Flex>
+                            <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ textAlign: 'center' }}>Get personalised AI feedback on structure, content, and keywords</Text>
+                          </Flex>
+                        </Card>
+                        
+                        <Card 
+                          borderRadius="10px" 
+                          padding="1.5rem" 
+                          backgroundColor="rgba(52, 152, 219, 0.15)"
+                          border="1px solid rgba(52, 152, 219, 0.3)"
+                          style={{ transition: 'transform 0.2s' }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateX(4px)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateX(0)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                          }}
+                        >
+                          <Flex direction="column" gap="0.5rem">
+                            <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                              <Text fontSize="1.2rem">📊</Text>
+                              <Text color="#67b8ff" fontWeight="bold">ATS Optimisation</Text>
+                            </Flex>
+                            <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ textAlign: 'center' }}>Improve your CV's compatibility with Applicant Tracking Systems</Text>
+                          </Flex>
+                        </Card>
+                        
+                        <Card 
+                          borderRadius="10px" 
+                          padding="1.5rem" 
+                          backgroundColor="rgba(52, 152, 219, 0.15)"
+                          border="1px solid rgba(52, 152, 219, 0.3)"
+                          style={{ transition: 'transform 0.2s' }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateX(4px)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.25)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'translateX(0)';
+                            e.currentTarget.style.backgroundColor = 'rgba(52, 152, 219, 0.15)';
+                          }}
+                        >
+                          <Flex direction="column" gap="0.5rem">
+                            <Flex alignItems="center" gap="0.5rem" justifyContent="center">
+                              <Text fontSize="1.2rem">🎯</Text>
+                              <Text color="#67b8ff" fontWeight="bold">Industry Keywords</Text>
+                            </Flex>
+                            <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem" style={{ textAlign: 'center' }}>Match your CV with industry-specific requirements</Text>
+                          </Flex>
+                        </Card>
+                      </>
+                    )}
+                    
+                    <Button
+                      variation="primary"
+                      onClick={handleViewAllTips}
+                      width="100%"
+                      fontSize="1rem"
+                      fontWeight="600"
+                      marginTop="0.5rem"
+                      style={{
+                        borderRadius: '8px',
+                        padding: '0.75rem',
+                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                        border: 'none',
+                        color: 'white',
+                        transition: 'all 0.3s',
+                        boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.target.style.transform = 'translateY(-2px)';
+                        e.target.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.target.style.transform = 'translateY(0)';
+                        e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
+                      }}
+                    >
+                      {cvFeedback ? 'Upload & Get New Analysis' : 'Upload CV & Get Analysis'}
+                    </Button>
+                  </Flex>
+                </Flex>
+              </Card>
+            </Flex>
           </Grid>
         </View>
       </View>

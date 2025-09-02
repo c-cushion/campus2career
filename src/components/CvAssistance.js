@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Flex,
   View,
@@ -900,8 +900,7 @@ const loadMostRecentAvailableAnalysis = async (excludeFileName = null, fileList 
 
   if (authStatus === "checking") {
     return (
-      <View style={{ position: 'relative', overflow: 'hidden', minHeight: '100vh' }}>
-        {/* Full page animated background */}
+      <View style={{ position: 'relative', overflow: 'hidden' }}>        {/* Full page animated background */}
         <View
           style={{
             position: 'fixed',
