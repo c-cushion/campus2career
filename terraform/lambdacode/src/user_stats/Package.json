@@ -1,0 +1,10 @@
+{
+  "name": "save-job-lambda",
+  "version": "1.0.0",
+  "description": "Lambda function to save job listings to DynamoDB",
+  "main": "index.js",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.370.0",
+    "@aws-sdk/lib-dynamodb": "^3.370.0"
+  }
+}

@@ -35,6 +35,18 @@ resource "aws_dynamodb_table" "cv_analysis_results" {
     enabled = true
   }
 
+  attribute {
+    name = "cognitoUserId"
+    type = "S"
+  }
+  
+  # Add this Global Secondary Index
+  global_secondary_index {
+    name            = "cognitoUserId-index"
+    hash_key        = "cognitoUserId"
+    projection_type = "ALL"  # Include all attributes in the index
+  }
+
   tags = {
     Name = "cv-analysis-results"
   }
