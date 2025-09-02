@@ -113,6 +113,21 @@ resource "aws_vpc_endpoint" "s3" {
   }
 }
 
+resource "aws_vpc_endpoint" "dynamodb" {
+  vpc_id            = aws_vpc.main.id
+  service_name      = "com.amazonaws.${var.region}.dynamodb"
+  vpc_endpoint_type = "Gateway"
+  
+  route_table_ids = [
+    aws_route_table.private_rt.id,
+    aws_route_table.public_rt.id
+  ]
+  
+  tags = {
+    Name = "dynamodb-vpc-endpoint"
+  }
+}
+
 resource "random_id" "suffix" {
   byte_length = 4
 }

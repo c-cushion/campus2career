@@ -110,6 +110,12 @@ const awsConfig = {
       "authorizationType": "AMAZON_COGNITO_USER_POOLS"
     },
     {
+      "name": "user_stats",
+      "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_USER_STATS'),
+      "region": getEnvVar('REACT_APP_AWS_REGION'),
+      "authorizationType": "AMAZON_COGNITO_USER_POOLS"
+    },
+    {
       "name": "get_saved_job_details",
       "endpoint": getEnvVar('REACT_APP_API_ENDPOINT_GET_SAVED_JOB_DETAILS'),
       "region": getEnvVar('REACT_APP_AWS_REGION'),
