@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { Authenticator, useAuthenticator, View, Alert } from '@aws-amplify/ui-react';
-import { signIn, signUp, confirmSignUp, resendSignUpCode } from 'aws-amplify/auth';
+import { useEffect, useState } from 'react';
+import { Authenticator } from '@aws-amplify/ui-react';
+import { signIn, confirmSignUp, resendSignUpCode } from 'aws-amplify/auth';
 import '@aws-amplify/ui-react/styles.css';
 
 const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {

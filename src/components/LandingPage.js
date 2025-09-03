@@ -9,10 +9,8 @@ import {
   Grid
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
-import { useNavigate } from 'react-router-dom';
 
 const LandingPage = ({ toggleAuth }) => {
-  const navigate = useNavigate();
 
   const handleGetStarted = () => {
     // Call toggleAuth with true to indicate sign-up mode
