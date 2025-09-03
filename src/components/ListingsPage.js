@@ -1455,24 +1455,22 @@ const fetchInternships = async (searchKeywords = '') => {
       <style>{`
         /* Compatibility circle chip on listing cards */
         .compat-chip{
-          position:absolute; 
-          top:12px; 
-          right:12px; 
-          width:48px; 
-          height:48px; 
+          width:64px; 
+          height:64px; 
           pointer-events:none;
+          margin-right: 0.75rem;
         }
         .compat-ring{
-          width:48px; 
-          height:48px; 
+          width:64px; 
+          height:64px; 
           border-radius:50%; 
           display:flex; 
           align-items:center; 
           justify-content:center;
         }
         .compat-inner{
-          width:38px; 
-          height:38px; 
+          width:52px; 
+          height:52px; 
           border-radius:50%;
           background:rgba(20,22,28,0.9); 
           border:1px solid rgba(255,255,255,.15);
@@ -1481,7 +1479,7 @@ const fetchInternships = async (searchKeywords = '') => {
           justify-content:center; 
           color:#fff; 
           font-weight:800; 
-          font-size:.85rem;
+          font-size:1.1rem;
         }
 
         input::placeholder {
@@ -1963,15 +1961,6 @@ const fetchInternships = async (searchKeywords = '') => {
                         >
                           <span style={{ color: '#E74C3C', fontSize: '1.2rem', lineHeight: '1' }}>×</span>
                         </button>
-
-                        {/* Compatibility circle chip if score exists */}
-                        {typeof compatScore === 'number' && (
-                          <div className="compat-chip">
-                            <div className="compat-ring" style={{ background: `conic-gradient(${ringColor} ${compatScore * 3.6}deg, rgba(255,255,255,0.12) 0deg)` }}>
-                              <div className="compat-inner"><span>{compatScore}</span></div>
-                            </div>
-                          </div>
-                        )}
                         
                         <Flex alignItems="center" gap="1.5rem">
                           <View
@@ -2019,6 +2008,15 @@ const fetchInternships = async (searchKeywords = '') => {
                               </Badge>
                             </Flex>
                           </Flex>
+
+                          {/* Compatibility circle chip if score exists */}
+                          {typeof compatScore === 'number' && (
+                            <div className="compat-chip">
+                              <div className="compat-ring" style={{ background: `conic-gradient(${ringColor} ${compatScore * 3.6}deg, rgba(255,255,255,0.12) 0deg)` }}>
+                                <div className="compat-inner"><span>{compatScore}</span></div>
+                              </div>
+                            </div>
+                          )}
 
                           <Button
                             variation="primary"
@@ -2250,6 +2248,15 @@ const fetchInternships = async (searchKeywords = '') => {
                               </Badge>
                             </Flex>
                           </Flex>
+
+                          {/* Compatibility circle chip if score exists */}
+                          {typeof compatScore === 'number' && (
+                            <div className="compat-chip">
+                              <div className="compat-ring" style={{ background: `conic-gradient(${ringColor} ${compatScore * 3.6}deg, rgba(255,255,255,0.12) 0deg)` }}>
+                                <div className="compat-inner"><span>{compatScore}</span></div>
+                              </div>
+                            </div>
+                          )}
 
                           <Button
                             variation="primary"
