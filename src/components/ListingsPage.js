@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import DOMPurify from 'dompurify';
 import { 
   Flex,
   View,
@@ -1190,17 +1191,19 @@ const fetchInternships = async (searchKeywords = '') => {
                     </Alert>
                   ) : (
                     <>
-                      <Text 
-                        color="rgba(255,255,255,0.8)" 
+                      <div 
+                        className="job-description"
                         style={{ 
-                          whiteSpace: 'pre-wrap',
-                          wordBreak: 'break-word',
+                          color: 'rgba(255,255,255,0.8)',
                           lineHeight: '1.6',
-                          display: 'block'
+                          wordBreak: 'break-word'
                         }}
-                      >
-                        {selectedInternship.fullDescription || selectedInternship.description || 'No description available'}
-                      </Text>
+                        dangerouslySetInnerHTML={{ 
+                          __html: DOMPurify.sanitize(
+                            selectedInternship.fullDescription || selectedInternship.description || 'No description available'
+                          )
+                        }}
+                      />
                       
                       {selectedInternship.descriptionEnhanced && (
                         <Badge 
@@ -1482,6 +1485,113 @@ const fetchInternships = async (searchKeywords = '') => {
           font-size:1.1rem;
         }
 
+        /* Job description HTML rendering styles */
+        .job-description p {
+          margin-bottom: 1rem;
+          color: rgba(255,255,255,0.8);
+        }
+
+        .job-description strong {
+          color: white;
+          font-weight: 600;
+        }
+
+        .job-description ul, 
+        .job-description ol {
+          margin: 1rem 0;
+          padding-left: 1.5rem;
+          color: rgba(255,255,255,0.8);
+        }
+
+        .job-description li {
+          margin-bottom: 0.5rem;
+          line-height: 1.6;
+        }
+
+        .job-description br {
+          display: block;
+          margin-bottom: 0.5rem;
+        }
+
+        .job-description h1,
+        .job-description h2,
+        .job-description h3,
+        .job-description h4,
+        .job-description h5,
+        .job-description h6 {
+          color: white;
+          margin-top: 1.5rem;
+          margin-bottom: 0.75rem;
+          font-weight: 600;
+        }
+
+        .job-description h1 { font-size: 1.5rem; }
+        .job-description h2 { font-size: 1.3rem; }
+        .job-description h3 { font-size: 1.1rem; }
+        .job-description h4 { font-size: 1rem; }
+        .job-description h5 { font-size: 0.9rem; }
+        .job-description h6 { font-size: 0.85rem; }
+
+        .job-description a {
+          color: #667eea;
+          text-decoration: underline;
+        }
+
+        .job-description a:hover {
+          color: #764ba2;
+        }
+
+        .job-description blockquote {
+          border-left: 3px solid rgba(102, 126, 234, 0.5);
+          padding-left: 1rem;
+          margin: 1rem 0;
+          color: rgba(255,255,255,0.7);
+          font-style: italic;
+        }
+
+        .job-description code {
+          background: rgba(102, 126, 234, 0.2);
+          padding: 0.2rem 0.4rem;
+          border-radius: 3px;
+          font-family: monospace;
+          font-size: 0.9em;
+          color: rgba(255,255,255,0.9);
+        }
+
+        .job-description pre {
+          background: rgba(30, 35, 45, 0.5);
+          padding: 1rem;
+          border-radius: 6px;
+          overflow-x: auto;
+          margin: 1rem 0;
+        }
+
+        .job-description table {
+          width: 100%;
+          border-collapse: collapse;
+          margin: 1rem 0;
+        }
+
+        .job-description th,
+        .job-description td {
+          border: 1px solid rgba(255,255,255,0.1);
+          padding: 0.5rem;
+          text-align: left;
+        }
+
+        .job-description th {
+          background: rgba(102, 126, 234, 0.2);
+          color: white;
+          font-weight: 600;
+        }
+
+        .job-description hr {
+          border: none;
+          border-top: 1px solid rgba(255,255,255,0.2);
+          margin: 1.5rem 0;
+        }
+
+        /* Input placeholder styles */
         input::placeholder {
           color: rgba(255, 255, 255, 0.4) !important;
           font-style: italic;
