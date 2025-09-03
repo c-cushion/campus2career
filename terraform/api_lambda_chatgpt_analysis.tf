@@ -26,6 +26,7 @@ module "chatgpt_analysis_api" {
   environment_variables = {
     S3_BUCKET_NAME = aws_s3_bucket.user_files.id
     CV_ANALYSIS_TABLE_NAME = aws_dynamodb_table.cv_analysis_results.name
+    SAVED_JOBS_TABLE_NAME  = aws_dynamodb_table.scored_jobs.name
     
     # ChatGPT Configuration
     CHATGPT_MODEL = "gpt-4o-mini"
@@ -72,4 +73,39 @@ module "chatgpt_analysis_gateway_responses" {
 output "chatgpt_analysis_api_url" {
   description = "The public API URL for ChatGPT"
   value       = module.chatgpt_analysis_api.api_url
+}
+
+# Add policy for ChatGPT Lambda to access the scored_jobs table
+resource "aws_iam_policy" "chatgpt_scored_jobs_access" {
+  name        = "chatgpt-scored-jobs-access-${random_id.suffix.hex}"
+  description = "Allow ChatGPT Lambda to access scored jobs DynamoDB table"
+  
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:GetItem"
+        ]
+        Resource = [
+          aws_dynamodb_table.scored_jobs.arn,
+          "${aws_dynamodb_table.scored_jobs.arn}/index/*"
+        ]
+      }
+    ]
+  })
+}
+
+# Attach the policy to the ChatGPT Lambda role
+resource "aws_iam_role_policy_attachment" "chatgpt_scored_jobs" {
+  role       = "chatgpt-analysis-${random_id.suffix.hex}_lambda_role"
+  policy_arn = aws_iam_policy.chatgpt_scored_jobs_access.arn
+  
+  depends_on = [
+    module.chatgpt_analysis_api,
+    aws_iam_policy.chatgpt_scored_jobs_access
+  ]
 }

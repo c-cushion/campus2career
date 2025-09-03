@@ -16,7 +16,7 @@ module "score_cv_job_api" {
   add_api               = true
 
   environment_variables = {
-    SAVED_JOBS_TABLE_NAME  = aws_dynamodb_table.saved_jobs.name
+    SAVED_JOBS_TABLE_NAME  = aws_dynamodb_table.scored_jobs.name
     CV_TABLE_NAME          = aws_dynamodb_table.cv_analysis_results.name
   }
 }

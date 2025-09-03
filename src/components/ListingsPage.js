@@ -751,7 +751,21 @@ const fetchInternships = async (searchKeywords = '') => {
           s3Uri: s3Uri,
           fileName: cvData.fileName,
           identityId: identityId,
-          systemPrompt: formattedPrompt
+          systemPrompt: formattedPrompt,
+          jobDetails: {
+            jobId: internship.id,
+            title: internship.title,
+            company: internship.company,
+            location: internship.location,
+            description: internship.fullDescription || internship.description || '',
+            requirements: Array.isArray(internship.requirements) ? internship.requirements : [],
+            url: internship.apply_url || '',
+            source: internship.source || '',
+            salary: internship.salary || '',
+            jobType: internship.jobType || '',
+            experienceLevel: 'Internship/Entry Level',
+            skills: []
+          }
         })
       });
       

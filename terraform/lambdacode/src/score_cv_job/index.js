@@ -67,7 +67,7 @@ function calculateSkillsMatch(cvData, jobDetails) {
     return (matchedSkills / requiredSkills.length) * 100;
 }
 
-// Main scoring function
+// Main scoring function ccccccccccccc
 async function calculateScore(cvData, jobDetails) {
     const scoreDetails = {
         skillsMatch: 0,

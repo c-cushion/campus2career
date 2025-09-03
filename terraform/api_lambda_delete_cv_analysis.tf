@@ -19,7 +19,8 @@ module "delete_cv_analysis_api" {
   # Pass environment variables
   environment_variables = {
     CV_ANALYSIS_TABLE_NAME = aws_dynamodb_table.cv_analysis_results.name
-    S3_BUCKET_NAME        = aws_s3_bucket.user_files.id
+    SAVED_JOBS_TABLE_NAME  = aws_dynamodb_table.scored_jobs.name
+    S3_BUCKET_NAME         = aws_s3_bucket.user_files.id
   }
 }
 
