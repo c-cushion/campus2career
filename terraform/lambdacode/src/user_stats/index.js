@@ -19,15 +19,15 @@ exports.handler = async (event) => {
         const userId = event.requestContext.authorizer.claims.sub;
         console.log('User ID:', userId);
         
-        // Query cv-analysis-results table for top 5 scored items
-        const cvAnalysisPromise = queryCVAnalysisResults(userId);
+        // Query scored jobs table for top 5 scored items
+        const scoredJobsPromise = queryScoredJobs(userId);
         
         // Query saved jobs table for total count
         const savedJobsPromise = querySavedJobsCount(userId);
         
         // Execute both queries in parallel
-        const [cvAnalysisData, savedJobsCount] = await Promise.all([
-            cvAnalysisPromise,
+        const [scoredJobsData, savedJobsCount] = await Promise.all([
+            scoredJobsPromise,
             savedJobsPromise
         ]);
         
@@ -36,8 +36,8 @@ exports.handler = async (event) => {
             userId,
             timestamp: new Date().toISOString(),
             cvAnalysis: {
-                topScored: cvAnalysisData.items,
-                count: cvAnalysisData.count
+                topScored: scoredJobsData.items,
+                count: scoredJobsData.count
             },
             savedJobs: {
                 totalCount: savedJobsCount
@@ -65,13 +65,16 @@ exports.handler = async (event) => {
     }
 };
 
-async function queryCVAnalysisResults(userId) {
+async function queryScoredJobs(userId) {
     try {
-        // Query using the GSI on cognitoUserId field
+        console.log(`Querying scored_jobs table: ${process.env.SCORED_TABLE_NAME}`);
+        console.log(`Looking for cognitoUserId: ${userId}`);
+        
+        // Query using the cognitoUserId GSI instead of the primary key
         const queryCommand = new QueryCommand({
-            TableName: process.env.CV_ANALYSIS_TABLE_NAME,
-            IndexName: 'cognitoUserId-index',  // Use the GSI
-            KeyConditionExpression: 'cognitoUserId = :cognitoUserId',
+            TableName: process.env.SCORED_TABLE_NAME,
+            IndexName: 'cognitoUserId-index',  // USE THE GSI!
+            KeyConditionExpression: 'cognitoUserId = :cognitoUserId',  // Query by cognitoUserId
             ExpressionAttributeValues: {
                 ':cognitoUserId': userId  // This is the Cognito User Pool sub
             },
@@ -79,62 +82,64 @@ async function queryCVAnalysisResults(userId) {
         });
         
         const result = await dynamoDB.send(queryCommand);
-        console.log(`Found ${result.Items?.length || 0} CV analysis records for user`);
+        console.log(`Found ${result.Items?.length || 0} scored job records for user`);
         
         // Sort by score field in descending order and take top 5
         const sortedItems = (result.Items || [])
             .filter(item => item.score && item.score > 0)  // Only include items with a score > 0
             .map(item => {
-                console.log(`Processing item ${item.analysisId}: score = ${item.score}`);
+                console.log(`Processing job ${item.jobId}: score = ${item.score}, title = ${item.jobDetails?.title}`);
                 
-                // Parse keywordsFeedback and structureFeedback if they exist
-                let keywords = [];
-                let structure = {};
-                
-                try {
-                    if (item.keywordsFeedback) {
-                        keywords = typeof item.keywordsFeedback === 'string' 
-                            ? JSON.parse(item.keywordsFeedback) 
-                            : item.keywordsFeedback;
-                    }
-                } catch (e) {
-                    console.log('Could not parse keywordsFeedback');
-                }
-                
-                try {
-                    if (item.structureFeedback) {
-                        structure = typeof item.structureFeedback === 'string' 
-                            ? JSON.parse(item.structureFeedback) 
-                            : item.structureFeedback;
-                    }
-                } catch (e) {
-                    console.log('Could not parse structureFeedback');
-                }
+                // Extract job details
+                const jobDetails = item.jobDetails || {};
                 
                 return {
-                    analysisId: item.analysisId,
+                    // Job identification
+                    jobId: item.jobId,
                     userId: item.userId,
                     cognitoUserId: item.cognitoUserId,
-                    fileName: item.fileName || 'Unknown',
-                    score: item.score,  // Use the score field directly
-                    createdAt: item.createdAt,
-                    keywordsFeedback: keywords,
-                    structureFeedback: structure,
-                    contentFeedback: item.contentFeedback || ''
+                    
+                    // Job information from jobDetails
+                    jobTitle: jobDetails.title || 'Unknown Position',
+                    company: jobDetails.company || 'Unknown Company',
+                    location: jobDetails.location || 'Location not specified',
+                    
+                    // Score information
+                    score: item.score,
+                    scoreDetails: item.scoreDetails || {},
+                    lastScored: item.lastScored,
+                    
+                    // Additional job details
+                    jobType: jobDetails.jobType || '',
+                    experienceLevel: jobDetails.experienceLevel || '',
+                    salary: jobDetails.salary || '',
+                    url: jobDetails.url || '',
+                    
+                    // Application tracking
+                    applicationStatus: item.applicationStatus || 'saved',
+                    applicationDate: item.applicationDate,
+                    savedAt: item.savedAt,
+                    
+                    // CV information
+                    cvFileName: item.cvFileName || '',
+                    
+                    // For display in UI
+                    createdAt: item.savedAt || item.lastScored
                 };
             })
+            .filter(item => item.score > 0)  // Double-check to ensure no zero scores
             .sort((a, b) => b.score - a.score)  // Sort by score descending
             .slice(0, 5);  // Take top 5
         
-        console.log(`Returning ${sortedItems.length} top scored items out of ${result.Items?.length} total`);
+        console.log(`Returning ${sortedItems.length} top scored jobs out of ${result.Items?.length} total`);
         
         return {
             items: sortedItems,
-            count: result.Items?.length || 0
+            count: (result.Items || []).filter(item => item.score && item.score > 0).length
         };
         
     } catch (error) {
-        console.error('Error querying CV analysis results:', error);
+        console.error('Error querying scored jobs:', error);
         throw error;
     }
 }

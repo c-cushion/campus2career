@@ -1,100 +1,16 @@
 const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
 const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
-// ===== NEW IMPORTS FOR DYNAMODB =====
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, PutCommand } = require('@aws-sdk/lib-dynamodb');
-const { v4: uuidv4 } = require('uuid');
-// ===== END NEW IMPORTS =====
 
 const secretsClient = new SecretsManagerClient();
 const s3Client = new S3Client();
-// ===== NEW DYNAMODB CLIENT =====
 const dynamoClient = new DynamoDBClient({});
 const docClient = DynamoDBDocumentClient.from(dynamoClient);
-// ===== END NEW DYNAMODB CLIENT =====
 
 const https = require('https');
 const mammoth = require('mammoth');
 const pdf = require('pdf-parse');
-
-// ===== NEW DYNAMODB FUNCTIONS =====
-// Get table name from environment variable
-const DYNAMODB_TABLE_NAME = process.env.CV_ANALYSIS_TABLE_NAME;
-
-// Function to parse CV analysis sections
-function parseCVAnalysis(analysisText) {
-    const sections = {
-        structure: '',
-        content: '',
-        keywords: '',
-        score: 0
-    };
-    
-    try {
-        const structureMatch = analysisText.match(/STRUCTURE:\s*(.+?)(?=\n\nCONTENT:|$)/s);
-        if (structureMatch) sections.structure = structureMatch[1].trim();
-        
-        const contentMatch = analysisText.match(/CONTENT:\s*(.+?)(?=\n\nKEYWORDS:|$)/s);
-        if (contentMatch) sections.content = contentMatch[1].trim();
-        
-        const keywordsMatch = analysisText.match(/KEYWORDS:\s*(.+?)(?=\n\nSCORE:|$)/s);
-        if (keywordsMatch) sections.keywords = keywordsMatch[1].trim();
-        
-        const scoreMatch = analysisText.match(/SCORE:\s*(\d+)/);
-        if (scoreMatch) sections.score = parseInt(scoreMatch[1]);
-    } catch (error) {
-        console.error('Error parsing CV analysis:', error);
-    }
-    
-    return sections;
-}
-
-// Function to store analysis in DynamoDB
-async function storeInDynamoDB(userId, userEmail, fileName, analysisResult, cognitoUserId) {
-    // Check if DynamoDB is configured
-    if (!DYNAMODB_TABLE_NAME) {
-        console.log('CV_ANALYSIS_TABLE_NAME not set, skipping DynamoDB storage');
-        return null;
-    }
-    
-    try {
-        const analysis = parseCVAnalysis(analysisResult);
-        const timestamp = Date.now();
-        
-        const item = {
-            userId: userId,
-            cognitoUserId: cognitoUserId,
-            timestamp: timestamp,
-            analysisId: uuidv4(),
-            userEmail: userEmail,
-            fileName: fileName,
-            structureFeedback: analysis.structure,
-            contentFeedback: analysis.content,
-            keywordsFeedback: analysis.keywords,
-            score: analysis.score,
-            fullAnalysis: analysisResult,
-            createdAt: new Date(timestamp).toISOString(),
-            ttl: Math.floor(timestamp / 1000) + (30 * 24 * 60 * 60) // 30 days TTL
-        };
-        
-        await docClient.send(new PutCommand({
-            TableName: DYNAMODB_TABLE_NAME,
-            Item: item
-        }));
-        
-        console.log('Successfully stored CV analysis in DynamoDB');
-        return { 
-            analysisId: item.analysisId, 
-            score: item.score,
-            timestamp: item.timestamp 
-        };
-        
-    } catch (error) {
-        console.error('DynamoDB storage error:', error);
-        return null;
-    }
-}
-// ===== END NEW DYNAMODB FUNCTIONS =====
 
 exports.handler = async (event) => {
   console.log('Starting Lambda function');
@@ -129,7 +45,7 @@ exports.handler = async (event) => {
   let userId = null;
   if (claims) {
     userData = "User: " + (claims.email || claims.sub || 'authenticated user');
-    userId = claims.sub; // This is the user's unique identifier
+    userId = claims.sub;
   }
   
   let secretValue = "not retrieved";
@@ -169,16 +85,6 @@ exports.handler = async (event) => {
     try {
       // Parse the request body
       const body = JSON.parse(event.body || '{}');
-      
-      /* Request body can now include:
-       * - s3Uri: S3 URI of the file (e.g., "s3://bucket/key")
-       * - fileName: Name of the file
-       * - bucketName: S3 bucket name (optional if s3Uri provided)
-       * - s3Key: S3 object key (optional if s3Uri provided)
-       * - identityId: User's Cognito Identity ID (for legacy format)
-       * - systemPrompt: Custom system prompt to override the default (optional)
-       * - userPromptTemplate: Custom user prompt template (optional)
-       */
       
       // Handle both old format (for backwards compatibility) and new S3 URI format
       let s3Key, bucketName, fileName;
@@ -298,49 +204,100 @@ exports.handler = async (event) => {
       // Call ChatGPT API for CV analysis with optional custom prompt
       const analysisResult = await analyzeCVWithChatGPT(apiKey, cvContent, fileName, customSystemPrompt, customUserPromptTemplate);
 
-      // ===== DEBUG LOGGING =====
-      console.log('DynamoDB Debug Info:');
-      console.log('- Table Name from env:', DYNAMODB_TABLE_NAME || 'NOT SET');
-      console.log('- User ID:', userId || 'NOT FOUND');
-      console.log('- User ID (claims.sub):', claims?.sub || 'NOT FOUND');
-      console.log('- User Email:', claims?.email || 'NOT FOUND');
-      console.log('- Claims object:', JSON.stringify(claims, null, 2));
-      // ===== END DEBUG =====
-      
-      // ===== STORE IN DYNAMODB =====
-      let dynamoResult = null;
-      // Use identityId instead of userId
-      let userIdentityId = body.identityId;
-
-      if (userIdentityId && DYNAMODB_TABLE_NAME) {
-        console.log('Attempting to store in DynamoDB...');
-        dynamoResult = await storeInDynamoDB(
-          userIdentityId,  // This will now be the Cognito Identity ID
-          claims?.email || 'unknown',
-          fileName,
-          analysisResult, 
-          claims?.sub
-        );
-        console.log('DynamoDB storage result:', dynamoResult);
-      } else {
-        console.log('Skipping DynamoDB storage - missing identityId or table name');
-        console.log('identityId:', userIdentityId);
-        console.log('DYNAMODB_TABLE_NAME:', DYNAMODB_TABLE_NAME);
+      // Parse the compatibility result
+      let compatibilityScore = 0;
+      let scoreDetails = {};
+      try {
+        const parsed = JSON.parse(analysisResult);
+        compatibilityScore = parsed.compatibility_score || 0;
+        scoreDetails = {
+          explanation: parsed.explanation || '',
+          keyMatches: parsed.key_matches || [],
+          missingSkills: parsed.missing_skills || [],
+          recommendations: parsed.recommendations || []
+        };
+        console.log('Parsed compatibility score:', compatibilityScore);
+      } catch (e) {
+        console.error('Error parsing compatibility result:', e);
+        // If parsing fails, still continue but with score of 0
       }
-      // ===== END DYNAMODB STORAGE =====
 
+      // Save to scored jobs table
+      const SCORED_JOBS_TABLE = process.env.SAVED_JOBS_TABLE_NAME;
+      let savedToTable = false;
+      
+      if (SCORED_JOBS_TABLE && body.jobDetails) {
+        try {
+          console.log('Saving to scored jobs table:', SCORED_JOBS_TABLE);
+          
+          // Determine the userId to use (Identity Pool ID for backward compatibility)
+          const tableUserId = body.identityId || userId || claims?.sub;
+          
+          // Get the Cognito User Pool sub (this is what we'll query with)
+          const cognitoUserId = claims?.sub || userId;
+          
+          if (!tableUserId) {
+            console.error('No user ID available for saving to table');
+          } else {
+            // Use the same format as your save_job Lambda
+            const item = {
+              userId: tableUserId,  // Keep using Identity Pool ID for primary key
+              cognitoUserId: cognitoUserId,  // ADD THIS: Cognito User Pool sub for GSI queries
+              jobId: body.jobDetails.jobId,
+              savedAt: new Date().toISOString(),
+              jobDetails: {
+                title: body.jobDetails.title || '',
+                company: body.jobDetails.company || '',
+                location: body.jobDetails.location || '',
+                description: body.jobDetails.description || '',
+                requirements: body.jobDetails.requirements || [],
+                url: body.jobDetails.url || '',
+                source: body.jobDetails.source || '',
+                salary: body.jobDetails.salary || '',
+                jobType: body.jobDetails.jobType || '',
+                experienceLevel: body.jobDetails.experienceLevel || 'Internship/Entry Level',
+                skills: body.jobDetails.skills || []
+              },
+              score: compatibilityScore,
+              scoreDetails: scoreDetails,
+              lastScored: new Date().toISOString(),
+              notes: '',
+              applicationStatus: 'scored',
+              applicationDate: null,
+              cvFileName: fileName
+            };
+            
+            // Log what we're saving for debugging
+            console.log('Saving with userId:', tableUserId);
+            console.log('Saving with cognitoUserId:', cognitoUserId);
+            
+            await docClient.send(new PutCommand({
+              TableName: SCORED_JOBS_TABLE,
+              Item: item
+            }));
+            
+            console.log('Successfully saved scored job to table for jobId:', body.jobDetails.jobId);
+            savedToTable = true;
+          }
+        } catch (error) {
+          console.error('Error saving to scored jobs table:', error);
+          // Don't fail the request if storage fails
+        }
+      } else {
+        console.log('Skipping table save - Table:', SCORED_JOBS_TABLE ? 'exists' : 'not configured', 
+                   '- Job details:', body.jobDetails ? 'provided' : 'not provided');
+      }
       
       return {
         statusCode: 200,
         headers,
         body: JSON.stringify({ 
-          translated: analysisResult, // Keep the same field name for compatibility
+          translated: analysisResult,
           status: "success",
           fileName: fileName,
-          // ===== NEW: ADD STORAGE INFO =====
-          stored: dynamoResult ? true : false,
-          storageDetails: dynamoResult
-          // ===== END STORAGE INFO =====
+          score: compatibilityScore,
+          scoreDetails: scoreDetails,
+          savedToTable: savedToTable
         })
       };
     } catch (error) {

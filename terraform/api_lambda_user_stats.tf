@@ -17,7 +17,7 @@ module "user_stats_api" {
   add_api               = true
   
   environment_variables = {
-    CV_ANALYSIS_TABLE_NAME = aws_dynamodb_table.cv_analysis_results.name
+    SCORED_TABLE_NAME = aws_dynamodb_table.scored_jobs.name
     SAVED_JOBS_TABLE_NAME  = aws_dynamodb_table.saved_jobs.name
   }
 }
@@ -42,7 +42,9 @@ resource "aws_iam_policy" "user_stats_dynamodb" {
           aws_dynamodb_table.cv_analysis_results.arn,
           "${aws_dynamodb_table.cv_analysis_results.arn}/index/*",
           aws_dynamodb_table.saved_jobs.arn,
-          "${aws_dynamodb_table.saved_jobs.arn}/index/*"
+          "${aws_dynamodb_table.saved_jobs.arn}/index/*",
+           aws_dynamodb_table.scored_jobs.arn,
+          "${aws_dynamodb_table.scored_jobs.arn}/index/*"
         ]
       }
     ]
@@ -75,3 +77,4 @@ output "user_stats_lambda_role" {
   value       = module.user_stats_api.lambda_role_name
   description = "IAM role name for User Stats Lambda"
 }
+
