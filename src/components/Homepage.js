@@ -265,11 +265,11 @@ const HomePage = ({ userAttributes }) => {
   useEffect(() => {
     const handleFeedbackUpdate = () => {
       if (currentUserId) {
+        console.log('Feedback event triggered - refreshing data');
         // Only fetch from API, no localStorage
         fetchFileCount();
         fetchUserStats();
-        // Call fetchLatestCVScore last to ensure it has the final say on the score
-        fetchLatestCVScore();
+        fetchLatestCVScore(); // Call it exactly like fetchUserStats
       }
     };
     
