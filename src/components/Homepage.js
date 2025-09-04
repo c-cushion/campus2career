@@ -29,11 +29,6 @@ const HomePage = ({ userAttributes }) => {
   const [savedJobsCount, setSavedJobsCount] = useState(0);
   const [topScoredJobs, setTopScoredJobs] = useState([]);
   const [loadingStats, setLoadingStats] = useState(true);
-
-  // Function to get user-specific localStorage key
-  const getUserStorageKey = (baseKey) => {
-    return currentUserId ? `${baseKey}_${currentUserId}` : baseKey;
-  };
   
   // Function to format feedback text with proper line breaks
   const formatFeedbackText = (text) => {
@@ -60,33 +55,6 @@ const HomePage = ({ userAttributes }) => {
     setCurrentScore(0);
     setCvFileName(null);
     setCvFeedback(null);
-    if (currentUserId) {
-      localStorage.removeItem(getUserStorageKey('cv_latest_feedback'));
-    }
-  };
-  
-  // Function to load user-specific data from localStorage
-  const loadUserData = () => {
-    if (!currentUserId) return;
-    
-    try {
-      const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-      if (savedFeedback) {
-        const feedback = JSON.parse(savedFeedback);
-        if (feedback.score > 0) {
-          setCurrentScore(feedback.score || 0);
-          setCvFileName(feedback.fileName || null);
-          setCvFeedback(feedback);
-        } else {
-          resetToDefaults();
-        }
-      } else {
-        resetToDefaults();
-      }
-    } catch (e) {
-      console.error('Error loading user data:', e);
-      resetToDefaults();
-    }
   };
 
   // Function to fetch actual file count from S3
@@ -156,11 +124,7 @@ const HomePage = ({ userAttributes }) => {
       
       if (data.cvAnalysis && Array.isArray(data.cvAnalysis.topScored)) {
         setTopScoredJobs(data.cvAnalysis.topScored);
-        
-        if (data.cvAnalysis.topScored.length > 0 && data.cvAnalysis.topScored[0].score > currentScore) {
-          setCurrentScore(data.cvAnalysis.topScored[0].score);
-          setCvFileName(data.cvAnalysis.topScored[0].fileName);
-        }
+        // Don't set current score from user stats - only from the dedicated CV analysis API
       }
       
     } catch (error) {
@@ -170,7 +134,7 @@ const HomePage = ({ userAttributes }) => {
     }
   };
 
-  // Fetch latest CV analysis result
+  // Fetch latest CV analysis result - UPDATED TO REMOVE CACHING
   const fetchLatestCVScore = async () => {
     try {
       setLoading(true);
@@ -180,10 +144,7 @@ const HomePage = ({ userAttributes }) => {
       
       if (!idToken) {
         console.log('No authentication token available');
-        const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-        if (!savedFeedback) {
-          resetToDefaults();
-        }
+        resetToDefaults(); // Always reset, no fallback
         setLoading(false);
         return;
       }
@@ -194,10 +155,7 @@ const HomePage = ({ userAttributes }) => {
       
       if (!apiConfig) {
         console.log('CV analysis results API not configured');
-        const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-        if (!savedFeedback) {
-          resetToDefaults();
-        }
+        resetToDefaults(); // Always reset, no fallback
         setLoading(false);
         return;
       }
@@ -209,52 +167,37 @@ const HomePage = ({ userAttributes }) => {
         headers: {
           'Authorization': idToken.toString(),
           'Content-Type': 'application/json',
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache'
         }
       });
       
       if (!response.ok) {
-        if (response.status === 404 || response.status === 401) {
-          console.log('No CV analysis found from API');
-          const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-          if (!savedFeedback) {
-            resetToDefaults();
-          }
-          setLoading(false);
-          return;
-        }
-        throw new Error(`HTTP error! Status: ${response.status}`);
+        console.log('No CV analysis found from API');
+        resetToDefaults(); // Always reset when API says no data
+        setLoading(false);
+        return;
       }
       
       const data = await response.json();
       
       if (data.success && data.results && data.results.score > 0) {
-        const feedbackData = {
+        // Only set state from API data, no localStorage saving
+        setCurrentScore(data.results.score || 0);
+        setCvFileName(data.results.fileName || null);
+        setCvFeedback({
           ...data.results.feedback,
           score: data.results.score || 0,
           fileName: data.results.fileName || null
-        };
-        
-        setCurrentScore(data.results.score || 0);
-        setCvFileName(data.results.fileName || null);
-        setCvFeedback(feedbackData);
-        
-        if (currentUserId) {
-          localStorage.setItem(getUserStorageKey('cv_latest_feedback'), JSON.stringify(feedbackData));
-        }
+        });
       } else {
         console.log('No valid results from API');
-        const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-        if (!savedFeedback) {
-          resetToDefaults();
-        }
+        resetToDefaults(); // Reset if no valid data
       }
       
     } catch (err) {
       console.error('Error fetching CV score:', err);
-      const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-      if (!savedFeedback) {
-        resetToDefaults();
-      }
+      resetToDefaults(); // Reset on any error
     } finally {
       setLoading(false);
     }
@@ -275,36 +218,42 @@ const HomePage = ({ userAttributes }) => {
     getCurrentUserData();
   }, []);
 
-  // Load user data when currentUserId changes
+  // Load user data when currentUserId changes - UPDATED
   useEffect(() => {
     if (currentUserId) {
-      const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-      if (savedFeedback) {
-        try {
-          const feedback = JSON.parse(savedFeedback);
-          if (feedback.score > 0) {
-            loadUserData();
-          } else {
-            resetToDefaults();
-          }
-        } catch (e) {
-          resetToDefaults();
-        }
-      } else {
-        resetToDefaults();
-      }
-      
-      fetchLatestCVScore();
+      console.log('User ID set, fetching all data...');
+      // Don't check localStorage, just fetch from API
+      resetToDefaults(); // Start fresh
       fetchFileCount();
       fetchUserStats();
+      // Call fetchLatestCVScore last to ensure it has the final say on the score
+      fetchLatestCVScore();
     }
   }, [currentUserId]);
+  
+  // Refresh data when navigating to this page (location changes)
+  useEffect(() => {
+    if (currentUserId) {
+      console.log('Navigation detected, refreshing CV data...');
+      // Add a small delay to ensure the database has the latest data
+      const timer = setTimeout(() => {
+        fetchLatestCVScore();
+        fetchUserStats();
+        fetchFileCount();
+      }, 500); // 500ms delay
+      
+      return () => clearTimeout(timer);
+    }
+  }, [routeLocation.pathname, currentUserId]); // Triggers when route changes
   
   // Refresh user stats when window gains focus
   useEffect(() => {
     const handleFocus = () => {
       if (currentUserId) {
+        console.log('Window focused - refreshing data');
+        fetchFileCount();
         fetchUserStats();
+        fetchLatestCVScore(); // Call it exactly like fetchUserStats
       }
     };
     
@@ -312,28 +261,21 @@ const HomePage = ({ userAttributes }) => {
     return () => window.removeEventListener('focus', handleFocus);
   }, [currentUserId]);
 
-  // Listen for storage changes
+  // Listen for feedback update events only - UPDATED
   useEffect(() => {
-    const handleStorageChange = (e) => {
-      if (e.key === getUserStorageKey('cv_latest_feedback') && currentUserId) {
-        loadUserData();
-      }
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    
     const handleFeedbackUpdate = () => {
       if (currentUserId) {
-        loadUserData();
+        // Only fetch from API, no localStorage
         fetchFileCount();
         fetchUserStats();
+        // Call fetchLatestCVScore last to ensure it has the final say on the score
+        fetchLatestCVScore();
       }
     };
     
     window.addEventListener('cvFeedbackUpdated', handleFeedbackUpdate);
 
     return () => {
-      window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('cvFeedbackUpdated', handleFeedbackUpdate);
     };
   }, [currentUserId]);
