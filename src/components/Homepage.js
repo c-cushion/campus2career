@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import ListingsDisplay from './ListingsDisplay';
 import { 
   Flex,
   View,
@@ -30,11 +29,6 @@ const HomePage = ({ userAttributes }) => {
   const [savedJobsCount, setSavedJobsCount] = useState(0);
   const [topScoredJobs, setTopScoredJobs] = useState([]);
   const [loadingStats, setLoadingStats] = useState(true);
-
-  // Function to get user-specific localStorage key
-  const getUserStorageKey = (baseKey) => {
-    return currentUserId ? `${baseKey}_${currentUserId}` : baseKey;
-  };
   
   // Function to format feedback text with proper line breaks
   const formatFeedbackText = (text) => {
@@ -61,40 +55,6 @@ const HomePage = ({ userAttributes }) => {
     setCurrentScore(0);
     setCvFileName(null);
     setCvFeedback(null);
-    if (currentUserId) {
-      localStorage.removeItem(getUserStorageKey('cv_latest_feedback'));
-      localStorage.removeItem(`cv_latest_s3uri_${currentUserId}`);  // Also clear the S3 URI
-    }
-  };
-  
-  // Function to load user-specific data from localStorage
-  const loadUserData = () => {
-    if (!currentUserId) return;
-    
-    try {
-      const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-      if (savedFeedback) {
-        const feedback = JSON.parse(savedFeedback);
-        // Only load if we have BOTH score AND actual feedback content
-        if (feedback.score > 0 && 
-            (feedback.structure || feedback.content || feedback.keywords) &&
-            feedback.structure !== 'Your CV structure will be analysed...' &&
-            feedback.content !== 'Content quality assessment will appear here...' &&
-            feedback.keywords !== 'Industry keywords and ATS optimisation tips...') {
-          setCurrentScore(feedback.score || 0);
-          setCvFileName(feedback.fileName || null);
-          setCvFeedback(feedback);
-        } else {
-          console.log('Invalid or incomplete feedback data, resetting');
-          resetToDefaults();
-        }
-      } else {
-        resetToDefaults();
-      }
-    } catch (e) {
-      console.error('Error loading user data:', e);
-      resetToDefaults();
-    }
   };
 
   // Function to fetch actual file count from S3
@@ -108,13 +68,6 @@ const HomePage = ({ userAttributes }) => {
       
       const count = result.items ? result.items.length : 0;
       setFileCount(count);
-      
-      // If no files exist but we still have CV data, clear it
-      if (count === 0 && (cvFileName || currentScore > 0)) {
-        console.log('No files but have CV data - clearing');
-        resetToDefaults();
-      }
-      
       console.log(`File count updated: ${count}`);
     } catch (error) {
       console.error('Error fetching file count:', error);
@@ -170,12 +123,11 @@ const HomePage = ({ userAttributes }) => {
       }
       
       if (data.cvAnalysis && Array.isArray(data.cvAnalysis.topScored)) {
-        setTopScoredJobs(data.cvAnalysis.topScored);
-        
-        if (data.cvAnalysis.topScored.length > 0 && data.cvAnalysis.topScored[0].score > currentScore) {
-          setCurrentScore(data.cvAnalysis.topScored[0].score);
-          setCvFileName(data.cvAnalysis.topScored[0].fileName);
-        }
+        // Filter out any invalid scored jobs
+        const validScoredJobs = data.cvAnalysis.topScored.filter(job => 
+          job.score > 0 && job.fileName && job.jobTitle
+        );
+        setTopScoredJobs(validScoredJobs);
       }
       
     } catch (error) {
@@ -185,32 +137,17 @@ const HomePage = ({ userAttributes }) => {
     }
   };
 
-  // Fetch latest CV analysis result
+  // Fetch latest CV analysis result - no localStorage
   const fetchLatestCVScore = async () => {
     try {
       setLoading(true);
       
-      // FIRST, check if any files actually exist
-      const fileList = await list({
-        options: { accessLevel: 'private' }
-      });
-      
-      if (!fileList.items || fileList.items.length === 0) {
-        console.log('No files exist - clearing all data');
-        resetToDefaults();
-        setLoading(false);
-        return; // Stop here - don't try to fetch analysis
-      }
-      
       const session = await fetchAuthSession();
       const idToken = session.tokens?.idToken;
-
+      
       if (!idToken) {
         console.log('No authentication token available');
-        const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-        if (!savedFeedback) {
-          resetToDefaults();
-        }
+        resetToDefaults();
         setLoading(false);
         return;
       }
@@ -221,10 +158,7 @@ const HomePage = ({ userAttributes }) => {
       
       if (!apiConfig) {
         console.log('CV analysis results API not configured');
-        const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-        if (!savedFeedback) {
-          resetToDefaults();
-        }
+        resetToDefaults();
         setLoading(false);
         return;
       }
@@ -240,52 +174,34 @@ const HomePage = ({ userAttributes }) => {
       });
       
       if (!response.ok) {
-        if (response.status === 404 || response.status === 401) {
-          console.log('No CV analysis found from API');
-          const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-          if (!savedFeedback) {
-            resetToDefaults();
-          }
-          setLoading(false);
-          return;
-        }
-        throw new Error(`HTTP error! Status: ${response.status}`);
+        console.log('No CV analysis found from API');
+        resetToDefaults();
+        setLoading(false);
+        return;
       }
       
       const data = await response.json();
       
       if (data.success && data.results && data.results.score > 0) {
-        // Validate that we have actual feedback content, not just a score
-        const hasFeedback = data.results.feedback && 
-          (data.results.feedback.structure || 
-          data.results.feedback.content || 
-          data.results.feedback.keywords);
+        const feedbackData = {
+          ...data.results.feedback,
+          score: data.results.score || 0,
+          fileName: data.results.fileName || null
+        };
         
-        if (hasFeedback) {
-          const feedbackData = {
-            ...data.results.feedback,
-            score: data.results.score || 0,
-            fileName: data.results.fileName || null
-          };
-          
-          setCurrentScore(data.results.score || 0);
-          setCvFileName(data.results.fileName || null);
-          setCvFeedback(feedbackData);
-          
-          if (currentUserId) {
-            localStorage.setItem(getUserStorageKey('cv_latest_feedback'), JSON.stringify(feedbackData));
-          }
-        } else {
-          console.log('Score exists but no feedback content - resetting');
-          resetToDefaults();
-        }
+        setCurrentScore(data.results.score || 0);
+        setCvFileName(data.results.fileName || null);
+        setCvFeedback(feedbackData);
+      } else {
+        console.log('No valid results from API');
+        resetToDefaults();
       }
       
     } catch (err) {
       console.error('Error fetching CV score:', err);
-      resetToDefaults(); // Always reset on error
+      resetToDefaults();
     } finally {
-      setLoading(false); // Always stop loading
+      setLoading(false);
     }
   };
 
@@ -304,56 +220,36 @@ const HomePage = ({ userAttributes }) => {
     getCurrentUserData();
   }, []);
 
-// Load user data when currentUserId changes
-useEffect(() => {
-  if (currentUserId) {
-    // Set loading true at the start
-    setLoading(true);
-    
-    // Always validate files exist first
-    list({ options: { accessLevel: 'private' } }).then(result => {
-      const fileCount = result.items?.length || 0;
-      setFileCount(fileCount);
+  // Load user data when currentUserId changes - simplified without localStorage
+  useEffect(() => {
+    if (currentUserId) {
+      setLoading(true);
       
-      if (fileCount === 0) {
-        console.log('No files on mount - clearing CV data only');
+      // Check if CV files exist
+      list({ options: { accessLevel: 'private' } }).then(result => {
+        const fileCount = result.items?.length || 0;
+        setFileCount(fileCount);
+        
+        if (fileCount === 0) {
+          console.log('No CV files - skipping CV analysis');
+          resetToDefaults();
+          setLoading(false);
+        } else {
+          // Files exist, fetch CV analysis from API
+          fetchLatestCVScore();
+        }
+        
+        // Always fetch user stats for saved jobs
+        fetchUserStats();
+        
+      }).catch(error => {
+        console.error('Error checking files:', error);
         resetToDefaults();
         setLoading(false);
-        // Don't call fetchLatestCVScore - no files exist!
-        // But DO call fetchUserStats for saved jobs
         fetchUserStats();
-        return;
-      }
-      
-      // Files exist, proceed with loading CV data
-      const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-      if (savedFeedback) {
-        try {
-          const feedback = JSON.parse(savedFeedback);
-          if (feedback.score > 0 && feedback.structure && feedback.content && feedback.keywords) {
-            loadUserData();
-          } else {
-            resetToDefaults();
-          }
-        } catch (e) {
-          resetToDefaults();
-        }
-      } else {
-        resetToDefaults();
-      }
-      
-      // Only fetch CV score if files exist
-      fetchLatestCVScore();
-      fetchUserStats();  // Also fetch user stats when files exist
-      
-    }).catch(error => {
-      console.error('Error checking files on mount:', error);
-      resetToDefaults();
-      setLoading(false);
-      fetchUserStats();  // Still fetch user stats on error
-    });
-  }
-}, [currentUserId]);
+      });
+    }
+  }, [currentUserId]);
   
   // Refresh user stats when window gains focus
   useEffect(() => {
@@ -367,20 +263,12 @@ useEffect(() => {
     return () => window.removeEventListener('focus', handleFocus);
   }, [currentUserId]);
 
-  // Listen for storage changes
+  // Listen for events
   useEffect(() => {
-    const handleStorageChange = (e) => {
-      if (e.key === getUserStorageKey('cv_latest_feedback') && currentUserId) {
-        loadUserData();
-      }
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    
     const handleFeedbackUpdate = () => {
       if (currentUserId) {
-        loadUserData();
         fetchFileCount();
+        fetchLatestCVScore();
         fetchUserStats();
       }
     };
@@ -394,12 +282,11 @@ useEffect(() => {
     };
     
     window.addEventListener('cvFeedbackUpdated', handleFeedbackUpdate);
-    window.addEventListener('jobSaved', handleJobSaved);  // Added this line
+    window.addEventListener('jobSaved', handleJobSaved);
 
     return () => {
-      window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('cvFeedbackUpdated', handleFeedbackUpdate);
-      window.removeEventListener('jobSaved', handleJobSaved);  // Added this line
+      window.removeEventListener('jobSaved', handleJobSaved);
     };
   }, [currentUserId]);
 
@@ -430,7 +317,7 @@ useEffect(() => {
     if (score >= 80) return 'Excellent';
     if (score >= 60) return 'Good';
     if (score > 0) return 'Needs Work';
-    return 'No CV Uploaded'; // This should only show when score is 0
+    return 'No CV Uploaded';
   };
 
   return (
@@ -632,8 +519,241 @@ useEffect(() => {
             }}
             gap="2rem"
           >
-            {/* Left Column - Most Compatible Jobs */}
-            <ListingsDisplay variant="compact" />
+            {/* Left Column - CV Analysis Scores with fixed formatting */}
+            <Card 
+              borderRadius="12px" 
+              padding="2rem"
+              style={{ 
+                background: 'rgba(30, 35, 45, 0.85)',
+                backdropFilter: 'blur(20px)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column'
+              }}
+            >
+              <Flex direction="column" gap="1.5rem" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+                <Flex justifyContent="space-between" alignItems="center">
+                  <Heading level={3} style={{ color: 'white', fontSize: '1.3rem' }}>
+                    CV Analysis Scores
+                  </Heading>
+                  <Button
+                    variation="link"
+                    onClick={handleViewInternships}
+                    style={{
+                      color: 'white',
+                      fontWeight: 'bold',
+                      fontSize: '0.9rem',
+                      textDecoration: 'none',
+                      padding: '0.5rem 1rem',
+                      borderRadius: '6px',
+                      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                      transition: 'all 0.3s',
+                      boxShadow: '0 3px 10px rgba(102, 126, 234, 0.3)'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.target.style.transform = 'translateY(-2px)';
+                      e.target.style.boxShadow = '0 5px 15px rgba(102, 126, 234, 0.4)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.target.style.transform = 'translateY(0)';
+                      e.target.style.boxShadow = '0 3px 10px rgba(102, 126, 234, 0.3)';
+                    }}
+                  >
+                    View All →
+                  </Button>
+                </Flex>
+                
+                <Flex direction="column" gap="1rem" style={{ flex: 1, minHeight: 0 }}>
+                  {loadingStats ? (
+                    <View style={{ 
+                      flex: 1, 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      justifyContent: 'center'
+                    }}>
+                      <Loader size="large" />
+                    </View>
+                  ) : topScoredJobs.length > 0 ? (
+                    <Flex direction="column" gap="1rem">
+                      {topScoredJobs.slice(0, 5).map((job, index) => (
+                        <Card
+                          key={job.analysisId || `job-${index}`}
+                          borderRadius="12px"
+                          padding="1rem 1.2rem"
+                          style={{
+                            background: 'rgba(255,255,255,0.03)',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            transition: 'all 0.3s ease',
+                            cursor: 'pointer',
+                            position: 'relative'
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = 'rgba(255,255,255,0.06)';
+                            e.currentTarget.style.transform = 'translateX(4px)';
+                            e.currentTarget.style.borderColor = 'rgba(255,255,255,0.15)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = 'rgba(255,255,255,0.03)';
+                            e.currentTarget.style.transform = 'translateX(0)';
+                            e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)';
+                          }}
+                        >
+                          <Flex justifyContent="space-between" alignItems="center" gap="1rem">
+                            <Flex direction="column" gap="0.25rem" flex="1" style={{ minWidth: 0 }}>
+                              <Text 
+                                fontSize="0.95rem" 
+                                fontWeight="600" 
+                                color="white"
+                                style={{ 
+                                  lineHeight: '1.3',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap'
+                                }}
+                              >
+                                {job.jobTitle || job.fileName || `CV Analysis #${index + 1}`}
+                              </Text>
+                              
+                              <Flex alignItems="center" gap="0.3rem">
+                                <Text fontSize="0.8rem" color="rgba(255,255,255,0.5)">
+                                  📍
+                                </Text>
+                                <Text 
+                                  fontSize="0.8rem" 
+                                  color="rgba(255,255,255,0.6)"
+                                  style={{ 
+                                    lineHeight: '1.4',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap'
+                                  }}
+                                >
+                                  {job.location || job.company || 'Location not specified'}
+                                </Text>
+                              </Flex>
+                              
+                              {job.createdAt && (
+                                <Text 
+                                  fontSize="0.7rem" 
+                                  color="rgba(255,255,255,0.4)"
+                                >
+                                  Analyzed: {new Date(job.createdAt).toLocaleDateString()}
+                                </Text>
+                              )}
+                            </Flex>
+
+                            <View 
+                              style={{
+                                position: 'relative',
+                                width: '60px',
+                                height: '60px',
+                                flexShrink: 0
+                              }}
+                            >
+                              <View
+                                style={{
+                                  position: 'absolute',
+                                  width: '60px',
+                                  height: '60px',
+                                  borderRadius: '50%',
+                                  background: 'rgba(255,255,255,0.05)',
+                                  border: '2px solid rgba(255,255,255,0.1)'
+                                }}
+                              />
+                              
+                              <svg
+                                width="60"
+                                height="60"
+                                style={{
+                                  position: 'absolute',
+                                  top: 0,
+                                  left: 0,
+                                  transform: 'rotate(-90deg)'
+                                }}
+                              >
+                                <circle
+                                  cx="30"
+                                  cy="30"
+                                  r="26"
+                                  fill="none"
+                                  stroke="rgba(255,255,255,0.1)"
+                                  strokeWidth="3"
+                                />
+                                <circle
+                                  cx="30"
+                                  cy="30"
+                                  r="26"
+                                  fill="none"
+                                  stroke={getScoreColor(job.score)}
+                                  strokeWidth="3"
+                                  strokeDasharray={`${(job.score / 100) * 163.36} 163.36`}
+                                  strokeLinecap="round"
+                                  style={{
+                                    transition: 'stroke-dasharray 0.5s ease',
+                                    filter: 'drop-shadow(0 0 6px ' + getScoreColor(job.score) + '40)'
+                                  }}
+                                />
+                              </svg>
+                              
+                              <View
+                                style={{
+                                  position: 'absolute',
+                                  width: '60px',
+                                  height: '60px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexDirection: 'column'
+                                }}
+                              >
+                                <Text 
+                                  fontSize="1.1rem" 
+                                  fontWeight="700" 
+                                  color="white"
+                                  style={{ lineHeight: '1' }}
+                                >
+                                  {job.score}
+                                </Text>
+                                <Text 
+                                  fontSize="0.6rem" 
+                                  color="rgba(255,255,255,0.5)"
+                                  style={{ lineHeight: '1', marginTop: '1px' }}
+                                >
+                                  /100
+                                </Text>
+                              </View>
+                            </View>
+                          </Flex>
+                        </Card>
+                      ))}
+                    </Flex>
+                  ) : (
+                    <View style={{ 
+                      flex: 1, 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      justifyContent: 'center',
+                      padding: '2rem 1.5rem',
+                      backgroundColor: 'rgba(255,255,255,0.03)',
+                      borderRadius: '10px',
+                      border: '1px dashed rgba(255,255,255,0.15)'
+                    }}>
+                      <Flex direction="column" gap="1rem" alignItems="center">
+                        <Text fontSize="2rem" style={{ opacity: 0.3 }}>🎯</Text>
+                        <Text color="rgba(255,255,255,0.6)" fontSize="1rem" fontWeight="500" textAlign="center">
+                          No CV Analysis Results Yet
+                        </Text>
+                        <Text color="rgba(255,255,255,0.4)" fontSize="0.85rem" textAlign="center" lineHeight="1.5">
+                          Upload and analyse your CV to see compatibility scores here.
+                        </Text>
+                      </Flex>
+                    </View>
+                  )}
+                </Flex>
+              </Flex>
+            </Card>
             
             {/* Right Column - Activity and AI Feedback */}
             <Flex direction="column" gap="2rem">
