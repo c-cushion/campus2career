@@ -166,9 +166,7 @@ const HomePage = ({ userAttributes }) => {
         method: 'GET',
         headers: {
           'Authorization': idToken.toString(),
-          'Content-Type': 'application/json',
-          'Cache-Control': 'no-cache',
-          'Pragma': 'no-cache'
+          'Content-Type': 'application/json'
         }
       });
       
@@ -180,9 +178,11 @@ const HomePage = ({ userAttributes }) => {
       }
       
       const data = await response.json();
+      console.log('CV Analysis API Response:', data); // Debug log
       
       if (data.success && data.results && data.results.score > 0) {
         // Only set state from API data, no localStorage saving
+        console.log('Setting score:', data.results.score); // Debug log
         setCurrentScore(data.results.score || 0);
         setCvFileName(data.results.fileName || null);
         setCvFeedback({
@@ -191,7 +191,7 @@ const HomePage = ({ userAttributes }) => {
           fileName: data.results.fileName || null
         });
       } else {
-        console.log('No valid results from API');
+        console.log('No valid results from API - data structure:', data);
         resetToDefaults(); // Reset if no valid data
       }
       
@@ -226,25 +226,9 @@ const HomePage = ({ userAttributes }) => {
       resetToDefaults(); // Start fresh
       fetchFileCount();
       fetchUserStats();
-      // Call fetchLatestCVScore last to ensure it has the final say on the score
-      fetchLatestCVScore();
+      fetchLatestCVScore(); // This should work just like fetchUserStats
     }
   }, [currentUserId]);
-  
-  // Refresh data when navigating to this page (location changes)
-  useEffect(() => {
-    if (currentUserId) {
-      console.log('Navigation detected, refreshing CV data...');
-      // Add a small delay to ensure the database has the latest data
-      const timer = setTimeout(() => {
-        fetchLatestCVScore();
-        fetchUserStats();
-        fetchFileCount();
-      }, 500); // 500ms delay
-      
-      return () => clearTimeout(timer);
-    }
-  }, [routeLocation.pathname, currentUserId]); // Triggers when route changes
   
   // Refresh user stats when window gains focus
   useEffect(() => {
