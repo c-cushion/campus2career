@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import DOMPurify from 'dompurify';
 import ListingsDisplay from './ListingsDisplay';
+import { list } from 'aws-amplify/storage';
 import { 
   Flex,
   View,
@@ -53,8 +54,6 @@ const InternshipListings = () => {
   const [currentUserId, setCurrentUserId] = useState(null);
   const [savedListings, setSavedListings] = useState({});
   const [compatMap, setCompatMap] = useState({});
-
-  const getUserStorageKey = (base) => (currentUserId ? `${base}_${currentUserId}` : base);
 
   // Helper function to format job descriptions based on source
   const formatJobDescription = (internship) => {
@@ -167,7 +166,6 @@ const InternshipListings = () => {
           setSavedListings(prev => {
             const updated = {...prev};
             delete updated[listing.id];
-            localStorage.setItem(getUserStorageKey('saved_listings'), JSON.stringify(updated));
             return updated;
           });
           
@@ -233,16 +231,20 @@ const InternshipListings = () => {
               ...prev,
               [listing.id]: savedListing
             };
-            // Also update localStorage
-            localStorage.setItem(getUserStorageKey('saved_listings'), JSON.stringify(updated));
-            window.dispatchEvent(new Event('saved-listings-updated'));
             window.dispatchEvent(new Event('jobSaved'));  // Add this line
             return updated;
           });
           
           // If we saved with compatibility data, also update the compat map
           if (hasCompatibilityData) {
-            saveCompatEntry(listing, compatibilityResult.score, compatibilityResult);
+            // Don't save to localStorage
+            setCompatMap(prev => ({
+              ...prev,
+              [listing.id]: {
+                score: compatibilityResult.score,
+                explanation: compatibilityResult.explanation
+              }
+            }));
           }
           
           // Show notifications
@@ -387,26 +389,6 @@ const InternshipListings = () => {
       fetchSavedJobs();
     }
   }, [currentUserId]);
-
-  // Persist compat score after a successful check
-  const saveCompatEntry = (listing, score, parsedPayload) => {
-    if (!currentUserId) return;
-    const key = getUserStorageKey('compat_scores');
-    let map = {};
-    try { map = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
-    map[listing.id] = {
-      id: listing.id,
-      title: listing.title,
-      company: listing.company,
-      location: listing.location,
-      score: typeof score === 'number' ? score : 0,
-      explanation: parsedPayload?.explanation || '',
-      timestamp: Date.now()
-    };
-    localStorage.setItem(key, JSON.stringify(map));
-    setCompatMap(map);
-    window.dispatchEvent(new Event('compatibility-updated'));
-  };
 
 const fetchInternships = async (searchKeywords = '') => {
     try {
@@ -729,16 +711,20 @@ const fetchInternships = async (searchKeywords = '') => {
       setCompatibilityError(null);
       setShowCompatibility(true);
       
-      const currentUserIdLocal = await getCurrentUser().then(user => user.userId);
-      const savedFeedback = localStorage.getItem(`cv_latest_feedback_${currentUserIdLocal}`);
-      
-      if (!savedFeedback) {
+      // Check if CV exists by looking for files in S3
+      const fileList = await list({ options: { accessLevel: 'private' } });
+      if (!fileList.items || fileList.items.length === 0) {
         setCompatibilityError('No CV uploaded. Please upload your CV in the CV Analysis section first.');
         setIsCheckingCompatibility(false);
         return;
       }
-      
-      const cvData = JSON.parse(savedFeedback);
+
+      // We'll need to get CV data from the API instead
+      // For now, we'll use placeholder data since we can't get the score without localStorage
+      const cvData = {
+        fileName: fileList.items[0].key.split('/').pop(),
+        score: 'N/A' // Can't get score without calling the API
+      };
       
       const session = await fetchAuthSession();
       const idToken = session.tokens?.idToken;
@@ -756,10 +742,10 @@ const fetchInternships = async (searchKeywords = '') => {
         throw new Error('ChatGPT analysis API not configured');
       }
       
-      const s3Uri = localStorage.getItem(`cv_latest_s3uri_${currentUserIdLocal}`);
-      if (!s3Uri) {
-        throw new Error('CV file location not found');
-      }
+      // Construct S3 URI from the file we found
+      const fileName = fileList.items[0].key.split('/').pop();
+      const bucketName = awsConfig.aws_user_files_s3_bucket;
+      const s3Uri = `s3://${bucketName}/private/${identityId}/${fileName}`;
       
       const compatibilityPrompt = `You are an expert recruitment consultant and career adviser based in the UK, specialising in matching candidates with suitable positions. Analyse the provided CV content against the job listing details to determine compatibility and suitability.
       
@@ -869,7 +855,14 @@ const fetchInternships = async (searchKeywords = '') => {
       }
       
       setCompatibilityResult(compatibilityData);
-      saveCompatEntry(internship, compatibilityData.score, compatibilityData);
+      // Don't save to localStorage, just update state
+      setCompatMap(prev => ({
+        ...prev,
+        [internship.id]: {
+          score: compatibilityData.score,
+          explanation: compatibilityData.explanation
+        }
+      }));
       
       // If this job is already saved, update it with the score
       if (isSaved(internship.id)) {
