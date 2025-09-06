@@ -466,8 +466,7 @@ const fetchInternships = async (searchKeywords = '') => {
           raw: job
         }));
 
-<
-        // Filter out jobs older than 31 days (1 month)
+       // Filter out jobs older than 31 days (1 month)
         const maxDaysOld = 31; // 1 month limit
         const beforeFilterCount = transformedInternships.length;
 
