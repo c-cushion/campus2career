@@ -123,10 +123,8 @@ const HomePage = ({ userAttributes }) => {
       }
       
       if (data.cvAnalysis && Array.isArray(data.cvAnalysis.topScored)) {
-
         setTopScoredJobs(data.cvAnalysis.topScored);
         // Don't set current score from user stats - only from the dedicated CV analysis API
-
       }
       
     } catch (error) {
@@ -136,9 +134,7 @@ const HomePage = ({ userAttributes }) => {
     }
   };
 
-
   // Fetch latest CV analysis result - UPDATED TO REMOVE CACHING
-
   const fetchLatestCVScore = async () => {
     try {
       setLoading(true);
@@ -148,9 +144,7 @@ const HomePage = ({ userAttributes }) => {
       
       if (!idToken) {
         console.log('No authentication token available');
-
         resetToDefaults(); // Always reset, no fallback
-
         setLoading(false);
         return;
       }
@@ -161,9 +155,7 @@ const HomePage = ({ userAttributes }) => {
       
       if (!apiConfig) {
         console.log('CV analysis results API not configured');
-
         resetToDefaults(); // Always reset, no fallback
-
         setLoading(false);
         return;
       }
@@ -180,9 +172,7 @@ const HomePage = ({ userAttributes }) => {
       
       if (!response.ok) {
         console.log('No CV analysis found from API');
-
         resetToDefaults(); // Always reset when API says no data
-
         setLoading(false);
         return;
       }
@@ -199,19 +189,15 @@ const HomePage = ({ userAttributes }) => {
           ...data.results.feedback,
           score: data.results.score || 0,
           fileName: data.results.fileName || null
-
         });
       } else {
         console.log('No valid results from API - data structure:', data);
         resetToDefaults(); // Reset if no valid data
-
       }
       
     } catch (err) {
       console.error('Error fetching CV score:', err);
-
       resetToDefaults(); // Reset on any error
-
     } finally {
       setLoading(false);
     }
@@ -232,7 +218,6 @@ const HomePage = ({ userAttributes }) => {
     getCurrentUserData();
   }, []);
 
-
   // Load user data when currentUserId changes - UPDATED
   useEffect(() => {
     if (currentUserId) {
@@ -242,7 +227,6 @@ const HomePage = ({ userAttributes }) => {
       fetchFileCount();
       fetchUserStats();
       fetchLatestCVScore(); // This should work just like fetchUserStats
-
     }
   }, [currentUserId]);
   
@@ -261,7 +245,6 @@ const HomePage = ({ userAttributes }) => {
     return () => window.removeEventListener('focus', handleFocus);
   }, [currentUserId]);
 
-
   // Listen for feedback update events only - UPDATED
   useEffect(() => {
     const handleFeedbackUpdate = () => {
@@ -269,18 +252,15 @@ const HomePage = ({ userAttributes }) => {
         console.log('Feedback event triggered - refreshing data');
         // Only fetch from API, no localStorage
         fetchFileCount();
-
         fetchUserStats();
         fetchLatestCVScore(); // Call it exactly like fetchUserStats
       }
     };
     
     window.addEventListener('cvFeedbackUpdated', handleFeedbackUpdate);
-    window.addEventListener('jobSaved', handleJobSaved);
 
     return () => {
       window.removeEventListener('cvFeedbackUpdated', handleFeedbackUpdate);
-      window.removeEventListener('jobSaved', handleJobSaved);
     };
   }, [currentUserId]);
 
@@ -573,7 +553,7 @@ const HomePage = ({ userAttributes }) => {
                     <Flex direction="column" gap="1rem">
                       {topScoredJobs.slice(0, 5).map((job, index) => (
                         <Card
-                          key={job.analysisId || `job-${index}`}
+                          key={job.analysisId}
                           borderRadius="12px"
                           padding="1rem 1.2rem"
                           style={{
