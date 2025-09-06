@@ -323,7 +323,8 @@ exports.handler = async (event) => {
           structureFeedback: scoreDetails.structure || scoreDetails.explanation || '',
           contentFeedback: scoreDetails.content || '',
           keywordsFeedback: scoreDetails.keywords || '',
-          fullAnalysis: analysisResult
+          fullAnalysis: analysisResult,
+          jobDetails: body.jobDetails || null
         };
         
         console.log('Saving CV analysis item with primary key userId:', identityPoolId);
