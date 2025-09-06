@@ -1283,13 +1283,12 @@ const fetchInternships = async (searchKeywords = '') => {
                         className="job-description"
                         style={{ 
                           color: 'rgba(255,255,255,0.8)',
-                          lineHeight: '1.6',
-                          wordBreak: 'break-word'
+                          lineHeight: '1.8',
+                          wordBreak: 'break-word',
+                          whiteSpace: selectedInternship.source === 'adzuna-api' ? 'pre-wrap' : 'normal'
                         }}
                         dangerouslySetInnerHTML={{ 
-                          __html: DOMPurify.sanitize(
-                            selectedInternship.fullDescription || selectedInternship.description || 'No description available'
-                          )
+                          __html: DOMPurify.sanitize(formatJobDescription(selectedInternship))
                         }}
                       />
                       
