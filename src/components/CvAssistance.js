@@ -42,11 +42,6 @@ const CvAssistance = () => {
   const CV_RESULTS_API_NAME = 'cv_analysis_results';
   const DELETE_API_NAME = 'delete_cv_analysis';
   
-  // Function to get user-specific localStorage key
-  const getUserStorageKey = (baseKey) => {
-    return currentUserId ? `${baseKey}_${currentUserId}` : baseKey;
-  };
-  
   // Function to format feedback text with proper line breaks
   const formatFeedbackText = (text) => {
     if (!text) return '';
@@ -69,94 +64,10 @@ const CvAssistance = () => {
     return formatted;
   };
   
-  // Function to load user-specific data from localStorage
-  const loadUserData = () => {
-    if (!currentUserId) return;
-    
-    try {
-      // Load user-specific feedback
-      const savedFeedback = localStorage.getItem(getUserStorageKey('cv_latest_feedback'));
-      if (savedFeedback) {
-        const feedback = JSON.parse(savedFeedback);
-        setCvFeedback(feedback);
-      }
-      
-      // Load user-specific errors
-      const savedErrors = localStorage.getItem(getUserStorageKey('cv_analysis_errors'));
-      if (savedErrors) {
-        setFileErrors(JSON.parse(savedErrors));
-      }
-      
-      // Load user-specific scores
-      const savedScores = localStorage.getItem(getUserStorageKey('cv_analysis_scores'));
-      if (savedScores) {
-        setFileScores(JSON.parse(savedScores));
-      }
-    } catch (e) {
-      console.error('Error loading user data:', e);
-    }
-  };
-  
-  // Function to save user-specific data to localStorage
-  const saveUserData = (key, data) => {
-    if (!currentUserId) return;
-    
-    try {
-      localStorage.setItem(getUserStorageKey(key), JSON.stringify(data));
-      
-      // Emit custom event when cv_latest_feedback is updated
-      if (key === 'cv_latest_feedback') {
-        window.dispatchEvent(new Event('cvFeedbackUpdated'));
-      }
-    } catch (e) {
-      console.error('Error saving user data:', e);
-    }
-  };
-  
   useEffect(() => {
     // Check authentication status first
     checkAuth();
   }, []);
-  
-  // Load user data when currentUserId changes
-  useEffect(() => {
-    if (currentUserId) {
-      loadUserData();
-    }
-  }, [currentUserId]);
-  
-  // Save errors to localStorage whenever they change
-  useEffect(() => {
-    if (currentUserId && Object.keys(fileErrors).length > 0) {
-      saveUserData('cv_analysis_errors', fileErrors);
-    } else if (currentUserId && Object.keys(fileErrors).length === 0) {
-      localStorage.removeItem(getUserStorageKey('cv_analysis_errors'));
-    }
-  }, [fileErrors, currentUserId]);
-  
-  // Save scores to localStorage whenever they change
-  useEffect(() => {
-    if (currentUserId && Object.keys(fileScores).length > 0) {
-      saveUserData('cv_analysis_scores', fileScores);
-    } else if (currentUserId && Object.keys(fileScores).length === 0) {
-      localStorage.removeItem(getUserStorageKey('cv_analysis_scores'));
-    }
-  }, [fileScores, currentUserId]);
-  
-  // Save feedback to localStorage whenever it changes
-  useEffect(() => {
-    if (currentUserId && cvFeedback.score > 0) {
-      const feedbackToSave = {
-        ...cvFeedback,
-        fileName: cvFeedback.fileName || null
-      };
-      saveUserData('cv_latest_feedback', feedbackToSave);
-    } else if (currentUserId && cvFeedback.score === 0) {
-      // If score is 0, remove from localStorage
-      localStorage.removeItem(getUserStorageKey('cv_latest_feedback'));
-      window.dispatchEvent(new Event('cvFeedbackUpdated'));
-    }
-  }, [cvFeedback, currentUserId]);
   
   // File Manager functions
   const showNotification = (message, type = 'info') => {
@@ -225,11 +136,6 @@ const CvAssistance = () => {
           };
           
           setCvFeedback(feedbackData);
-          
-          // Update localStorage with latest data
-          if (currentUserId) {
-            saveUserData('cv_latest_feedback', feedbackData);
-          }
         }
       }
     } catch (error) {
@@ -666,6 +572,11 @@ const CvAssistance = () => {
         delete newScores[actualFileName];
         return newScores;
       });
+      
+      if (currentUserId) {
+        localStorage.removeItem(`cv_latest_s3uri_${currentUserId}`);
+      }
+      
       resetToDefaults();
       showNotification(`${actualFileName} deleted. No files remaining.`, 'success');
       return;
@@ -810,12 +721,7 @@ const loadMostRecentAvailableAnalysis = async (excludeFileName = null, fileList 
         
         console.log('Setting feedback data:', feedbackData);
         setCvFeedback(feedbackData);
-        
-        // Update localStorage using the helper function
-        if (currentUserId) {
-          saveUserData('cv_latest_feedback', feedbackData);
-        }
-        
+
         return true;
       }
     }
@@ -845,11 +751,8 @@ const loadMostRecentAvailableAnalysis = async (excludeFileName = null, fileList 
       fileName: null
     });
     
-    // Clear from localStorage and emit event
-    if (currentUserId) {
-      localStorage.removeItem(getUserStorageKey('cv_latest_feedback'));
-      window.dispatchEvent(new Event('cvFeedbackUpdated'));
-    }
+    // Just emit the event, don't clear localStorage
+    window.dispatchEvent(new Event('cvFeedbackUpdated'));
   };
   
   // Helper function to get score colour
