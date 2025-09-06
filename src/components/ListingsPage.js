@@ -56,7 +56,39 @@ const InternshipListings = () => {
 
   const getUserStorageKey = (base) => (currentUserId ? `${base}_${currentUserId}` : base);
 
-
+  // Helper function to format job descriptions based on source
+  const formatJobDescription = (internship) => {
+    const description = internship.fullDescription || internship.description || 'No description available';
+    
+    // If it's from Adzuna, try to add some basic formatting to the scraped text
+    if (internship.source === 'adzuna-api') {
+      let formatted = description;
+      
+      // Handle bold text markers if they exist
+      formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      
+      // Look for common section headers and make them bold
+      formatted = formatted
+        .replace(/(^|\. )(Benefits|Requirements|Responsibilities|Qualifications|Skills|Experience|Role|About|Overview|Summary|Duties|Key.+?:|What.+?:)/gm, '$1<br><br><strong>$2</strong>')
+        .replace(/(Safeguarding|Equal Opportunities)/g, '<br><br><strong>$1</strong>');
+      
+      // Add line breaks after periods followed by capital letters (likely new sentences)
+      formatted = formatted.replace(/\. ([A-Z])/g, '.<br><br>$1');
+      
+      // Handle bullet points if they exist
+      formatted = formatted.replace(/[•·▪▫◦‣⁃]\s*/g, '<br>• ');
+      formatted = formatted.replace(/^\* /gm, '<br>• ');
+      
+      // Clean up multiple breaks
+      formatted = formatted.replace(/(<br>){3,}/g, '<br><br>');
+      
+      // Wrap in a paragraph
+      return `<p>${formatted}</p>`;
+    }
+    
+    // If it's from Reed or others, return as is (they provide HTML)
+    return description;
+  };
 
   // Get current user ID on mount
   useEffect(() => {
