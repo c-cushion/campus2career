@@ -1,7 +1,5 @@
-// components/ListingsDisplay.js
 import React, { useState, useEffect } from 'react';
-import DOMPurify from 'dompurify';
-import { 
+import {
   Flex,
   View,
   Text,
@@ -9,17 +7,16 @@ import {
   Button,
   Card,
   Badge,
-  Loader
+  Loader,
+  SelectField
 } from '@aws-amplify/ui-react';
-import { getCurrentUser, fetchAuthSession } from 'aws-amplify/auth';
-import { useNavigate } from 'react-router-dom';
+import '@aws-amplify/ui-react/styles.css';
+import { fetchAuthSession } from 'aws-amplify/auth';
 import awsConfig from '../aws-exports';
+import JobDetailsModal from './JobDetailsModal';
 
-const ListingsDisplay = ({
-  // Display variant
-  variant = 'full', // 'full' for listings page, 'compact' for homepage
-  
-  // Data props (for full variant)
+const ListingsDisplay = ({ 
+  variant = 'full',
   sortedInternships = [],
   startIndex = 0,
   endIndex = 10,
@@ -28,262 +25,189 @@ const ListingsDisplay = ({
   itemsPerPage = 10,
   currentPage = 1,
   setCurrentPage,
-  
-  // Handlers (for full variant)
   handleInternshipClick,
   toggleSaveListing,
   isSaved,
   compatMap = {},
-  
-  // For compact variant
-  maxItems = 5,
+  maxItems,
   showPagination = true,
   showSorting = true,
   showFilters = true
 }) => {
-  const navigate = useNavigate();
-  const [currentUserId, setCurrentUserId] = useState(null);
-  const [compatibleJobs, setCompatibleJobs] = useState([]);
-  const [cvInfo, setCvInfo] = useState(null);
-  const [loading, setLoading] = useState(variant === 'compact');
+  const [internships, setInternships] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  
+  // Modal state for compact variant
+  const [showModal, setShowModal] = useState(false);
+  const [selectedJob, setSelectedJob] = useState(null);
 
-  const getScoreColor = (score) => {
+  // Handler functions for modal
+  const handleJobClick = (job) => {
+    // Prepare the job data with compatibility info if it exists
+    const jobWithCompatibility = {
+      ...job,
+      score: job.score || job.matchScore || 0,
+      scoreDetails: job.scoreDetails || {
+        explanation: job.scoreHighlights?.recommendation || '',
+        keyMatches: job.scoreDetails?.keyMatches || [],
+        missingSkills: job.scoreDetails?.missingSkills || [],
+        recommendations: job.scoreDetails?.recommendations || []
+      }
+    };
+    setSelectedJob(jobWithCompatibility);
+    setShowModal(true);
+  };
+
+  const handleCloseModal = () => {
+    setShowModal(false);
+    setSelectedJob(null);
+  };
+
+  const handleApply = (job) => {
+    const applyUrl = job.apply_url || job.url || job.applyUrl;
+    if (applyUrl) {
+      window.open(applyUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  // Fetch saved jobs with scores for compact variant
+  const fetchSavedJobsWithScores = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const session = await fetchAuthSession();
+      const idToken = session.tokens?.idToken;
+      
+      if (!idToken) {
+        throw new Error('No authentication token available');
+      }
+
+      const getSavedJobsApi = awsConfig.aws_cloud_logic_custom.find(
+        api => api.name === 'get_saved_job'
+      );
+      
+      if (!getSavedJobsApi) {
+        throw new Error('Saved jobs API not configured');
+      }
+      
+      const url = `${getSavedJobsApi.endpoint}/saved-job?limit=10&includeScore=true`;
+      
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Authorization': idToken.toString(),
+          'Content-Type': 'application/json',
+        }
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch saved jobs');
+      }
+      
+      const data = await response.json();
+      
+      if (data.jobs && Array.isArray(data.jobs)) {
+        // Filter jobs with scores and sort by score
+        const jobsWithScores = data.jobs
+          .filter(job => job.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, maxItems || 5)
+          .map(job => {
+            const details = job.jobDetails || {};
+            return {
+              id: job.jobId,
+              title: details.title || job.title || 'Untitled',
+              company: details.company || job.company || '',
+              location: details.location || job.location || '',
+              locationType: details.locationType || 'On-site',
+              salary: details.salary || job.salary || 'Not specified',
+              description: details.description || 'No description available',
+              requirements: details.requirements || [],
+              apply_url: details.url || job.url || '',
+              source: details.source || job.source || 'Saved',
+              industry: details.industry || details.category || 'General',
+              jobType: details.jobType || job.jobType || 'Full-time',
+              postedDays: 0,
+              score: job.score || 0,
+              matchScore: job.score || 0,
+              savedAt: job.savedAt,
+              scoreDetails: job.scoreDetails || null,
+              scoreHighlights: job.scoreHighlights || null
+            };
+          });
+        
+        setInternships(jobsWithScores);
+      }
+    } catch (err) {
+      console.error('Error fetching saved jobs:', err);
+      setError('Failed to load recommended jobs');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (variant === 'compact') {
+      fetchSavedJobsWithScores();
+    }
+  }, [variant, maxItems]);
+
+  const getCompatibilityColor = (score) => {
     if (score >= 80) return '#2ECC71';
     if (score >= 60) return '#F39C12';
     if (score >= 40) return '#E67E22';
     return '#E74C3C';
   };
 
-  // Get current user
-  useEffect(() => {
-    getCurrentUser()
-      .then(user => setCurrentUserId(user.userId))
-      .catch(() => setCurrentUserId(null));
-  }, []);
-
-  // Load compatible jobs from API (no caching)
-  useEffect(() => {
-    if (variant !== 'compact' || !currentUserId) return;
-
-    const loadCompatibleJobs = async () => {
-      try {
-        setLoading(true);
-        
-        const session = await fetchAuthSession();
-        const idToken = session.tokens?.idToken;
-        
-        if (!idToken) {
-          console.log('No authentication token available');
-          setLoading(false);
-          return;
-        }
-        
-        // Use the user_stats API to get top scored jobs
-        const apiConfig = awsConfig.aws_cloud_logic_custom.find(
-          api => api.name === 'user_stats'
-        );
-        
-        if (!apiConfig) {
-          console.log('User stats API not configured');
-          setLoading(false);
-          return;
-        }
-        
-        const apiEndpoint = `${apiConfig.endpoint}/user-stats`;
-        
-        const response = await fetch(apiEndpoint, {
-          method: 'GET',
-          headers: {
-            'Authorization': idToken.toString(),
-            'Content-Type': 'application/json'
-          }
-        });
-        
-        if (!response.ok) {
-          console.log('Failed to fetch compatible jobs');
-          setLoading(false);
-          return;
-        }
-        
-        const data = await response.json();
-        
-        // Extract compatible jobs from the cvAnalysis.topScored field
-        if (data.cvAnalysis && Array.isArray(data.cvAnalysis.topScored)) {
-          // Transform the data to match the expected format
-          const transformedJobs = data.cvAnalysis.topScored
-            .slice(0, maxItems)
-            .map(job => ({
-              id: job.analysisId,
-              title: job.jobTitle || 'Position',
-              company: job.company || 'Company',
-              location: job.location || 'Location not specified',
-              score: job.score || 0,
-              isSaved: job.isSaved || false
-            }));
-          
-          setCompatibleJobs(transformedJobs);
-        }
-        
-        // Get CV info from latest analysis
-        const cvApiConfig = awsConfig.aws_cloud_logic_custom.find(
-          api => api.name === 'cv_analysis_results'
-        );
-        
-        if (cvApiConfig) {
-          const cvEndpoint = `${cvApiConfig.endpoint}/results?latest=true`;
-          
-          const cvResponse = await fetch(cvEndpoint, {
-            method: 'GET',
-            headers: {
-              'Authorization': idToken.toString(),
-              'Content-Type': 'application/json'
-            }
-          });
-          
-          if (cvResponse.ok) {
-            const cvData = await cvResponse.json();
-            if (cvData.success && cvData.results) {
-              setCvInfo({
-                fileName: cvData.results.fileName,
-                score: cvData.results.score
-              });
-            }
-          }
-        }
-        
-      } catch (error) {
-        console.error('Error loading compatible jobs:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadCompatibleJobs();
-
-    // Refresh on window focus
-    const handleFocus = () => loadCompatibleJobs();
-    window.addEventListener('focus', handleFocus);
-
-    // Listen for updates
-    const handleUpdate = () => loadCompatibleJobs();
-    window.addEventListener('compatibility-updated', handleUpdate);
-    window.addEventListener('saved-listings-updated', handleUpdate);
-    window.addEventListener('cvFeedbackUpdated', handleUpdate);
-
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-      window.removeEventListener('compatibility-updated', handleUpdate);
-      window.removeEventListener('saved-listings-updated', handleUpdate);
-      window.removeEventListener('cvFeedbackUpdated', handleUpdate);
-    };
-  }, [currentUserId, variant, maxItems]);
-
-  const handlePageChange = (page) => {
-    setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleViewAll = () => {
-    navigate('/Listings');
-  };
-
-  // COMPACT VARIANT - Homepage display
+  // Compact variant for HomePage
   if (variant === 'compact') {
     return (
-      <Card 
-        borderRadius="12px" 
-        padding="2rem"
-        style={{ 
-          background: 'rgba(30, 35, 45, 0.85)',
-          backdropFilter: 'blur(20px)',
-          border: '1px solid rgba(255,255,255,0.1)',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
-          height: '100%'
-        }}
-      >
-        <Flex direction="column" gap="1.5rem" height="100%">
-          <Flex justifyContent="space-between" alignItems="center">
+      <>
+        <Card 
+          borderRadius="12px" 
+          padding="1.5rem"
+          style={{ 
+            background: 'rgba(30, 35, 45, 0.85)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+            height: '100%'
+          }}
+        >
+          <Flex direction="column" gap="1rem" height="100%">
             <Heading level={3} style={{ color: 'white', fontSize: '1.3rem' }}>
               Most Compatible Jobs
             </Heading>
-            <Button
-              variation="link"
-              onClick={handleViewAll}
-              style={{
-                color: 'white',
-                fontWeight: 'bold',
-                fontSize: '0.9rem',
-                textDecoration: 'none',
-                padding: '0.5rem 1rem',
-                borderRadius: '6px',
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                transition: 'all 0.3s',
-                boxShadow: '0 3px 10px rgba(102, 126, 234, 0.3)'
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.transform = 'translateY(-2px)';
-                e.target.style.boxShadow = '0 5px 15px rgba(102, 126, 234, 0.4)';
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.transform = 'translateY(0)';
-                e.target.style.boxShadow = '0 3px 10px rgba(102, 126, 234, 0.3)';
-              }}
-            >
-              View All →
-            </Button>
-          </Flex>
-          
-          <Flex direction="column" gap="1rem" flex="1">
+            
             {loading ? (
-              <View style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Flex justifyContent="center" alignItems="center" flex="1">
                 <Loader size="large" />
-              </View>
-            ) : compatibleJobs.length > 0 ? (
-              <>
-                {cvInfo && (
-                  <Card
-                    padding="0.75rem 1rem"
-                    style={{
-                      backgroundColor: 'rgba(102, 126, 234, 0.15)',
-                      borderRadius: '8px',
-                      border: '1px solid rgba(102, 126, 234, 0.3)',
-                      marginBottom: '0.5rem'
-                    }}
-                  >
-                    <Flex alignItems="center" justifyContent="center" gap="0.5rem">
-                      <Text color="rgba(255,255,255,0.6)" fontSize="0.85rem">
-                        Based on:
-                      </Text>
-                      <Text color="white" fontSize="0.85rem" fontWeight="600">
-                        {cvInfo.fileName}
-                      </Text>
-                      <View 
-                        style={{
-                          backgroundColor: 'rgba(102, 126, 234, 0.3)',
-                          padding: '0.2rem 0.5rem',
-                          borderRadius: '12px'
-                        }}
-                      >
-                        <Text color="white" fontSize="0.75rem" fontWeight="bold">
-                          ATS {cvInfo.score}
-                        </Text>
-                      </View>
-                    </Flex>
-                  </Card>
-                )}
-
-                {compatibleJobs.map((job, index) => (
+              </Flex>
+            ) : error ? (
+              <Text color="rgba(255,255,255,0.7)" textAlign="center">{error}</Text>
+            ) : internships.length === 0 ? (
+              <Flex direction="column" gap="1rem" justifyContent="center" alignItems="center" flex="1">
+                <Text fontSize="2rem">🎯</Text>
+                <Text color="rgba(255,255,255,0.7)" textAlign="center">
+                  Upload your CV to see job recommendations based on compatibility
+                </Text>
+              </Flex>
+            ) : (
+              <Flex direction="column" gap="0.75rem">
+                {internships.map((job, index) => (
                   <Card
                     key={job.id}
                     padding="1rem"
-                    style={{
-                      backgroundColor: 'rgba(255,255,255,0.05)',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      transition: 'all 0.3s',
-                      cursor: 'pointer'
+                    borderRadius="8px"
+                    backgroundColor="rgba(255,255,255,0.05)"
+                    border="1px solid rgba(102, 126, 234, 0.2)"
+                    style={{ 
+                      cursor: 'pointer',
+                      transition: 'all 0.2s'
                     }}
-                    onClick={handleViewAll}
+                    onClick={() => handleJobClick(job)}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.08)';
                       e.currentTarget.style.transform = 'translateX(4px)';
@@ -293,188 +217,137 @@ const ListingsDisplay = ({
                       e.currentTarget.style.transform = 'translateX(0)';
                     }}
                   >
-                    <Flex alignItems="center" gap="1rem">
+                    <Flex justifyContent="space-between" alignItems="center">
+                      <Flex direction="column" gap="0.25rem" flex="1">
+                        <Text 
+                          fontWeight="600" 
+                          color="white" 
+                          fontSize="0.95rem"
+                          style={{ 
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {job.title}
+                        </Text>
+                        <Text color="rgba(255,255,255,0.7)" fontSize="0.85rem">
+                          {job.company} • {job.location}
+                        </Text>
+                      </Flex>
+                      
                       <View
                         style={{
-                          width: '32px',
-                          height: '32px',
+                          width: '50px',
+                          height: '50px',
                           borderRadius: '50%',
-                          background: index === 0 
-                            ? 'linear-gradient(135deg, #FFD700 0%, #FFA500 100%)' 
-                            : index === 1 
-                            ? 'linear-gradient(135deg, #C0C0C0 0%, #B8B8B8 100%)'
-                            : 'linear-gradient(135deg, #CD7F32 0%, #B87333 100%)',
+                          background: `conic-gradient(${getCompatibilityColor(job.score)} ${job.score * 3.6}deg, rgba(255,255,255,0.1) 0deg)`,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           flexShrink: 0,
-                          fontWeight: 'bold',
-                          fontSize: '0.9rem',
-                          color: 'white',
-                          boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
+                          marginLeft: '1rem'
                         }}
                       >
-                        {index + 1}
-                      </View>
-
-                      <Flex direction="column" gap="0.25rem" flex="1">
-                        <Text color="white" fontWeight="600" fontSize="0.95rem">
-                          {job.title}
-                        </Text>
-                        <Flex gap="0.5rem" alignItems="center">
-                          <Text color="rgba(255,255,255,0.7)" fontSize="0.85rem">
-                            {job.company}
-                          </Text>
-                          <Text color="rgba(255,255,255,0.5)" fontSize="0.75rem">•</Text>
-                          <Text color="rgba(255,255,255,0.7)" fontSize="0.85rem">
-                            {job.location}
-                          </Text>
-                        </Flex>
-                      </Flex>
-
-                      <View style={{ width: '56px', height: '56px', position: 'relative' }}>
                         <View
                           style={{
-                            width: '56px',
-                            height: '56px',
+                            width: '42px',
+                            height: '42px',
                             borderRadius: '50%',
-                            background: `conic-gradient(${getScoreColor(job.score)} ${job.score * 3.6}deg, rgba(255,255,255,0.1) 0deg)`,
+                            background: 'rgba(30, 35, 45, 0.9)',
                             display: 'flex',
                             alignItems: 'center',
-                            justifyContent: 'center'
+                            justifyContent: 'center',
+                            border: '1px solid rgba(255,255,255,0.1)'
                           }}
                         >
-                          <View
-                            style={{
-                              width: '48px',
-                              height: '48px',
-                              borderRadius: '50%',
-                              background: 'rgba(20, 22, 28, 0.9)',
-                              border: '1px solid rgba(255,255,255,0.15)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexDirection: 'column'
-                            }}
+                          <Text 
+                            color="white" 
+                            fontWeight="bold" 
+                            fontSize="0.9rem"
                           >
-                            <Text color="white" fontWeight="bold" fontSize="1rem" style={{ lineHeight: '1' }}>
-                              {job.score}
-                            </Text>
-                            <Text color="rgba(255,255,255,0.5)" fontSize="0.6rem" style={{ marginTop: '2px' }}>
-                              match
-                            </Text>
-                          </View>
+                            {job.score}
+                          </Text>
                         </View>
                       </View>
-
-                      {job.isSaved && (
-                        <View style={{ width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <svg width="16" height="20" viewBox="0 0 18 22" fill="#2ECC71" stroke="#2ECC71" strokeWidth="2">
-                            <path d="M1 3v18l8-5 8 5V3c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2z"/>
-                          </svg>
-                        </View>
-                      )}
                     </Flex>
                   </Card>
                 ))}
-              </>
-            ) : (
-              <View style={{ 
-                flex: 1, 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center',
-                padding: '3rem 2rem',
-                backgroundColor: 'rgba(255,255,255,0.03)',
-                borderRadius: '10px',
-                border: '1px dashed rgba(255,255,255,0.15)'
-              }}>
-                <Flex direction="column" gap="1rem" alignItems="center">
-                  <Text fontSize="2rem" style={{ opacity: 0.3 }}>🎯</Text>
-                  <Text color="rgba(255,255,255,0.6)" fontSize="1rem" fontWeight="500" textAlign="center">
-                    No Compatible Listings Yet
-                  </Text>
-                  <Text color="rgba(255,255,255,0.4)" fontSize="0.9rem" textAlign="center" lineHeight="1.6">
-                    Visit the Listings page and use the CV compatibility checker to compare your CV against internship descriptions.
-                  </Text>
-                </Flex>
-              </View>
+              </Flex>
             )}
           </Flex>
-        </Flex>
-      </Card>
+        </Card>
+
+        {/* Modal for compact variant */}
+        {showModal && selectedJob && (
+          <JobDetailsModal
+            showModal={showModal}
+            job={selectedJob}
+            onClose={handleCloseModal}
+            onApply={handleApply}
+            readOnly={true}
+            compatibilityResult={
+              selectedJob.score > 0 ? {
+                score: selectedJob.score,
+                explanation: selectedJob.scoreDetails?.explanation || '',
+                key_matches: selectedJob.scoreDetails?.keyMatches || [],
+                missing_skills: selectedJob.scoreDetails?.missingSkills || [],
+                recommendations: selectedJob.scoreDetails?.recommendations || []
+              } : null
+            }
+          />
+        )}
+      </>
     );
   }
 
-  // FULL VARIANT - Listings page display (unchanged)
-  const totalPages = Math.ceil(sortedInternships.length / itemsPerPage);
-  const paginatedInternships = sortedInternships.slice(startIndex, endIndex);
-
+  // Full variant for Listings page
   return (
-    <>
-      {/* Rest of the full variant code remains the same */}
-      {/* Header with sort controls */}
-      {showFilters && (
-        <Flex justifyContent="space-between" alignItems="center" marginBottom="1.5rem">
-          <Heading level={3} style={{ color: 'white' }}>
-            {sortedInternships.length} {sortedInternships.length === 1 ? 'Result' : 'Results'} Found 
-            {sortedInternships.length > itemsPerPage && ` (Showing ${startIndex + 1}-${Math.min(endIndex, sortedInternships.length)})`}
-          </Heading>
-          
-          {showSorting && (
-            <Card
-              borderRadius="8px"
-              padding="0.5rem 1rem"
-              style={{
-                background: 'rgba(30, 35, 45, 0.85)',
-                backdropFilter: 'blur(20px)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
+    <View>
+      {showSorting && (
+        <Card 
+          borderRadius="12px" 
+          padding="1.5rem" 
+          marginBottom="2rem"
+          style={{
+            background: 'rgba(30, 35, 45, 0.85)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+          }}
+        >
+          <Flex justifyContent="space-between" alignItems="center">
+            <Heading level={3} style={{ color: 'white' }}>
+              {sortedInternships.length} Internships Found
+            </Heading>
+            
+            <SelectField
+              label="Sort by"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              style={{ 
+                minWidth: '200px',
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                color: 'white',
+                borderRadius: '8px'
               }}
             >
-              <Flex alignItems="center" gap="0.75rem">
-                <Text color="rgba(255,255,255,0.8)" fontWeight="600">Sort by:</Text>
-                {['relevance', 'recent', 'salary'].map((option, index) => (
-                  <React.Fragment key={option}>
-                    {index > 0 && <Text color="rgba(255,255,255,0.3)">|</Text>}
-                    <Button
-                      variation={sortBy === option ? 'primary' : 'link'}
-                      onClick={() => setSortBy(option)}
-                      size="small"
-                      style={{ 
-                        color: sortBy === option ? 'white' : 'rgba(255,255,255,0.6)',
-                        backgroundColor: sortBy === option ? 'rgba(102, 126, 234, 0.3)' : 'transparent',
-                        border: sortBy === option ? '1px solid rgba(102, 126, 234, 0.5)' : 'none',
-                        textDecoration: 'none',
-                        fontWeight: sortBy === option ? 'bold' : 'normal',
-                        borderRadius: '6px',
-                        padding: '0.25rem 0.75rem',
-                        transition: 'all 0.2s',
-                        textTransform: 'capitalize'
-                      }}
-                    >
-                      {option}
-                    </Button>
-                  </React.Fragment>
-                ))}
-              </Flex>
-            </Card>
-          )}
-        </Flex>
+              <option value="relevance">Relevance</option>
+              <option value="recent">Most Recent</option>
+              <option value="salary">Highest Salary</option>
+            </SelectField>
+          </Flex>
+        </Card>
       )}
 
-      {/* Listings */}
       <Flex direction="column" gap="1rem">
-        {paginatedInternships.map((internship) => {
-          const isListingSaved = isSaved(internship.id);
+        {sortedInternships.slice(startIndex, endIndex).map((internship) => {
           const compatScore = compatMap[internship.id]?.score;
-          const ringColor = typeof compatScore === 'number'
-            ? getScoreColor(compatScore)
-            : null;
-
+          const saved = isSaved && isSaved(internship.id);
+          
           return (
             <Card 
-              key={internship.id} 
+              key={internship.id}
               borderRadius="12px" 
               padding="1.5rem"
               style={{
@@ -482,10 +355,10 @@ const ListingsDisplay = ({
                 backdropFilter: 'blur(20px)',
                 border: '1px solid rgba(255,255,255,0.1)',
                 boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
-                transition: 'all 0.3s',
-                position: 'relative',
-                overflow: 'hidden'
+                cursor: 'pointer',
+                transition: 'all 0.3s'
               }}
+              onClick={() => handleInternshipClick(internship)}
               onMouseEnter={(e) => {
                 e.currentTarget.style.transform = 'translateY(-2px)';
                 e.currentTarget.style.boxShadow = '0 15px 40px rgba(0,0,0,0.4)';
@@ -495,42 +368,9 @@ const ListingsDisplay = ({
                 e.currentTarget.style.boxShadow = '0 10px 30px rgba(0,0,0,0.3)';
               }}
             >
-              {/* Save button */}
-              <button
-                onClick={(e) => { e.stopPropagation(); toggleSaveListing(internship); }}
-                title={isListingSaved ? 'Unsave' : 'Save'}
-                aria-label={isListingSaved ? 'Unsave listing' : 'Save listing'}
-                style={{
-                  position:'absolute',
-                  left:12,
-                  top:12,
-                  width:36,
-                  height:36,
-                  borderRadius:8,
-                  border:`2px solid ${isListingSaved ? '#2ECC71' : 'rgba(255,255,255,0.25)'}`,
-                  background: isListingSaved ? 'rgba(46,204,113,0.15)' : 'transparent',
-                  display:'flex',
-                  alignItems:'center',
-                  justifyContent:'center',
-                  cursor:'pointer',
-                  zIndex:2
-                }}
-              >
-                <svg 
-                  width="18" 
-                  height="22" 
-                  viewBox="0 0 18 22" 
-                  fill={isListingSaved ? '#2ECC71' : 'none'}
-                  stroke={isListingSaved ? '#2ECC71' : 'rgba(255,255,255,0.85)'}
-                  strokeWidth="2"
-                >
-                  <path d="M1 3v18l8-5 8 5V3c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2z"/>
-                </svg>
-              </button>
-
               <Flex alignItems="center" gap="1.5rem">
                 <View
-                  backgroundColor="rgba(255,255,255,0.1)"
+                  backgroundColor="rgba(102, 126, 234, 0.1)"
                   width="80px"
                   height="80px"
                   borderRadius="8px"
@@ -538,21 +378,20 @@ const ListingsDisplay = ({
                   alignItems="center"
                   justifyContent="center"
                   flexShrink="0"
-                  border="1px solid rgba(255,255,255,0.2)"
                 >
-                  <Text color="rgba(255,255,255,0.5)" fontSize="0.875rem" fontWeight="bold">
+                  <Text color="rgba(102, 126, 234, 0.8)" fontSize="0.875rem" fontWeight="bold">
                     {internship.company.substring(0, 3).toUpperCase()}
                   </Text>
                 </View>
 
                 <Flex direction="column" gap="0.5rem" flex="1">
-                  <Heading level={4} fontSize="1.25rem" style={{ color: 'white', paddingLeft: '2.75rem' }}>
+                  <Heading level={4} fontSize="1.25rem" style={{ color: 'white' }}>
                     {internship.title}
                   </Heading>
-                  <Text fontSize="1rem" color="rgba(255,255,255,0.9)" style={{ paddingLeft: '2.75rem' }}>
+                  <Text fontSize="1rem" color="rgba(255,255,255,0.9)">
                     {internship.company}
                   </Text>
-                  <Flex gap="0.5rem" alignItems="center" flexWrap="wrap" style={{ paddingLeft: '2.75rem' }}>
+                  <Flex gap="0.5rem" alignItems="center" flexWrap="wrap">
                     <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
                       {internship.location} ({internship.locationType})
                     </Text>
@@ -560,77 +399,54 @@ const ListingsDisplay = ({
                     <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
                       {internship.salary}
                     </Text>
-                    <Text color="rgba(255,255,255,0.5)">•</Text>
-                    <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
-                      {/* {getPostedText(internship.postedDays)} */}
-                    </Text>
-                  </Flex>
-                  <Flex gap="0.5rem" style={{ paddingLeft: '2.75rem' }}>
-                    <Badge 
-                      size="small"
-                      style={{
-                        backgroundColor: 'rgba(102, 126, 234, 0.2)',
-                        color: 'rgba(255,255,255,0.8)',
-                        border: '1px solid rgba(102, 126, 234, 0.3)',
-                        fontSize: '0.75rem'
-                      }}
-                    >
-                      {internship.industry}
-                    </Badge>
-                    <Badge 
-                      size="small"
-                      style={{
-                        backgroundColor: 'rgba(102, 126, 234, 0.2)',
-                        color: 'rgba(255,255,255,0.8)',
-                        border: '1px solid rgba(102, 126, 234, 0.3)',
-                        fontSize: '0.75rem'
-                      }}
-                    >
-                      {internship.jobType}
-                    </Badge>
-                    <Badge 
-                      size="small"
-                      style={{
-                        backgroundColor: 'rgba(118, 75, 162, 0.2)',
-                        color: 'rgba(255,255,255,0.8)',
-                        border: '1px solid rgba(118, 75, 162, 0.3)',
-                        fontSize: '0.75rem'
-                      }}
-                    >
-                      via {internship.source}
-                    </Badge>
+                    {saved && (
+                      <>
+                        <Text color="rgba(255,255,255,0.5)">•</Text>
+                        <Badge 
+                          style={{
+                            backgroundColor: 'rgba(46, 204, 113, 0.2)',
+                            color: '#2ECC71',
+                            border: '1px solid rgba(46, 204, 113, 0.3)',
+                            fontSize: '0.7rem'
+                          }}
+                        >
+                          SAVED
+                        </Badge>
+                      </>
+                    )}
                   </Flex>
                 </Flex>
 
-                {/* Compatibility score circle */}
                 {typeof compatScore === 'number' && (
-                  <div className="compat-chip" style={{ width:'64px', height:'64px', pointerEvents:'none', marginRight: '0.75rem' }}>
-                    <div className="compat-ring" style={{ 
-                      width:'64px', 
-                      height:'64px', 
-                      borderRadius:'50%', 
-                      display:'flex', 
-                      alignItems:'center', 
-                      justifyContent:'center',
-                      background: `conic-gradient(${ringColor} ${compatScore * 3.6}deg, rgba(255,255,255,0.12) 0deg)` 
-                    }}>
-                      <div className="compat-inner" style={{
-                        width:'52px', 
-                        height:'52px', 
-                        borderRadius:'50%',
-                        background:'rgba(20,22,28,0.9)', 
-                        border:'1px solid rgba(255,255,255,.15)',
-                        display:'flex', 
-                        alignItems:'center', 
-                        justifyContent:'center', 
-                        color:'#fff', 
-                        fontWeight:'800', 
-                        fontSize:'1.1rem'
-                      }}>
-                        <span>{compatScore}</span>
-                      </div>
-                    </div>
-                  </div>
+                  <View
+                    style={{
+                      width: '64px',
+                      height: '64px',
+                      borderRadius: '50%',
+                      background: `conic-gradient(${getCompatibilityColor(compatScore)} ${compatScore * 3.6}deg, rgba(255,255,255,0.12) 0deg)`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: '52px',
+                        height: '52px',
+                        borderRadius: '50%',
+                        background: 'rgba(20,22,28,0.9)',
+                        border: '1px solid rgba(255,255,255,0.15)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'white',
+                        fontWeight: '800',
+                        fontSize: '1.1rem'
+                      }}
+                    >
+                      {compatScore}
+                    </View>
+                  </View>
                 )}
 
                 <Button
@@ -638,29 +454,21 @@ const ListingsDisplay = ({
                   size="large"
                   onClick={(e) => {
                     e.stopPropagation();
-                    handleInternshipClick(internship);
+                    toggleSaveListing(internship);
                   }}
                   style={{
-                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                    border: 'none',
+                    background: saved
+                      ? 'rgba(46, 204, 113, 0.2)'
+                      : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    border: saved ? '2px solid #2ECC71' : 'none',
                     minWidth: '120px',
                     fontSize: '1rem',
                     fontWeight: '600',
-                    color: 'white',
-                    borderRadius: '8px',
-                    transition: 'all 0.3s',
-                    boxShadow: '0 4px 15px rgba(102, 126, 234, 0.3)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.target.style.transform = 'translateY(-2px)';
-                    e.target.style.boxShadow = '0 6px 20px rgba(102, 126, 234, 0.4)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.target.style.transform = 'translateY(0)';
-                    e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.3)';
+                    color: saved ? '#2ECC71' : 'white',
+                    borderRadius: '8px'
                   }}
                 >
-                  See Details
+                  {saved ? 'Saved' : 'Save'}
                 </Button>
               </Flex>
             </Card>
@@ -668,97 +476,29 @@ const ListingsDisplay = ({
         })}
       </Flex>
 
-      {/* Pagination */}
-      {showPagination && totalPages > 1 && (
-        <Card 
-          borderRadius="12px" 
-          padding="1rem" 
-          marginTop="2rem"
-          style={{
-            background: 'rgba(30, 35, 45, 0.85)',
-            backdropFilter: 'blur(20px)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
-          }}
-        >
-          <Flex justifyContent="center" alignItems="center" gap="0.5rem">
+      {showPagination && sortedInternships.length > itemsPerPage && (
+        <Flex justifyContent="center" gap="0.5rem" marginTop="2rem">
+          {Array.from({ length: Math.ceil(sortedInternships.length / itemsPerPage) }, (_, i) => (
             <Button
-              onClick={() => handlePageChange(currentPage - 1)}
-              disabled={currentPage === 1}
+              key={i + 1}
               size="small"
+              variation={currentPage === i + 1 ? 'primary' : 'link'}
+              onClick={() => setCurrentPage(i + 1)}
               style={{
-                background: currentPage === 1 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.2)',
-                color: currentPage === 1 ? 'rgba(255,255,255,0.3)' : 'white',
-                borderRadius: '6px',
-                padding: '0.5rem 1rem',
-                cursor: currentPage === 1 ? 'not-allowed' : 'pointer'
+                minWidth: '40px',
+                background: currentPage === i + 1
+                  ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
+                  : 'transparent',
+                color: 'white',
+                border: currentPage === i + 1 ? 'none' : '1px solid rgba(255,255,255,0.3)'
               }}
             >
-              Previous
+              {i + 1}
             </Button>
-            
-            <Flex gap="0.25rem">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                <Button
-                  key={page}
-                  onClick={() => handlePageChange(page)}
-                  size="small"
-                  style={{
-                    background: currentPage === page ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'rgba(255,255,255,0.1)',
-                    border: 'none',
-                    color: 'white',
-                    borderRadius: '6px',
-                    minWidth: '40px',
-                    padding: '0.5rem',
-                    fontWeight: currentPage === page ? 'bold' : 'normal'
-                  }}
-                >
-                  {page}
-                </Button>
-              ))}
-            </Flex>
-            
-            <Button
-              onClick={() => handlePageChange(currentPage + 1)}
-              disabled={currentPage === totalPages}
-              size="small"
-              style={{
-                background: currentPage === totalPages ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.2)',
-                color: currentPage === totalPages ? 'rgba(255,255,255,0.3)' : 'white',
-                borderRadius: '6px',
-                padding: '0.5rem 1rem',
-                cursor: currentPage === totalPages ? 'not-allowed' : 'pointer'
-              }}
-            >
-              Next
-            </Button>
-          </Flex>
-        </Card>
+          ))}
+        </Flex>
       )}
-
-      {sortedInternships.length === 0 && (
-        <Card 
-          borderRadius="12px" 
-          padding="3rem"
-          textAlign="center"
-          style={{
-            background: 'rgba(30, 35, 45, 0.85)',
-            backdropFilter: 'blur(20px)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
-          }}
-        >
-          <Heading level={4} marginBottom="1rem" style={{ color: 'white' }}>
-            No internships found
-          </Heading>
-          <Text color="rgba(255,255,255,0.7)">
-            Try adjusting your search criteria
-          </Text>
-        </Card>
-      )}
-    </>
+    </View>
   );
 };
 

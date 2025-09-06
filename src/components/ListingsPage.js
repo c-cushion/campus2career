@@ -1004,6 +1004,7 @@ const fetchInternships = async (searchKeywords = '') => {
     <View style={{ position: 'relative', overflow: 'hidden', minHeight: '100vh' }}>
       {showModal && selectedInternship && (
         <JobDetailsModal
+          readOnly={false} 
           showModal={showModal}
           job={selectedInternship}
           onClose={closeModal}
