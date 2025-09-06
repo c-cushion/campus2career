@@ -2266,7 +2266,6 @@ const fetchInternships = async (searchKeywords = '') => {
                 toggleSaveListing={toggleSaveListing}
                 isSaved={isSaved}
                 compatMap={compatMap}
-                getPostedText={getPostedText} 
               />
             )}
          </>
