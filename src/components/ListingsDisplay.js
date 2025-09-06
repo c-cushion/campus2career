@@ -11,8 +11,6 @@ import {
   SelectField
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
-import { fetchAuthSession } from 'aws-amplify/auth';
-import awsConfig from '../aws-exports';
 import JobDetailsModal from './JobDetailsModal';
 
 const ListingsDisplay = ({ 
@@ -32,7 +30,9 @@ const ListingsDisplay = ({
   maxItems,
   showPagination = true,
   showSorting = true,
-  showFilters = true
+  showFilters = true,
+  preloadedJobs = [],
+  loadingJobs = false
 }) => {
   const [internships, setInternships] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -44,17 +44,20 @@ const ListingsDisplay = ({
 
   // Handler functions for modal
   const handleJobClick = (job) => {
-    // Prepare the job data with compatibility info if it exists
+    console.log('Job clicked:', job);
+    
     const jobWithCompatibility = {
       ...job,
       score: job.score || job.matchScore || 0,
       scoreDetails: job.scoreDetails || {
-        explanation: job.scoreHighlights?.recommendation || '',
-        keyMatches: job.scoreDetails?.keyMatches || [],
-        missingSkills: job.scoreDetails?.missingSkills || [],
+        explanation: job.scoreDetails?.explanation || job.scoreHighlights?.recommendation || '',
+        keyMatches: job.scoreDetails?.keyMatches || job.scoreDetails?.key_matches || [],
+        missingSkills: job.scoreDetails?.missingSkills || job.scoreDetails?.missing_skills || [],
         recommendations: job.scoreDetails?.recommendations || []
       }
     };
+    
+    console.log('Job being sent to modal:', jobWithCompatibility);
     setSelectedJob(jobWithCompatibility);
     setShowModal(true);
   };
@@ -71,88 +74,45 @@ const ListingsDisplay = ({
     }
   };
 
-  // Fetch saved jobs with scores for compact variant
-  const fetchSavedJobsWithScores = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const session = await fetchAuthSession();
-      const idToken = session.tokens?.idToken;
-      
-      if (!idToken) {
-        throw new Error('No authentication token available');
-      }
-
-      const getSavedJobsApi = awsConfig.aws_cloud_logic_custom.find(
-        api => api.name === 'get_saved_job'
-      );
-      
-      if (!getSavedJobsApi) {
-        throw new Error('Saved jobs API not configured');
-      }
-      
-      const url = `${getSavedJobsApi.endpoint}/saved-job?limit=10&includeScore=true`;
-      
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Authorization': idToken.toString(),
-          'Content-Type': 'application/json',
-        }
-      });
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch saved jobs');
-      }
-      
-      const data = await response.json();
-      
-      if (data.jobs && Array.isArray(data.jobs)) {
-        // Filter jobs with scores and sort by score
-        const jobsWithScores = data.jobs
-          .filter(job => job.score > 0)
-          .sort((a, b) => b.score - a.score)
-          .slice(0, maxItems || 5)
-          .map(job => {
-            const details = job.jobDetails || {};
-            return {
-              id: job.jobId,
-              title: details.title || job.title || 'Untitled',
-              company: details.company || job.company || '',
-              location: details.location || job.location || '',
-              locationType: details.locationType || 'On-site',
-              salary: details.salary || job.salary || 'Not specified',
-              description: details.description || 'No description available',
-              requirements: details.requirements || [],
-              apply_url: details.url || job.url || '',
-              source: details.source || job.source || 'Saved',
-              industry: details.industry || details.category || 'General',
-              jobType: details.jobType || job.jobType || 'Full-time',
-              postedDays: 0,
-              score: job.score || 0,
-              matchScore: job.score || 0,
-              savedAt: job.savedAt,
-              scoreDetails: job.scoreDetails || null,
-              scoreHighlights: job.scoreHighlights || null
-            };
-          });
-        
-        setInternships(jobsWithScores);
-      }
-    } catch (err) {
-      console.error('Error fetching saved jobs:', err);
-      setError('Failed to load recommended jobs');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
     if (variant === 'compact') {
-      fetchSavedJobsWithScores();
+      // ONLY use preloaded jobs - never fetch own data
+      if (preloadedJobs && preloadedJobs.length > 0) {
+        console.log('Using preloaded jobs from HomePage:', preloadedJobs.length);
+        
+        // Transform the preloaded jobs to match our component's expected format
+        const transformedJobs = preloadedJobs.slice(0, maxItems || 5).map(job => ({
+          id: job.jobId || job.id,
+          title: job.title || 'Untitled',
+          company: job.company || '',
+          location: job.location || '',
+          locationType: job.locationType || 'On-site',
+          salary: job.salary || 'Not specified',
+          description: job.description || 'No description available',
+          requirements: job.requirements || [],
+          apply_url: job.url || job.apply_url || '',
+          url: job.url || job.apply_url || '',
+          source: job.source || 'Saved',
+          industry: job.industry || job.category || 'General',
+          jobType: job.jobType || 'Full-time',
+          postedDays: 0,
+          score: job.score || job.matchScore || 0,
+          matchScore: job.score || job.matchScore || 0,
+          savedAt: job.savedAt,
+          scoreDetails: job.scoreDetails || null,
+          scoreHighlights: job.scoreHighlights || null
+        }));
+        
+        setInternships(transformedJobs);
+        setLoading(false);
+      } else {
+        // No preloaded data - just show empty state
+        console.log('No preloaded jobs provided for compact variant');
+        setInternships([]);
+        setLoading(false);
+      }
     }
-  }, [variant, maxItems]);
+  }, [variant, maxItems, preloadedJobs]);
 
   const getCompatibilityColor = (score) => {
     if (score >= 80) return '#2ECC71';
@@ -181,7 +141,7 @@ const ListingsDisplay = ({
               Most Compatible Jobs
             </Heading>
             
-            {loading ? (
+            {loading || loadingJobs ? (
               <Flex justifyContent="center" alignItems="center" flex="1">
                 <Loader size="large" />
               </Flex>

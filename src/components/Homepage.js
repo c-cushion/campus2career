@@ -126,6 +126,7 @@ const HomePage = ({ userAttributes }) => {
       if (data.cvAnalysis && Array.isArray(data.cvAnalysis.topScored)) {
         setTopScoredJobs(data.cvAnalysis.topScored);
         // Don't set current score from user stats - only from the dedicated CV analysis API
+        console.log('TopScoredJobs structure:', data.cvAnalysis.topScored);
       }
       
     } catch (error) {
@@ -501,6 +502,8 @@ const HomePage = ({ userAttributes }) => {
               showPagination={false}
               showSorting={false}
               showFilters={false}
+              preloadedJobs={topScoredJobs}  // Pass the jobs from user stats
+              loadingJobs={loadingStats}
             />
             
             {/* Right Column - Activity and AI Feedback */}
