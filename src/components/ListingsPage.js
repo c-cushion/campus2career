@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import DOMPurify from 'dompurify';
 import ListingsDisplay from './ListingsDisplay';
+
 import { 
   Flex,
   View,
@@ -167,7 +168,6 @@ const InternshipListings = () => {
           setSavedListings(prev => {
             const updated = {...prev};
             delete updated[listing.id];
-            localStorage.setItem(getUserStorageKey('saved_listings'), JSON.stringify(updated));
             return updated;
           });
           
@@ -177,6 +177,8 @@ const InternshipListings = () => {
             delete updated[listing.id];
             return updated;
           });
+
+          window.dispatchEvent(new Event('jobSaved'));
         }
       } else {
         // Check if we have compatibility data for this specific listing
@@ -231,15 +233,20 @@ const InternshipListings = () => {
               ...prev,
               [listing.id]: savedListing
             };
-            // Also update localStorage
-            localStorage.setItem(getUserStorageKey('saved_listings'), JSON.stringify(updated));
-            window.dispatchEvent(new Event('saved-listings-updated'));
+            window.dispatchEvent(new Event('jobSaved'));  // Add this line
             return updated;
           });
           
           // If we saved with compatibility data, also update the compat map
           if (hasCompatibilityData) {
-            saveCompatEntry(listing, compatibilityResult.score, compatibilityResult);
+            // Don't save to localStorage
+            setCompatMap(prev => ({
+              ...prev,
+              [listing.id]: {
+                score: compatibilityResult.score,
+                explanation: compatibilityResult.explanation
+              }
+            }));
           }
           
           // Show notifications
@@ -385,26 +392,6 @@ const InternshipListings = () => {
     }
   }, [currentUserId]);
 
-  // Persist compat score after a successful check
-  const saveCompatEntry = (listing, score, parsedPayload) => {
-    if (!currentUserId) return;
-    const key = getUserStorageKey('compat_scores');
-    let map = {};
-    try { map = JSON.parse(localStorage.getItem(key) || '{}'); } catch {}
-    map[listing.id] = {
-      id: listing.id,
-      title: listing.title,
-      company: listing.company,
-      location: listing.location,
-      score: typeof score === 'number' ? score : 0,
-      explanation: parsedPayload?.explanation || '',
-      timestamp: Date.now()
-    };
-    localStorage.setItem(key, JSON.stringify(map));
-    setCompatMap(map);
-    window.dispatchEvent(new Event('compatibility-updated'));
-  };
-
 const fetchInternships = async (searchKeywords = '') => {
     try {
       setLoading(true);
@@ -479,6 +466,7 @@ const fetchInternships = async (searchKeywords = '') => {
           raw: job
         }));
 
+<
         // Filter out jobs older than 31 days (1 month)
         const maxDaysOld = 31; // 1 month limit
         const beforeFilterCount = transformedInternships.length;
@@ -489,7 +477,9 @@ const fetchInternships = async (searchKeywords = '') => {
           return internship.postedDays <= maxDaysOld;
         });
 
+
         const oldJobsCount = beforeFilterCount - recentJobs.length;
+
 
         // Only apply the filter if we'll have at least some results left
         if (recentJobs.length >= 5) {
@@ -515,10 +505,12 @@ const fetchInternships = async (searchKeywords = '') => {
           });
         }
 
+
         // Warn if many results were old
         if (oldJobsCount > beforeFilterCount * 0.5) {
           console.warn(`Note: ${oldJobsCount} out of ${beforeFilterCount} jobs were older than 31 days and filtered out`);
         }
+
 
         // FILTER RESULTS TO MATCH ALL KEYWORDS
         if (searchKeywords && searchKeywords.trim()) {
@@ -561,6 +553,11 @@ const fetchInternships = async (searchKeywords = '') => {
 
         setInternships(transformedInternships);
         setHasSearched(true);
+        
+        // Warn if many results were old
+        if (oldJobsCount > beforeFilterCount * 0.5) {
+          console.warn(`Note: ${oldJobsCount} out of ${beforeFilterCount} jobs were older than 31 days and filtered out`);
+        }
         
         if (transformedInternships.length === 0 && searchKeywords) {
           // If no results after filtering, show a helpful message
@@ -726,16 +723,20 @@ const fetchInternships = async (searchKeywords = '') => {
       setCompatibilityError(null);
       setShowCompatibility(true);
       
-      const currentUserIdLocal = await getCurrentUser().then(user => user.userId);
-      const savedFeedback = localStorage.getItem(`cv_latest_feedback_${currentUserIdLocal}`);
-      
-      if (!savedFeedback) {
+      // Check if CV exists by looking for files in S3
+      const fileList = await list({ options: { accessLevel: 'private' } });
+      if (!fileList.items || fileList.items.length === 0) {
         setCompatibilityError('No CV uploaded. Please upload your CV in the CV Analysis section first.');
         setIsCheckingCompatibility(false);
         return;
       }
-      
-      const cvData = JSON.parse(savedFeedback);
+
+      // We'll need to get CV data from the API instead
+      // For now, we'll use placeholder data since we can't get the score without localStorage
+      const cvData = {
+        fileName: fileList.items[0].key.split('/').pop(),
+        score: 'N/A' // Can't get score without calling the API
+      };
       
       const session = await fetchAuthSession();
       const idToken = session.tokens?.idToken;
@@ -753,10 +754,10 @@ const fetchInternships = async (searchKeywords = '') => {
         throw new Error('ChatGPT analysis API not configured');
       }
       
-      const s3Uri = localStorage.getItem(`cv_latest_s3uri_${currentUserIdLocal}`);
-      if (!s3Uri) {
-        throw new Error('CV file location not found');
-      }
+      // Construct S3 URI from the file we found
+      const fileName = fileList.items[0].key.split('/').pop();
+      const bucketName = awsConfig.aws_user_files_s3_bucket;
+      const s3Uri = `s3://${bucketName}/private/${identityId}/${fileName}`;
       
       const compatibilityPrompt = `You are an expert recruitment consultant and career adviser based in the UK, specialising in matching candidates with suitable positions. Analyse the provided CV content against the job listing details to determine compatibility and suitability.
       
@@ -866,7 +867,14 @@ const fetchInternships = async (searchKeywords = '') => {
       }
       
       setCompatibilityResult(compatibilityData);
-      saveCompatEntry(internship, compatibilityData.score, compatibilityData);
+      // Don't save to localStorage, just update state
+      setCompatMap(prev => ({
+        ...prev,
+        [internship.id]: {
+          score: compatibilityData.score,
+          explanation: compatibilityData.explanation
+        }
+      }));
       
       // If this job is already saved, update it with the score
       if (isSaved(internship.id)) {
@@ -1030,8 +1038,8 @@ const fetchInternships = async (searchKeywords = '') => {
             border: '1px solid rgba(255,255,255,0.1)',
             borderRadius: '12px',
             boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
-            maxWidth: showCompatibility ? '1400px' : '800px',
-            width: '100%',
+            maxWidth: showCompatibility ? '1400px' : '1200px',
+            width: '95%',
             maxHeight: '95vh',
             overflowY: 'auto',
             position: 'relative',
@@ -1328,13 +1336,15 @@ const fetchInternships = async (searchKeywords = '') => {
               </View>
 
               {showCompatibility && (
-                <View flex="1" style={{ minWidth: '350px' }}>                  <Card
+
+                <View flex="1" style={{ minWidth: '350px' }}>    
+                <Card
+
                     padding="1.5rem"
                     style={{
                       backgroundColor: 'rgba(255,255,255,0.05)',
                       borderRadius: '8px',
-                      border: '1px solid rgba(102, 126, 234, 0.3)',
-                      height: '100%'
+                      border: '1px solid rgba(102, 126, 234, 0.3)'
                     }}
                   >
                     <Heading level={4} style={{ color: 'white', marginBottom: '1.5rem', textAlign: 'center' }}>
@@ -2266,6 +2276,7 @@ const fetchInternships = async (searchKeywords = '') => {
                 toggleSaveListing={toggleSaveListing}
                 isSaved={isSaved}
                 compatMap={compatMap}
+
               />
             )}
          </>
