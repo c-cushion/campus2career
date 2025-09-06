@@ -500,7 +500,7 @@ const ListingsDisplay = ({
                     </Text>
                     <Text color="rgba(255,255,255,0.5)">•</Text>
                     <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
-                      {getPostedText(internship.postedDays)}
+                      {/* {getPostedText(internship.postedDays)} */}
                     </Text>
                   </Flex>
                   <Flex gap="0.5rem" style={{ paddingLeft: '2.75rem' }}>
