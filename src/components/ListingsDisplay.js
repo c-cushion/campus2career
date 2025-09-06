@@ -11,8 +11,9 @@ import {
   Badge,
   Loader
 } from '@aws-amplify/ui-react';
-import { getCurrentUser } from 'aws-amplify/auth';
+import { getCurrentUser, fetchAuthSession } from 'aws-amplify/auth';
 import { useNavigate } from 'react-router-dom';
+import awsConfig from '../aws-exports';
 
 const ListingsDisplay = ({
   // Display variant
@@ -35,7 +36,7 @@ const ListingsDisplay = ({
   compatMap = {},
   
   // For compact variant
-  maxItems = 3,
+  maxItems = 5,
   showPagination = true,
   showSorting = true,
   showFilters = true
@@ -45,7 +46,6 @@ const ListingsDisplay = ({
   const [compatibleJobs, setCompatibleJobs] = useState([]);
   const [cvInfo, setCvInfo] = useState(null);
   const [loading, setLoading] = useState(variant === 'compact');
-
 
   const getScoreColor = (score) => {
     if (score >= 80) return '#2ECC71';
@@ -61,69 +61,120 @@ const ListingsDisplay = ({
       .catch(() => setCurrentUserId(null));
   }, []);
 
-
+  // Load compatible jobs from API (no caching)
   useEffect(() => {
     if (variant !== 'compact' || !currentUserId) return;
 
-    const loadCompatibleJobs = () => {
+    const loadCompatibleJobs = async () => {
       try {
-        // Get compatibility scores from localStorage
-        const compatScores = JSON.parse(
-          localStorage.getItem(`compat_scores_${currentUserId}`) || '{}'
-
-        );
-
-        // Get saved listings from localStorage
-        const savedListings = JSON.parse(
-
-          localStorage.getItem(`saved_listings_${currentUserId}`) || '{}'
-
-        );
-
-        // Get CV info
-        const cvData = localStorage.getItem(`cv_latest_feedback_${currentUserId}`);
-        if (cvData) {
-
-          const parsed = JSON.parse(cvData);
-          setCvInfo({
-            fileName: parsed.fileName,
-            score: parsed.score
-          });
-
+        setLoading(true);
+        
+        const session = await fetchAuthSession();
+        const idToken = session.tokens?.idToken;
+        
+        if (!idToken) {
+          console.log('No authentication token available');
+          setLoading(false);
+          return;
         }
-
-        // Combine and sort jobs by compatibility score
-        const jobsWithScores = Object.entries(compatScores)
-
-          .filter(([id, data]) => data.score > 0)
-          .map(([id, data]) => ({
-            id,
-            ...data,
-            isSaved: !!savedListings[id]
-          }))
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 5);  // Changed from 3 to 5
-
-        setCompatibleJobs(jobsWithScores);
-        setLoading(false);
+        
+        // Use the user_stats API to get top scored jobs
+        const apiConfig = awsConfig.aws_cloud_logic_custom.find(
+          api => api.name === 'user_stats'
+        );
+        
+        if (!apiConfig) {
+          console.log('User stats API not configured');
+          setLoading(false);
+          return;
+        }
+        
+        const apiEndpoint = `${apiConfig.endpoint}/user-stats`;
+        
+        const response = await fetch(apiEndpoint, {
+          method: 'GET',
+          headers: {
+            'Authorization': idToken.toString(),
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        if (!response.ok) {
+          console.log('Failed to fetch compatible jobs');
+          setLoading(false);
+          return;
+        }
+        
+        const data = await response.json();
+        
+        // Extract compatible jobs from the cvAnalysis.topScored field
+        if (data.cvAnalysis && Array.isArray(data.cvAnalysis.topScored)) {
+          // Transform the data to match the expected format
+          const transformedJobs = data.cvAnalysis.topScored
+            .slice(0, maxItems)
+            .map(job => ({
+              id: job.analysisId,
+              title: job.jobTitle || 'Position',
+              company: job.company || 'Company',
+              location: job.location || 'Location not specified',
+              score: job.score || 0,
+              isSaved: job.isSaved || false
+            }));
+          
+          setCompatibleJobs(transformedJobs);
+        }
+        
+        // Get CV info from latest analysis
+        const cvApiConfig = awsConfig.aws_cloud_logic_custom.find(
+          api => api.name === 'cv_analysis_results'
+        );
+        
+        if (cvApiConfig) {
+          const cvEndpoint = `${cvApiConfig.endpoint}/results?latest=true`;
+          
+          const cvResponse = await fetch(cvEndpoint, {
+            method: 'GET',
+            headers: {
+              'Authorization': idToken.toString(),
+              'Content-Type': 'application/json'
+            }
+          });
+          
+          if (cvResponse.ok) {
+            const cvData = await cvResponse.json();
+            if (cvData.success && cvData.results) {
+              setCvInfo({
+                fileName: cvData.results.fileName,
+                score: cvData.results.score
+              });
+            }
+          }
+        }
+        
       } catch (error) {
         console.error('Error loading compatible jobs:', error);
+      } finally {
         setLoading(false);
       }
-
     };
 
     loadCompatibleJobs();
+
+    // Refresh on window focus
+    const handleFocus = () => loadCompatibleJobs();
+    window.addEventListener('focus', handleFocus);
 
     // Listen for updates
     const handleUpdate = () => loadCompatibleJobs();
     window.addEventListener('compatibility-updated', handleUpdate);
     window.addEventListener('saved-listings-updated', handleUpdate);
+    window.addEventListener('cvFeedbackUpdated', handleUpdate);
 
     return () => {
-
+      window.removeEventListener('focus', handleFocus);
       window.removeEventListener('compatibility-updated', handleUpdate);
       window.removeEventListener('saved-listings-updated', handleUpdate);
+      window.removeEventListener('cvFeedbackUpdated', handleUpdate);
     };
   }, [currentUserId, variant, maxItems]);
 
@@ -355,12 +406,13 @@ const ListingsDisplay = ({
     );
   }
 
-  // FULL VARIANT - Listings page display
+  // FULL VARIANT - Listings page display (unchanged)
   const totalPages = Math.ceil(sortedInternships.length / itemsPerPage);
   const paginatedInternships = sortedInternships.slice(startIndex, endIndex);
 
   return (
     <>
+      {/* Rest of the full variant code remains the same */}
       {/* Header with sort controls */}
       {showFilters && (
         <Flex justifyContent="space-between" alignItems="center" marginBottom="1.5rem">
