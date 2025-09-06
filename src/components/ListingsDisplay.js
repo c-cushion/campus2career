@@ -46,70 +46,7 @@ const ListingsDisplay = ({
   const [cvInfo, setCvInfo] = useState(null);
   const [loading, setLoading] = useState(variant === 'compact');
 
-  // Get current user
-  useEffect(() => {
-    getCurrentUser()
-      .then(user => setCurrentUserId(user.userId))
-      .catch(() => setCurrentUserId(null));
-  }, []);
-
-    useEffect(() => {
-    if (variant !== 'compact' || !currentUserId) return;
-
-    const loadCompatibleJobs = () => {
-        try {
-        // Get compatibility scores from localStorage
-        const compatScores = JSON.parse(
-            localStorage.getItem(`compat_scores_${currentUserId}`) || '{}'
-        );
-
-        // Get saved listings from localStorage
-        const savedListings = JSON.parse(
-            localStorage.getItem(`saved_listings_${currentUserId}`) || '{}'
-        );
-
-        // Get CV info
-        const cvData = localStorage.getItem(`cv_latest_feedback_${currentUserId}`);
-        if (cvData) {
-            const parsed = JSON.parse(cvData);
-            setCvInfo({
-            fileName: parsed.fileName,
-            score: parsed.score
-            });
-        }
-
-        // Combine and sort jobs by compatibility score
-        const jobsWithScores = Object.entries(compatScores)
-            .filter(([id, data]) => data.score > 0)
-            .map(([id, data]) => ({
-            id,
-            ...data,
-            isSaved: !!savedListings[id]
-            }))
-            .sort((a, b) => b.score - a.score)
-            .slice(0, 5);  // Changed from 3 to 5
-
-        setCompatibleJobs(jobsWithScores);
-        setLoading(false);
-        } catch (error) {
-        console.error('Error loading compatible jobs:', error);
-        setLoading(false);
-        }
-    };
-
-    loadCompatibleJobs();
-
-    // Listen for updates
-    const handleUpdate = () => loadCompatibleJobs();
-    window.addEventListener('compatibility-updated', handleUpdate);
-    window.addEventListener('saved-listings-updated', handleUpdate);
-
-    return () => {
-        window.removeEventListener('compatibility-updated', handleUpdate);
-        window.removeEventListener('saved-listings-updated', handleUpdate);
-    };
-  }, [currentUserId, variant, maxItems]);
-
+  // Define getPostedText function inside component
   const getPostedText = (days) => {
     if (days === 0) return 'Posted today';
     if (days === 1) return 'Posted yesterday';
@@ -122,6 +59,70 @@ const ListingsDisplay = ({
     if (score >= 40) return '#E67E22';
     return '#E74C3C';
   };
+
+  // Get current user
+  useEffect(() => {
+    getCurrentUser()
+      .then(user => setCurrentUserId(user.userId))
+      .catch(() => setCurrentUserId(null));
+  }, []);
+
+  useEffect(() => {
+    if (variant !== 'compact' || !currentUserId) return;
+
+    const loadCompatibleJobs = () => {
+      try {
+        // Get compatibility scores from localStorage
+        const compatScores = JSON.parse(
+          localStorage.getItem(`compat_scores_${currentUserId}`) || '{}'
+        );
+
+        // Get saved listings from localStorage
+        const savedListings = JSON.parse(
+          localStorage.getItem(`saved_listings_${currentUserId}`) || '{}'
+        );
+
+        // Get CV info
+        const cvData = localStorage.getItem(`cv_latest_feedback_${currentUserId}`);
+        if (cvData) {
+          const parsed = JSON.parse(cvData);
+          setCvInfo({
+            fileName: parsed.fileName,
+            score: parsed.score
+          });
+        }
+
+        // Combine and sort jobs by compatibility score
+        const jobsWithScores = Object.entries(compatScores)
+          .filter(([id, data]) => data.score > 0)
+          .map(([id, data]) => ({
+            id,
+            ...data,
+            isSaved: !!savedListings[id]
+          }))
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 5);  // Changed from 3 to 5
+
+        setCompatibleJobs(jobsWithScores);
+        setLoading(false);
+      } catch (error) {
+        console.error('Error loading compatible jobs:', error);
+        setLoading(false);
+      }
+    };
+
+    loadCompatibleJobs();
+
+    // Listen for updates
+    const handleUpdate = () => loadCompatibleJobs();
+    window.addEventListener('compatibility-updated', handleUpdate);
+    window.addEventListener('saved-listings-updated', handleUpdate);
+
+    return () => {
+      window.removeEventListener('compatibility-updated', handleUpdate);
+      window.removeEventListener('saved-listings-updated', handleUpdate);
+    };
+  }, [currentUserId, variant, maxItems]);
 
   const handlePageChange = (page) => {
     setCurrentPage(page);
