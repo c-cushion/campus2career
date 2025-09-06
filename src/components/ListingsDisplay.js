@@ -46,6 +46,7 @@ const ListingsDisplay = ({
   const [cvInfo, setCvInfo] = useState(null);
   const [loading, setLoading] = useState(variant === 'compact');
 
+
   const getScoreColor = (score) => {
     if (score >= 80) return '#2ECC71';
     if (score >= 60) return '#F39C12';
@@ -60,6 +61,7 @@ const ListingsDisplay = ({
       .catch(() => setCurrentUserId(null));
   }, []);
 
+
   useEffect(() => {
     if (variant !== 'compact' || !currentUserId) return;
 
@@ -68,25 +70,31 @@ const ListingsDisplay = ({
         // Get compatibility scores from localStorage
         const compatScores = JSON.parse(
           localStorage.getItem(`compat_scores_${currentUserId}`) || '{}'
+
         );
 
         // Get saved listings from localStorage
         const savedListings = JSON.parse(
+
           localStorage.getItem(`saved_listings_${currentUserId}`) || '{}'
+
         );
 
         // Get CV info
         const cvData = localStorage.getItem(`cv_latest_feedback_${currentUserId}`);
         if (cvData) {
+
           const parsed = JSON.parse(cvData);
           setCvInfo({
             fileName: parsed.fileName,
             score: parsed.score
           });
+
         }
 
         // Combine and sort jobs by compatibility score
         const jobsWithScores = Object.entries(compatScores)
+
           .filter(([id, data]) => data.score > 0)
           .map(([id, data]) => ({
             id,
@@ -102,6 +110,7 @@ const ListingsDisplay = ({
         console.error('Error loading compatible jobs:', error);
         setLoading(false);
       }
+
     };
 
     loadCompatibleJobs();
@@ -112,6 +121,7 @@ const ListingsDisplay = ({
     window.addEventListener('saved-listings-updated', handleUpdate);
 
     return () => {
+
       window.removeEventListener('compatibility-updated', handleUpdate);
       window.removeEventListener('saved-listings-updated', handleUpdate);
     };
