@@ -11,6 +11,7 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
   const [showAlert, setShowAlert] = useState(false);
   const [alertMessage, setAlertMessage] = useState('');
   const [alertType, setAlertType] = useState('info');
+  const [consentGiven, setConsentGiven] = useState(false);
 
   // Function to show alert messages
   const showAlertMessage = (message, type = 'info') => {
@@ -102,8 +103,53 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
   // Add state to track which form is being displayed
   const [currentFormType, setCurrentFormType] = useState(initialAuthMode);
 
-  // Enhanced form submission handling
+  // Enhanced form submission handling with consent checkbox injection
   useEffect(() => {
+    // Function to inject consent checkbox into signup form
+    const injectConsentCheckbox = () => {
+      const signupForm = document.querySelector('[data-amplify-authenticator-signup]');
+      if (signupForm && !document.querySelector('.consent-container')) {
+        const submitButton = signupForm.querySelector('button[type="submit"]');
+        if (submitButton) {
+          const consentDiv = document.createElement('div');
+          consentDiv.className = 'consent-container';
+          consentDiv.innerHTML = `
+            <div class="consent-checkbox">
+              <input type="checkbox" id="gdpr-consent" required />
+              <label for="gdpr-consent">
+                I have read and agree to the 
+                <a href="/terms" target="_blank">Terms of Service</a> and 
+                <a href="/privacy" target="_blank">Privacy Policy</a>. 
+                I understand that my CV will be processed by AI (OpenAI GPT-4o) 
+                and consent to the processing of my personal data as described.
+              </label>
+            </div>
+          `;
+          
+          submitButton.parentNode.insertBefore(consentDiv, submitButton);
+          
+          // Add event listener to checkbox
+          const checkbox = document.getElementById('gdpr-consent');
+          checkbox.addEventListener('change', (e) => {
+            setConsentGiven(e.target.checked);
+            submitButton.disabled = !e.target.checked;
+            if (!e.target.checked) {
+              submitButton.style.opacity = '0.5';
+              submitButton.style.cursor = 'not-allowed';
+            } else {
+              submitButton.style.opacity = '1';
+              submitButton.style.cursor = 'pointer';
+            }
+          });
+          
+          // Initially disable submit button
+          submitButton.disabled = true;
+          submitButton.style.opacity = '0.5';
+          submitButton.style.cursor = 'not-allowed';
+        }
+      }
+    };
+
     // Function to detect form type based on visible fields
     const detectFormType = () => {
       const firstNameField = document.querySelector('input[name="given_name"]');
@@ -112,6 +158,8 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
       // If we find name fields, it's the signup form
       if (firstNameField || lastNameField) {
         setCurrentFormType('signup');
+        // Inject consent checkbox for signup form
+        setTimeout(injectConsentCheckbox, 100);
       } else {
         setCurrentFormType('signin');
       }
@@ -121,7 +169,10 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
     detectFormType();
     
     // Create observer to detect form changes
-    const observer = new MutationObserver(detectFormType);
+    const observer = new MutationObserver(() => {
+      detectFormType();
+      injectConsentCheckbox();
+    });
     observer.observe(document.body, { 
       childList: true, 
       subtree: true,
@@ -213,16 +264,17 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
     };
   }, []);
 
-  // Add CSS styles (keeping existing styles and adding new ones)
+  // Add CSS styles including consent checkbox styling
   useEffect(() => {
     const style = document.createElement('style');
     
     style.textContent = `
-      /* Existing styles... (keeping all the previous CSS) */
+      /* Hide Amplify tabs */
       .amplify-tabs__list {
         display: none !important;
       }
       
+      /* Transparent backgrounds */
       .amplify-authenticator,
       .amplify-authenticator *,
       .amplify-authenticator *::before,
@@ -451,7 +503,45 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         border: 1px solid #f56565 !important;
       }
 
-      /* New styles for modal */
+      /* Consent checkbox styling */
+      .consent-container {
+        margin: 1rem 0;
+        padding: 1rem;
+        background: rgba(102, 126, 234, 0.05);
+        border: 1px solid rgba(102, 126, 234, 0.2);
+        border-radius: 8px;
+      }
+      
+      .consent-checkbox {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+      }
+      
+      .consent-checkbox input[type="checkbox"] {
+        margin-top: 0.25rem;
+        width: 18px !important;
+        height: 18px !important;
+        cursor: pointer;
+      }
+      
+      .consent-checkbox label {
+        color: #333;
+        font-size: 0.9rem;
+        line-height: 1.4;
+        cursor: pointer;
+      }
+      
+      .consent-checkbox a {
+        color: #667eea;
+        text-decoration: underline;
+      }
+      
+      .consent-checkbox a:hover {
+        color: #764ba2;
+      }
+
+      /* Modal styles */
       .modal-overlay {
         position: fixed;
         top: 0;
@@ -697,7 +787,7 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
       minHeight: '100vh',
       overflow: 'hidden'
     }}>
-      {/* Background and layout (keeping existing structure) */}
+      {/* Background and layout */}
       <div
         style={{
           position: 'fixed',
@@ -738,7 +828,7 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         </span>
       </div>
 
-      {/* Title section - Reduced padding for more compact design */}
+      {/* Title section */}
       <div style={{ background: 'rgba(255,255,255,0.1)', backdropFilter: 'blur(20px)', padding: '1.5rem 1rem', textAlign: 'center', width: '100%', position: 'relative', overflow: 'hidden', zIndex: 1 }}>
         <h1 style={{ fontSize: '2rem', fontWeight: 'bold', margin: 0, color: 'white', textShadow: '0 2px 10px rgba(0,0,0,0.2)', position: 'relative', zIndex: 1 }}>
           {initialAuthMode === 'signin' ? 'Welcome Back!' : 'Join Campus2Career'}
@@ -768,7 +858,7 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         </div>
       )}
 
-      {/* Main auth container - Add padding bottom for signup to account for fixed footer */}
+      {/* Main auth container */}
       <div style={{ 
         flex: 1, 
         display: 'flex', 
@@ -776,7 +866,7 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
         justifyContent: 'center', 
         alignItems: 'center', 
         padding: '2rem 1rem', 
-        paddingBottom: currentFormType === 'signup' ? '150px' : '2rem', // Extra padding for signup
+        paddingBottom: currentFormType === 'signup' ? '150px' : '2rem',
         position: 'relative', 
         zIndex: 1 
       }}>
@@ -842,7 +932,7 @@ const Login = ({ setUser, setShowAuth, initialAuthMode = 'signin' }) => {
       {/* Email verification modal */}
       {showUnconfirmedModal && <EmailVerificationModal />}
 
-      {/* Footer - Fixed at bottom of viewport */}
+      {/* Footer */}
       <div style={{ 
         position: 'fixed',
         bottom: 0,
