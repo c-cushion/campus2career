@@ -46,13 +46,6 @@ const ListingsDisplay = ({
   const [cvInfo, setCvInfo] = useState(null);
   const [loading, setLoading] = useState(variant === 'compact');
 
-  // Define getPostedText function inside component
-  const getPostedText = (days) => {
-    if (days === 0) return 'Posted today';
-    if (days === 1) return 'Posted yesterday';
-    return `Posted ${days} days ago`;
-  };
-
   const getScoreColor = (score) => {
     if (score >= 80) return '#2ECC71';
     if (score >= 60) return '#F39C12';
