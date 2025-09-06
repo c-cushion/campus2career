@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import DOMPurify from 'dompurify';
 import ListingsDisplay from './ListingsDisplay';
-import { list } from 'aws-amplify/storage';
+
 import { 
   Flex,
   View,
@@ -54,6 +54,8 @@ const InternshipListings = () => {
   const [currentUserId, setCurrentUserId] = useState(null);
   const [savedListings, setSavedListings] = useState({});
   const [compatMap, setCompatMap] = useState({});
+
+  const getUserStorageKey = (base) => (currentUserId ? `${base}_${currentUserId}` : base);
 
   // Helper function to format job descriptions based on source
   const formatJobDescription = (internship) => {
@@ -464,18 +466,21 @@ const fetchInternships = async (searchKeywords = '') => {
           raw: job
         }));
 
-        // Filter out jobs older than 31 days
-        const maxDaysOld = 31; // 1 month
+<
+        // Filter out jobs older than 31 days (1 month)
+        const maxDaysOld = 31; // 1 month limit
         const beforeFilterCount = transformedInternships.length;
-        
+
         // First, let's see how many jobs would be filtered out
         const recentJobs = transformedInternships.filter(internship => {
           if (!internship.postedDate) return true;
           return internship.postedDays <= maxDaysOld;
         });
-        
+
+
         const oldJobsCount = beforeFilterCount - recentJobs.length;
-        
+
+
         // Only apply the filter if we'll have at least some results left
         if (recentJobs.length >= 5) {
           transformedInternships = recentJobs;
@@ -499,6 +504,13 @@ const fetchInternships = async (searchKeywords = '') => {
             return internship.postedDays <= compromiseMaxDays;
           });
         }
+
+
+        // Warn if many results were old
+        if (oldJobsCount > beforeFilterCount * 0.5) {
+          console.warn(`Note: ${oldJobsCount} out of ${beforeFilterCount} jobs were older than 31 days and filtered out`);
+        }
+
 
         // FILTER RESULTS TO MATCH ALL KEYWORDS
         if (searchKeywords && searchKeywords.trim()) {
@@ -1324,8 +1336,10 @@ const fetchInternships = async (searchKeywords = '') => {
               </View>
 
               {showCompatibility && (
-                <View flex="1" style={{ minWidth: '350px' }}>
-                  <Card
+
+                <View flex="1" style={{ minWidth: '350px' }}>    
+                <Card
+
                     padding="1.5rem"
                     style={{
                       backgroundColor: 'rgba(255,255,255,0.05)',
@@ -2262,7 +2276,7 @@ const fetchInternships = async (searchKeywords = '') => {
                 toggleSaveListing={toggleSaveListing}
                 isSaved={isSaved}
                 compatMap={compatMap}
-                getPostedText={getPostedText}
+
               />
             )}
          </>

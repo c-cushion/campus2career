@@ -12,6 +12,8 @@ import HomePage from './components/Homepage';
 import UserProfile from './components/AccountDetails';
 import CvAssistance from './components/CvAssistance';
 import ListingsPage from './components/ListingsPage';
+import PrivacyPolicy from './components/PrivacyPolicy';
+import TermsOfService from './components/TermsOfService';
 
 import awsConfig from './aws-exports';
 
@@ -100,7 +102,11 @@ function App() {
                 />
                 <Route 
                   path="/AccountDetails" 
-                  element={<UserProfile setUser={setUser} />} 
+                  element={
+                    <ProtectedRoute>
+                      <UserProfile setUser={setUser} />
+                    </ProtectedRoute>
+                  } 
                 />
                 <Route 
                   path="/CvAssistance" 
@@ -117,6 +123,14 @@ function App() {
                       <ListingsPage />
                     </ProtectedRoute>
                   } 
+                />
+                <Route 
+                  path="/privacy" 
+                  element={<PrivacyPolicy signOut={handleSignOut} isAuthenticated={!!user} />} 
+                />
+                <Route 
+                  path="/terms" 
+                  element={<TermsOfService signOut={handleSignOut} isAuthenticated={!!user} />} 
                 />
               </Routes>
             </div>

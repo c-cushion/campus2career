@@ -26,7 +26,7 @@ module "chatgpt_analysis_api" {
   environment_variables = {
     S3_BUCKET_NAME = aws_s3_bucket.user_files.id
     CV_ANALYSIS_TABLE_NAME = aws_dynamodb_table.cv_analysis_results.name
-    SAVED_JOBS_TABLE_NAME  = aws_dynamodb_table.scored_jobs.name
+    SAVED_JOBS_TABLE_NAME  = aws_dynamodb_table.saved_jobs.name
     
     # ChatGPT Configuration
     CHATGPT_MODEL = "gpt-4o-mini"

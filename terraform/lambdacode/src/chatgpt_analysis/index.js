@@ -87,7 +87,7 @@ exports.handler = async (event) => {
       const body = JSON.parse(event.body || '{}');
       
       // Handle both old format (for backwards compatibility) and new S3 URI format
-      let s3Key, bucketName, fileName;
+      let s3Key, bucketName, fileName, identityPoolId;
       
       if (body.s3Uri) {
         // New format with S3 URI
@@ -104,16 +104,25 @@ exports.handler = async (event) => {
         bucketName = body.bucketName || s3Match[1];
         s3Key = body.s3Key || s3Match[2];
         fileName = body.fileName || s3Key.split('/').pop();
+        identityPoolId = body.identityId; // Should be provided
         
-        console.log('Using S3 URI format:', { bucket: bucketName, key: s3Key, fileName: fileName });
+        // Try to extract from S3 key if not provided
+        if (!identityPoolId && s3Key) {
+          const keyMatch = s3Key.match(/private\/([^\/]+)\//);
+          if (keyMatch) {
+            identityPoolId = keyMatch[1];
+          }
+        }
+        
+        console.log('Using S3 URI format:', { bucket: bucketName, key: s3Key, fileName: fileName, identityPoolId: identityPoolId });
       } else if (body.fileName && body.bucketName && body.identityId) {
         // Old format - construct the key
         fileName = body.fileName;
         bucketName = body.bucketName;
-        const userIdentityId = body.identityId;
-        s3Key = `private/${userIdentityId}/${fileName}`;
+        identityPoolId = body.identityId;
+        s3Key = `private/${identityPoolId}/${fileName}`;
         
-        console.log('Using legacy format:', { bucket: bucketName, key: s3Key });
+        console.log('Using legacy format:', { bucket: bucketName, key: s3Key, identityPoolId: identityPoolId });
       } else {
         return {
           statusCode: 400,
@@ -204,90 +213,191 @@ exports.handler = async (event) => {
       // Call ChatGPT API for CV analysis with optional custom prompt
       const analysisResult = await analyzeCVWithChatGPT(apiKey, cvContent, fileName, customSystemPrompt, customUserPromptTemplate);
 
+      console.log('Raw analysis result:', analysisResult);
+      console.log('First 100 chars:', analysisResult.substring(0, 100));
+
       // Parse the compatibility result
       let compatibilityScore = 0;
       let scoreDetails = {};
+      
       try {
+        // Try to parse as JSON first
         const parsed = JSON.parse(analysisResult);
         compatibilityScore = parsed.compatibility_score || 0;
         scoreDetails = {
+          structure: parsed.structure || '',
+          content: parsed.content || '',
+          keywords: parsed.keywords || '',
           explanation: parsed.explanation || '',
           keyMatches: parsed.key_matches || [],
           missingSkills: parsed.missing_skills || [],
           recommendations: parsed.recommendations || []
         };
-        console.log('Parsed compatibility score:', compatibilityScore);
+        console.log('Parsed compatibility score from JSON:', compatibilityScore);
       } catch (e) {
-        console.error('Error parsing compatibility result:', e);
-        // If parsing fails, still continue but with score of 0
+        console.error('Error parsing compatibility result as JSON:', e);
+        
+        // Parse the text format response
+        const scoreMatch = analysisResult.match(/SCORE:\s*(\d+)/);
+        if (scoreMatch) {
+          compatibilityScore = parseInt(scoreMatch[1]);
+          console.log('Extracted score from text:', compatibilityScore);
+        }
+        
+        // Extract the feedback sections from text format
+        const structureMatch = analysisResult.match(/STRUCTURE:\s*([^]*?)(?=CONTENT:|$)/);
+        const contentMatch = analysisResult.match(/CONTENT:\s*([^]*?)(?=KEYWORDS:|$)/);
+        const keywordsMatch = analysisResult.match(/KEYWORDS:\s*([^]*?)(?=SCORE:|$)/);
+        
+        scoreDetails = {
+          structure: structureMatch ? structureMatch[1].trim() : '',
+          content: contentMatch ? contentMatch[1].trim() : '',
+          keywords: keywordsMatch ? keywordsMatch[1].trim() : '',
+          explanation: analysisResult,
+          keyMatches: [],
+          missingSkills: [],
+          recommendations: []
+        };
+        console.log('Extracted feedback sections from text format');
       }
 
-      // Save to scored jobs table
+      // CRITICAL: Save to CV analysis table - MUST succeed
+      const CV_ANALYSIS_TABLE = process.env.CV_ANALYSIS_TABLE_NAME;
+      console.log('CV_ANALYSIS_TABLE:', CV_ANALYSIS_TABLE);
+      console.log('userId (Cognito sub) for CV analysis:', userId);
+      console.log('identityPoolId for primary key:', identityPoolId);
+      
+      // Check if we have the required table
+      if (!CV_ANALYSIS_TABLE) {
+        console.error('CV_ANALYSIS_TABLE_NAME environment variable not configured');
+        return {
+          statusCode: 500,
+          headers,
+          body: JSON.stringify({ 
+            error: "CV Analysis table not configured",
+            status: "error",
+            details: "CV_ANALYSIS_TABLE_NAME environment variable is missing"
+          })
+        };
+      }
+
+      // Check if we have the required IDs
+      if (!identityPoolId) {
+        console.error('No Identity Pool ID available for saving CV analysis');
+        return {
+          statusCode: 400,
+          headers,
+          body: JSON.stringify({ 
+            error: "Identity Pool ID required",
+            status: "error",
+            details: "identityId must be provided in request body"
+          })
+        };
+      }
+
+      if (!userId) {
+        console.error('No Cognito user ID available');
+        return {
+          statusCode: 401,
+          headers,
+          body: JSON.stringify({ 
+            error: "User authentication required",
+            status: "error",
+            details: "No user ID found in request"
+          })
+        };
+      }
+
+      // Try to save to CV analysis table
+      try {
+        const analysisId = `${userId}_${Date.now()}`;
+        const cvAnalysisItem = {
+          userId: identityPoolId,  // PRIMARY KEY - Identity Pool ID format
+          analysisId: analysisId,
+          cognitoUserId: userId,  // Cognito User Pool sub for queries
+          fileName: fileName,
+          score: compatibilityScore || 0,
+          timestamp: Date.now(),
+          createdAt: new Date().toISOString(),
+          structureFeedback: scoreDetails.structure || scoreDetails.explanation || '',
+          contentFeedback: scoreDetails.content || '',
+          keywordsFeedback: scoreDetails.keywords || '',
+          fullAnalysis: analysisResult
+        };
+        
+        console.log('Saving CV analysis item with primary key userId:', identityPoolId);
+        console.log('Full item:', JSON.stringify(cvAnalysisItem, null, 2));
+        
+        await docClient.send(new PutCommand({
+          TableName: CV_ANALYSIS_TABLE,
+          Item: cvAnalysisItem
+        }));
+        
+        console.log('Successfully saved CV analysis to table');
+        
+      } catch (error) {
+        console.error('CRITICAL ERROR: Failed to save CV analysis to database:', error);
+        return {
+          statusCode: 500,
+          headers,
+          body: JSON.stringify({ 
+            error: "Failed to save CV analysis",
+            status: "error",
+            details: error.message,
+            tableName: CV_ANALYSIS_TABLE
+          })
+        };
+      }
+
+      // Save to scored jobs table (if job details provided) - Optional
       const SCORED_JOBS_TABLE = process.env.SAVED_JOBS_TABLE_NAME;
-      let savedToTable = false;
+      let savedToScoredJobsTable = false;
       
       if (SCORED_JOBS_TABLE && body.jobDetails) {
         try {
           console.log('Saving to scored jobs table:', SCORED_JOBS_TABLE);
           
-          // Determine the userId to use (Identity Pool ID for backward compatibility)
-          const tableUserId = body.identityId || userId || claims?.sub;
+          const item = {
+            userId: identityPoolId,  // Use Identity Pool ID for consistency
+            cognitoUserId: userId,   // Cognito sub for queries
+            jobId: body.jobDetails.jobId,
+            savedAt: new Date().toISOString(),
+            jobDetails: {
+              title: body.jobDetails.title || '',
+              company: body.jobDetails.company || '',
+              location: body.jobDetails.location || '',
+              description: body.jobDetails.description || '',
+              requirements: body.jobDetails.requirements || [],
+              url: body.jobDetails.url || '',
+              source: body.jobDetails.source || '',
+              salary: body.jobDetails.salary || '',
+              jobType: body.jobDetails.jobType || '',
+              experienceLevel: body.jobDetails.experienceLevel || 'Internship/Entry Level',
+              skills: body.jobDetails.skills || []
+            },
+            score: compatibilityScore,
+            scoreDetails: scoreDetails,
+            lastScored: new Date().toISOString(),
+            notes: '',
+            applicationStatus: 'scored',
+            applicationDate: null,
+            cvFileName: fileName
+          };
           
-          // Get the Cognito User Pool sub (this is what we'll query with)
-          const cognitoUserId = claims?.sub || userId;
+          await docClient.send(new PutCommand({
+            TableName: SCORED_JOBS_TABLE,
+            Item: item
+          }));
           
-          if (!tableUserId) {
-            console.error('No user ID available for saving to table');
-          } else {
-            // Use the same format as your save_job Lambda
-            const item = {
-              userId: tableUserId,  // Keep using Identity Pool ID for primary key
-              cognitoUserId: cognitoUserId,  // ADD THIS: Cognito User Pool sub for GSI queries
-              jobId: body.jobDetails.jobId,
-              savedAt: new Date().toISOString(),
-              jobDetails: {
-                title: body.jobDetails.title || '',
-                company: body.jobDetails.company || '',
-                location: body.jobDetails.location || '',
-                description: body.jobDetails.description || '',
-                requirements: body.jobDetails.requirements || [],
-                url: body.jobDetails.url || '',
-                source: body.jobDetails.source || '',
-                salary: body.jobDetails.salary || '',
-                jobType: body.jobDetails.jobType || '',
-                experienceLevel: body.jobDetails.experienceLevel || 'Internship/Entry Level',
-                skills: body.jobDetails.skills || []
-              },
-              score: compatibilityScore,
-              scoreDetails: scoreDetails,
-              lastScored: new Date().toISOString(),
-              notes: '',
-              applicationStatus: 'scored',
-              applicationDate: null,
-              cvFileName: fileName
-            };
-            
-            // Log what we're saving for debugging
-            console.log('Saving with userId:', tableUserId);
-            console.log('Saving with cognitoUserId:', cognitoUserId);
-            
-            await docClient.send(new PutCommand({
-              TableName: SCORED_JOBS_TABLE,
-              Item: item
-            }));
-            
-            console.log('Successfully saved scored job to table for jobId:', body.jobDetails.jobId);
-            savedToTable = true;
-          }
+          console.log('Successfully saved scored job to table');
+          savedToScoredJobsTable = true;
         } catch (error) {
-          console.error('Error saving to scored jobs table:', error);
-          // Don't fail the request if storage fails
+          console.error('Error saving to scored jobs table (non-critical):', error);
+          // Don't fail the request if scored jobs save fails
         }
-      } else {
-        console.log('Skipping table save - Table:', SCORED_JOBS_TABLE ? 'exists' : 'not configured', 
-                   '- Job details:', body.jobDetails ? 'provided' : 'not provided');
       }
       
+      // Success response
       return {
         statusCode: 200,
         headers,
@@ -297,9 +407,16 @@ exports.handler = async (event) => {
           fileName: fileName,
           score: compatibilityScore,
           scoreDetails: scoreDetails,
-          savedToTable: savedToTable
+          feedback: {
+            structure: scoreDetails.structure || '',
+            content: scoreDetails.content || '',
+            keywords: scoreDetails.keywords || ''
+          },
+          savedToCVAnalysisTable: true,
+          savedToScoredJobsTable: savedToScoredJobsTable
         })
       };
+      
     } catch (error) {
       console.error('CV Analysis error:', error);
       return {
@@ -330,23 +447,18 @@ exports.handler = async (event) => {
 
 // Function to call ChatGPT API for CV analysis with configurable prompt
 async function analyzeCVWithChatGPT(apiKey, cvContent, fileName, customSystemPrompt = null, customUserPromptTemplate = null) {
-  // Get the system prompt from environment variable
   const systemPrompt = customSystemPrompt || process.env.CHATGPT_SYSTEM_PROMPT;
   
-  // Check if system prompt is available
   if (!systemPrompt) {
     throw new Error('No system prompt provided. Please set CHATGPT_SYSTEM_PROMPT environment variable or provide systemPrompt in request body.');
   }
   
-  // Get user prompt template from environment variable
   const userPromptTemplate = customUserPromptTemplate || process.env.CHATGPT_USER_PROMPT_TEMPLATE || `Please analyse this CV:\n\nFilename: {fileName}\n\nContent:\n{cvContent}`;
   
-  // Replace placeholders in user prompt
   const userPrompt = userPromptTemplate
     .replace('{fileName}', fileName)
     .replace('{cvContent}', cvContent);
   
-  // Prepare the request payload with CV analysis prompt
   const data = JSON.stringify({
     model: process.env.CHATGPT_MODEL || "gpt-4o-mini",
     messages: [
@@ -363,7 +475,6 @@ async function analyzeCVWithChatGPT(apiKey, cvContent, fileName, customSystemPro
     max_tokens: parseInt(process.env.CHATGPT_MAX_TOKENS || "1000")
   });
 
-  // Options for the HTTPS request
   const options = {
     hostname: 'api.openai.com',
     path: '/v1/chat/completions',
@@ -375,7 +486,6 @@ async function analyzeCVWithChatGPT(apiKey, cvContent, fileName, customSystemPro
     }
   };
 
-  // Return a Promise that resolves with the API response
   return new Promise((resolve, reject) => {
     const req = https.request(options, (res) => {
       let responseData = '';
@@ -397,10 +507,7 @@ async function analyzeCVWithChatGPT(apiKey, cvContent, fileName, customSystemPro
           }
           
           const analysisResult = parsedData.choices[0].message.content.trim();
-          
-          // Log the analysis for debugging
           console.log('CV Analysis completed successfully');
-          
           resolve(analysisResult);
         } catch (error) {
           console.error('Error parsing API response:', error);

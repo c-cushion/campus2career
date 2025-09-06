@@ -123,11 +123,10 @@ const HomePage = ({ userAttributes }) => {
       }
       
       if (data.cvAnalysis && Array.isArray(data.cvAnalysis.topScored)) {
-        // Filter out any invalid scored jobs
-        const validScoredJobs = data.cvAnalysis.topScored.filter(job => 
-          job.score > 0 && job.fileName && job.jobTitle
-        );
-        setTopScoredJobs(validScoredJobs);
+
+        setTopScoredJobs(data.cvAnalysis.topScored);
+        // Don't set current score from user stats - only from the dedicated CV analysis API
+
       }
       
     } catch (error) {
@@ -137,7 +136,9 @@ const HomePage = ({ userAttributes }) => {
     }
   };
 
-  // Fetch latest CV analysis result - no localStorage
+
+  // Fetch latest CV analysis result - UPDATED TO REMOVE CACHING
+
   const fetchLatestCVScore = async () => {
     try {
       setLoading(true);
@@ -147,7 +148,9 @@ const HomePage = ({ userAttributes }) => {
       
       if (!idToken) {
         console.log('No authentication token available');
-        resetToDefaults();
+
+        resetToDefaults(); // Always reset, no fallback
+
         setLoading(false);
         return;
       }
@@ -158,7 +161,9 @@ const HomePage = ({ userAttributes }) => {
       
       if (!apiConfig) {
         console.log('CV analysis results API not configured');
-        resetToDefaults();
+
+        resetToDefaults(); // Always reset, no fallback
+
         setLoading(false);
         return;
       }
@@ -169,37 +174,44 @@ const HomePage = ({ userAttributes }) => {
         method: 'GET',
         headers: {
           'Authorization': idToken.toString(),
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json'
         }
       });
       
       if (!response.ok) {
         console.log('No CV analysis found from API');
-        resetToDefaults();
+
+        resetToDefaults(); // Always reset when API says no data
+
         setLoading(false);
         return;
       }
       
       const data = await response.json();
+      console.log('CV Analysis API Response:', data); // Debug log
       
       if (data.success && data.results && data.results.score > 0) {
-        const feedbackData = {
+        // Only set state from API data, no localStorage saving
+        console.log('Setting score:', data.results.score); // Debug log
+        setCurrentScore(data.results.score || 0);
+        setCvFileName(data.results.fileName || null);
+        setCvFeedback({
           ...data.results.feedback,
           score: data.results.score || 0,
           fileName: data.results.fileName || null
-        };
-        
-        setCurrentScore(data.results.score || 0);
-        setCvFileName(data.results.fileName || null);
-        setCvFeedback(feedbackData);
+
+        });
       } else {
-        console.log('No valid results from API');
-        resetToDefaults();
+        console.log('No valid results from API - data structure:', data);
+        resetToDefaults(); // Reset if no valid data
+
       }
       
     } catch (err) {
       console.error('Error fetching CV score:', err);
-      resetToDefaults();
+
+      resetToDefaults(); // Reset on any error
+
     } finally {
       setLoading(false);
     }
@@ -220,34 +232,17 @@ const HomePage = ({ userAttributes }) => {
     getCurrentUserData();
   }, []);
 
-  // Load user data when currentUserId changes - simplified without localStorage
+
+  // Load user data when currentUserId changes - UPDATED
   useEffect(() => {
     if (currentUserId) {
-      setLoading(true);
-      
-      // Check if CV files exist
-      list({ options: { accessLevel: 'private' } }).then(result => {
-        const fileCount = result.items?.length || 0;
-        setFileCount(fileCount);
-        
-        if (fileCount === 0) {
-          console.log('No CV files - skipping CV analysis');
-          resetToDefaults();
-          setLoading(false);
-        } else {
-          // Files exist, fetch CV analysis from API
-          fetchLatestCVScore();
-        }
-        
-        // Always fetch user stats for saved jobs
-        fetchUserStats();
-        
-      }).catch(error => {
-        console.error('Error checking files:', error);
-        resetToDefaults();
-        setLoading(false);
-        fetchUserStats();
-      });
+      console.log('User ID set, fetching all data...');
+      // Don't check localStorage, just fetch from API
+      resetToDefaults(); // Start fresh
+      fetchFileCount();
+      fetchUserStats();
+      fetchLatestCVScore(); // This should work just like fetchUserStats
+
     }
   }, [currentUserId]);
   
@@ -255,7 +250,10 @@ const HomePage = ({ userAttributes }) => {
   useEffect(() => {
     const handleFocus = () => {
       if (currentUserId) {
+        console.log('Window focused - refreshing data');
+        fetchFileCount();
         fetchUserStats();
+        fetchLatestCVScore(); // Call it exactly like fetchUserStats
       }
     };
     
@@ -263,21 +261,17 @@ const HomePage = ({ userAttributes }) => {
     return () => window.removeEventListener('focus', handleFocus);
   }, [currentUserId]);
 
-  // Listen for events
+
+  // Listen for feedback update events only - UPDATED
   useEffect(() => {
     const handleFeedbackUpdate = () => {
       if (currentUserId) {
+        console.log('Feedback event triggered - refreshing data');
+        // Only fetch from API, no localStorage
         fetchFileCount();
-        fetchLatestCVScore();
+
         fetchUserStats();
-      }
-    };
-    
-    // Add listener for when jobs are saved
-    const handleJobSaved = () => {
-      if (currentUserId) {
-        console.log('Job saved event detected - refreshing stats');
-        fetchUserStats();
+        fetchLatestCVScore(); // Call it exactly like fetchUserStats
       }
     };
     
