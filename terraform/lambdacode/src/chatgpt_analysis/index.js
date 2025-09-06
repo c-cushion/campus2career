@@ -315,6 +315,7 @@ exports.handler = async (event) => {
           userId: identityPoolId,  // PRIMARY KEY - Identity Pool ID format
           analysisId: analysisId,
           cognitoUserId: userId,  // Cognito User Pool sub for queries
+          jobId: body.jobDetails?.jobId || 'general-cv-analysis', 
           fileName: fileName,
           score: compatibilityScore || 0,
           timestamp: Date.now(),
