@@ -13,8 +13,6 @@ import {
   Divider
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
-import { fetchAuthSession } from 'aws-amplify/auth';
-import awsConfig from '../aws-exports';
 
 const JobDetailsModal = ({
   showModal,
@@ -30,7 +28,8 @@ const JobDetailsModal = ({
   isCheckingCompatibility = false,
   compatibilityError = null,
   loadingFullDescription = false,
-  fullDescriptionError = null
+  fullDescriptionError = null,
+  readOnly = false  // NEW: Control whether modal shows interactive features
 }) => {
   if (!showModal || !job) return null;
 
@@ -75,6 +74,10 @@ const JobDetailsModal = ({
     return 'Poor Match';
   };
 
+  // For read-only mode, check if job already has compatibility data
+  const hasExistingCompatibility = readOnly && (job.score > 0 || compatibilityResult);
+  const shouldShowCompatibility = readOnly ? hasExistingCompatibility : showCompatibility;
+
   return (
     <div 
       style={{
@@ -101,7 +104,7 @@ const JobDetailsModal = ({
           border: '1px solid rgba(255,255,255,0.1)',
           borderRadius: '12px',
           boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
-          maxWidth: showCompatibility ? '1400px' : '800px',
+          maxWidth: shouldShowCompatibility ? '1400px' : '800px',
           width: '100%',
           maxHeight: '95vh',
           overflowY: 'auto',
@@ -138,42 +141,44 @@ const JobDetailsModal = ({
         <View padding="2rem">
           {/* Header Section */}
           <Flex direction="column" gap="1rem" marginBottom="2rem">
-            {/* Title with save button */}
-            <View textAlign="center" style={{ position: 'relative', paddingLeft: '50px', paddingRight: '50px' }}>
-              <button
-                onClick={() => onSave(job)}
-                aria-label={isSaved ? 'Unsave listing' : 'Save listing'}
-                title={isSaved ? 'Unsave listing' : 'Save listing'}
-                disabled={isSavingJob}
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  width: 40,
-                  height: 40,
-                  borderRadius: 8,
-                  border: `2px solid ${isSaved ? '#2ECC71' : 'rgba(255,255,255,0.25)'}`,
-                  background: isSaved ? 'rgba(46, 204, 113, 0.15)' : 'transparent',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: isSavingJob ? 'not-allowed' : 'pointer',
-                  opacity: isSavingJob ? 0.5 : 1,
-                  zIndex: 10
-                }}
-              >
-                <svg 
-                  width="20" 
-                  height="24" 
-                  viewBox="0 0 18 22" 
-                  fill={isSaved ? '#2ECC71' : 'none'}
-                  stroke={isSaved ? '#2ECC71' : 'rgba(255,255,255,0.8)'}
-                  strokeWidth="2"
+            {/* Title with optional save button */}
+            <View textAlign="center" style={{ position: 'relative', paddingLeft: readOnly ? '0' : '50px', paddingRight: readOnly ? '0' : '50px' }}>
+              {!readOnly && onSave && (
+                <button
+                  onClick={() => onSave(job)}
+                  aria-label={isSaved ? 'Unsave listing' : 'Save listing'}
+                  title={isSaved ? 'Unsave listing' : 'Save listing'}
+                  disabled={isSavingJob}
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    width: 40,
+                    height: 40,
+                    borderRadius: 8,
+                    border: `2px solid ${isSaved ? '#2ECC71' : 'rgba(255,255,255,0.25)'}`,
+                    background: isSaved ? 'rgba(46, 204, 113, 0.15)' : 'transparent',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: isSavingJob ? 'not-allowed' : 'pointer',
+                    opacity: isSavingJob ? 0.5 : 1,
+                    zIndex: 10
+                  }}
                 >
-                  <path d="M1 3v18l8-5 8 5V3c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2z"/>
-                </svg>
-              </button>
+                  <svg 
+                    width="20" 
+                    height="24" 
+                    viewBox="0 0 18 22" 
+                    fill={isSaved ? '#2ECC71' : 'none'}
+                    stroke={isSaved ? '#2ECC71' : 'rgba(255,255,255,0.8)'}
+                    strokeWidth="2"
+                  >
+                    <path d="M1 3v18l8-5 8 5V3c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2z"/>
+                  </svg>
+                </button>
+              )}
 
               <Heading 
                 level={2} 
@@ -227,7 +232,9 @@ const JobDetailsModal = ({
               >
                 Apply Now
               </Button>
-              {!showCompatibility && (
+              
+              {/* Only show Check CV Compatibility button if not read-only and not already showing compatibility */}
+              {!readOnly && !showCompatibility && onCheckCompatibility && (
                 <Button
                   size="medium"
                   onClick={() => onCheckCompatibility(job)}
@@ -398,7 +405,7 @@ const JobDetailsModal = ({
               </Card>
             </View>
 
-            {showCompatibility && (
+            {shouldShowCompatibility && (
               <View flex="1" style={{ minWidth: '350px' }}>
                 <Card
                   padding="1.5rem"
@@ -410,10 +417,10 @@ const JobDetailsModal = ({
                   }}
                 >
                   <Heading level={4} style={{ color: 'white', marginBottom: '1.5rem', textAlign: 'center' }}>
-                    CV Compatibility Analysis
+                    {readOnly ? 'Your CV Compatibility' : 'CV Compatibility Analysis'}
                   </Heading>
                   
-                  {isCheckingCompatibility && (
+                  {isCheckingCompatibility && !readOnly && (
                     <Flex direction="column" alignItems="center" gap="1rem" padding="2rem">
                       <Loader size="large" />
                       <Text fontSize="1rem" color="rgba(255,255,255,0.8)">
@@ -422,7 +429,7 @@ const JobDetailsModal = ({
                     </Flex>
                   )}
                   
-                  {compatibilityError && !isCheckingCompatibility && (
+                  {compatibilityError && !isCheckingCompatibility && !readOnly && (
                     <Alert
                       variation="error"
                       style={{
@@ -437,7 +444,7 @@ const JobDetailsModal = ({
                     </Alert>
                   )}
                   
-                  {compatibilityResult && !isCheckingCompatibility && (
+                  {compatibilityResult && (!isCheckingCompatibility || readOnly) && (
                     <Flex direction="column" gap="1.5rem">
                       {/* Compatibility Score */}
                       <Card 
