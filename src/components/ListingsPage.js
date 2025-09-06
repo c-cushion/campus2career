@@ -1328,8 +1328,7 @@ const fetchInternships = async (searchKeywords = '') => {
               </View>
 
               {showCompatibility && (
-                <View flex="1" style={{ minWidth: '350px', maxHeight: '650px', overflowY: 'auto' }}>
-                  <Card
+                <View flex="1" style={{ minWidth: '350px' }}>                  <Card
                     padding="1.5rem"
                     style={{
                       backgroundColor: 'rgba(255,255,255,0.05)',
