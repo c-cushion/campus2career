@@ -309,14 +309,26 @@ const JobDetailsModal = ({
                       {job.jobType || 'Full-time'}
                     </Badge>
                     <Badge 
-                      style={{
-                        backgroundColor: 'rgba(118, 75, 162, 0.2)',
-                        color: 'rgba(255,255,255,0.8)',
-                        border: '1px solid rgba(118, 75, 162, 0.3)',
-                        fontSize: '0.8rem'
-                      }}
-                    >
-                      via {job.source || 'Direct'}
+                       style={{
+                          backgroundColor: 'rgba(118, 75, 162, 0.2)',
+                          color: 'rgba(255,255,255,0.8)',
+                          border: '1px solid rgba(118, 75, 162, 0.3)',
+                          fontSize: '0.8rem'
+                        }}
+                      >
+                          via {(() => {
+                        // Extract source from id field
+                        if (job.id) {
+                          // Extract the source from id (e.g., "adzuna_5386748658" -> "Adzuna")
+                          const match = job.id.match(/^([a-zA-Z]+)[_-]/);
+                          if (match) {
+                            // Capitalize first letter for display
+                            const source = match[1];
+                            return source.charAt(0).toUpperCase() + source.slice(1).toLowerCase();
+                          }
+                        }
+                        return 'Unknown';
+                      })()}
                     </Badge>
                   </Flex>
                 </Flex>

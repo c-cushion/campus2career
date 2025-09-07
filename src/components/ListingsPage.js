@@ -1672,6 +1672,21 @@ const fetchInternships = async (searchKeywords = '') => {
                                 {listing.salary}
                               </Text>
                               <Text color="rgba(255,255,255,0.5)">•</Text>
+                              <Text color="rgba(255,255,255,0.7)" fontSize="0.9rem">
+                                {(() => {
+                                  // Extract source from id field
+                                  if (listing.id) {
+                                    const match = listing.id.match(/^([a-zA-Z]+)[_-]/);
+                                    if (match) {
+                                      const source = match[1];
+                                      return source.charAt(0).toUpperCase() + source.slice(1).toLowerCase();
+                                    }
+                                  }
+                                  return 'Direct';
+                                })()}
+                              </Text>
+
+
                               <Badge 
                                 size="small"
                                 style={{
