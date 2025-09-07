@@ -32,7 +32,8 @@ const ListingsDisplay = ({
   showSorting = true,
   showFilters = true,
   preloadedJobs = [],
-  loadingJobs = false
+  loadingJobs = false,
+  cvFileName = null 
 }) => {
   const [internships, setInternships] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -154,7 +155,15 @@ const ListingsDisplay = ({
             <Heading level={3} style={{ color: 'white', fontSize: '1.3rem' }}>
               Most Compatible Jobs
             </Heading>
-            
+            {cvFileName && (
+              <Text 
+                fontSize="0.85rem" 
+                color="rgba(255,255,255,0.6)"
+                style={{ marginLeft: '0.25rem' }}
+              >
+                based on: {cvFileName}
+              </Text>
+            )}
             {loading || loadingJobs ? (
               <Flex justifyContent="center" alignItems="center" flex="1">
                 <Loader size="large" />
