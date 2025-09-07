@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, Heading, Button } from '@aws-amplify/ui-react';
 import { useNavigate } from 'react-router-dom';
 
