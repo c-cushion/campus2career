@@ -43,7 +43,7 @@ const JobDetailsModal = ({
   const formatJobDescription = (job) => {
     const description = job.fullDescription || job.description || 'No description available';
     
-    if (job.source === 'adzuna-api') {
+    if (job.source === 'adzuna-api'  || (job.id && job.id.toLowerCase().startsWith('adzuna'))) {
       let formatted = description;
       formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
       formatted = formatted
@@ -374,7 +374,7 @@ const JobDetailsModal = ({
                         color: 'rgba(255,255,255,0.8)',
                         lineHeight: '1.8',
                         wordBreak: 'break-word',
-                        whiteSpace: job.source === 'adzuna-api' ? 'pre-wrap' : 'normal'
+                        whiteSpace: (job.source === 'adzuna-api' || (job.id && job.id.toLowerCase().startsWith('adzuna'))) ? 'pre-wrap' : 'normal'
                       }}
                       dangerouslySetInnerHTML={{ 
                         __html: DOMPurify.sanitize(formatJobDescription(job))
