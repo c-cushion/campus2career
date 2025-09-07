@@ -89,9 +89,27 @@ async function queryScoredJobs(userId) {
             .filter(item => item.score && item.score > 0)  // Only include items with a score > 0
             .map(item => {
                 console.log(`Processing job ${item.jobId}: score = ${item.score}, title = ${item.jobDetails?.title}`);
+                console.log(`fullAnalysis field type: ${typeof item.fullAnalysis}`);
                 
                 // Extract job details
                 const jobDetails = item.jobDetails || {};
+                
+                // Parse fullAnalysis if it exists and is a string
+                let analysisData = {};
+                if (item.fullAnalysis) {
+                    try {
+                        analysisData = typeof item.fullAnalysis === 'string' 
+                            ? JSON.parse(item.fullAnalysis) 
+                            : item.fullAnalysis;
+                        console.log('Parsed fullAnalysis successfully:', analysisData);
+                    } catch (e) {
+                        console.log('Failed to parse fullAnalysis:', e);
+                        analysisData = {};
+                    }
+                }
+                
+                // Also check scoreDetails as fallback
+                const scoreDetailsData = item.scoreDetails || {};
                 
                 return {
                     // Job identification
@@ -103,19 +121,28 @@ async function queryScoredJobs(userId) {
                     jobTitle: jobDetails.title || 'Unknown Position',
                     company: jobDetails.company || 'Unknown Company',
                     location: jobDetails.location || 'Location not specified',
-                    description: jobDetails.description || '',  // ADDED - Job description
-                    requirements: jobDetails.requirements || [],  // ADDED - Job requirements
+                    description: jobDetails.description || '',  // Job description
+                    requirements: jobDetails.requirements || [],  // Job requirements
                     
-                    // Score information with FULL ANALYSIS
+                    // Score information with FULL ANALYSIS from fullAnalysis field
                     score: item.score,
                     scoreDetails: {
-                        // Include all compatibility analysis fields
-                        explanation: item.scoreDetails?.explanation || '',
-                        keyMatches: item.scoreDetails?.keyMatches || item.scoreDetails?.key_matches || [],
-                        missingSkills: item.scoreDetails?.missingSkills || item.scoreDetails?.missing_skills || [],
-                        recommendations: item.scoreDetails?.recommendations || [],
-                        // Include raw scoreDetails in case field names vary
-                        raw: item.scoreDetails || {}
+                        // Prioritize fullAnalysis data, fallback to scoreDetails
+                        explanation: analysisData.explanation || 
+                                   analysisData.compatibility_explanation || 
+                                   scoreDetailsData.explanation || '',
+                        keyMatches: analysisData.key_matches || 
+                                  analysisData.keyMatches || 
+                                  scoreDetailsData.keyMatches || 
+                                  scoreDetailsData.key_matches || [],
+                        missingSkills: analysisData.missing_skills || 
+                                     analysisData.missingSkills || 
+                                     scoreDetailsData.missingSkills || 
+                                     scoreDetailsData.missing_skills || [],
+                        recommendations: analysisData.recommendations || 
+                                       scoreDetailsData.recommendations || [],
+                        // Store the raw data for debugging
+                        raw: analysisData
                     },
                     lastScored: item.lastScored,
                     
@@ -124,8 +151,8 @@ async function queryScoredJobs(userId) {
                     experienceLevel: jobDetails.experienceLevel || '',
                     salary: jobDetails.salary || '',
                     url: jobDetails.url || '',
-                    industry: jobDetails.industry || jobDetails.category || '',  // ADDED
-                    locationType: jobDetails.locationType || 'On-site',  // ADDED
+                    industry: jobDetails.industry || jobDetails.category || '',
+                    locationType: jobDetails.locationType || 'On-site',
                     
                     // Application tracking
                     applicationStatus: item.applicationStatus || 'saved',
