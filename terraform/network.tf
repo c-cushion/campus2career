@@ -67,7 +67,7 @@ resource "aws_route_table" "private_rt" {
 
 # Route to Internet via NAT Gateway for Private Subnet
 resource "aws_route" "private_internet" {
-  count                  = var.enable_nat_gateway ? 1 : 0
+  count                  = var.enable_nat_gateway && !var.enable_nat_instance ? 1 : 0  # Add the !var.enable_nat_instance condition
   route_table_id         = aws_route_table.private_rt.id
   destination_cidr_block = "0.0.0.0/0"
   nat_gateway_id         = aws_nat_gateway.nat_gw[0].id
@@ -132,3 +132,10 @@ resource "random_id" "suffix" {
   byte_length = 4
 }
 
+
+resource "aws_route" "private_internet_nat_instance" {
+  count                  = var.enable_nat_instance && !var.enable_nat_gateway ? 1 : 0
+  route_table_id         = aws_route_table.private_rt.id
+  destination_cidr_block = "0.0.0.0/0"
+  network_interface_id   = aws_instance.nat_instance[0].primary_network_interface_id
+}

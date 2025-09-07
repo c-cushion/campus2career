@@ -17,7 +17,13 @@ variable "chatgpt_api_key" {
 variable "enable_nat_gateway" {
  description = "Enable NAT Gateway for external API calls"
  type        = bool
- default     = true
+ default     = false
+}
+
+variable "enable_nat_instance" {
+  description = "Enable EC2 NAT instance"
+  type        = bool
+  default     = true
 }
 
 # API Configuration Variables - Only Reed and Adzuna

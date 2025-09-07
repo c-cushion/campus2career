@@ -28,6 +28,7 @@ variable "vpc_cidr" {
 variable "subnet_id" {
   description = "ID of the subnet where Lambda will be deployed"
   type        = string
+  default     = ""
 }
 
 variable "cognito_user_pool_arn" {

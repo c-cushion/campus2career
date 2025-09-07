@@ -86,6 +86,10 @@ exports.handler = async (event) => {
       // Parse the request body
       const body = JSON.parse(event.body || '{}');
       
+      // Extract the caller to determine which table to use (DO NOT default it)
+      const caller = body.caller;
+      console.log('Caller value:', caller);
+      
       // Handle both old format (for backwards compatibility) and new S3 URI format
       let s3Key, bucketName, fileName, identityPoolId;
       
@@ -261,22 +265,37 @@ exports.handler = async (event) => {
         console.log('Extracted feedback sections from text format');
       }
 
-      // CRITICAL: Save to CV analysis table - MUST succeed
-      const CV_ANALYSIS_TABLE = process.env.CV_ANALYSIS_TABLE_NAME;
+      // CRITICAL: Determine which table to use based on caller
+      let CV_ANALYSIS_TABLE;
+      
+      if (!caller) {
+        // No caller means it's the other page (job scoring)
+        CV_ANALYSIS_TABLE = process.env.SCORED_JOBS_TABLE_NAME;
+        console.log('No caller specified - using Scored Jobs table');
+      } else if (caller === 'cv-analysis') {
+        // Explicitly from cv-analysis page
+        CV_ANALYSIS_TABLE = process.env.CV_ANALYSIS_TABLE_NAME;
+        console.log('Using CV Analysis table for cv-analysis page');
+      } else {
+        // Unknown caller - default to CV analysis table
+        CV_ANALYSIS_TABLE = process.env.CV_ANALYSIS_TABLE_NAME;
+        console.log(`Unknown caller '${caller}', using default CV Analysis table`);
+      }
+      
       console.log('CV_ANALYSIS_TABLE:', CV_ANALYSIS_TABLE);
       console.log('userId (Cognito sub) for CV analysis:', userId);
       console.log('identityPoolId for primary key:', identityPoolId);
       
       // Check if we have the required table
       if (!CV_ANALYSIS_TABLE) {
-        console.error('CV_ANALYSIS_TABLE_NAME environment variable not configured');
+        console.error(`Table not configured for caller: ${caller || 'no-caller'}`);
         return {
           statusCode: 500,
           headers,
           body: JSON.stringify({ 
-            error: "CV Analysis table not configured",
+            error: "Table not configured",
             status: "error",
-            details: "CV_ANALYSIS_TABLE_NAME environment variable is missing"
+            details: `No table configured for caller: ${caller || 'no-caller'}`
           })
         };
       }
@@ -308,7 +327,7 @@ exports.handler = async (event) => {
         };
       }
 
-      // Try to save to CV analysis table
+      // Try to save to CV analysis table (or scored jobs table based on caller)
       try {
         const analysisId = `${userId}_${Date.now()}`;
         const cvAnalysisItem = {
@@ -324,10 +343,11 @@ exports.handler = async (event) => {
           contentFeedback: scoreDetails.content || '',
           keywordsFeedback: scoreDetails.keywords || '',
           fullAnalysis: analysisResult,
-          jobDetails: body.jobDetails || null
+          jobDetails: body.jobDetails || null,
+          caller: caller || 'no-caller'  // Store which page called this
         };
         
-        console.log('Saving CV analysis item with primary key userId:', identityPoolId);
+        console.log(`Saving CV analysis item to ${CV_ANALYSIS_TABLE} with primary key userId:`, identityPoolId);
         console.log('Full item:', JSON.stringify(cvAnalysisItem, null, 2));
         
         await docClient.send(new PutCommand({
@@ -335,7 +355,7 @@ exports.handler = async (event) => {
           Item: cvAnalysisItem
         }));
         
-        console.log('Successfully saved CV analysis to table');
+        console.log(`Successfully saved CV analysis to ${CV_ANALYSIS_TABLE} table`);
         
       } catch (error) {
         console.error('CRITICAL ERROR: Failed to save CV analysis to database:', error);
@@ -352,6 +372,7 @@ exports.handler = async (event) => {
       }
 
       // Save to scored jobs table (if job details provided) - Optional
+      // This stays unchanged as you don't want to touch this code
       const SCORED_JOBS_TABLE = process.env.SAVED_JOBS_TABLE_NAME;
       let savedToScoredJobsTable = false;
       
@@ -415,7 +436,9 @@ exports.handler = async (event) => {
             keywords: scoreDetails.keywords || ''
           },
           savedToCVAnalysisTable: true,
-          savedToScoredJobsTable: savedToScoredJobsTable
+          savedToScoredJobsTable: savedToScoredJobsTable,
+          usedTable: CV_ANALYSIS_TABLE,  // Include which table was used
+          caller: caller || 'no-caller'  // Echo back the caller
         })
       };
       
