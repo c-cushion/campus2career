@@ -36,7 +36,7 @@ const ListingsDisplay = ({
 }) => {
   const [internships, setInternships] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error] = useState(null);
   
   // Modal state for compact variant
   const [showModal, setShowModal] = useState(false);
@@ -125,6 +125,18 @@ const ListingsDisplay = ({
 
   // Compact variant for HomePage
   if (variant === 'compact') {
+    // Function to get medal emoji based on rank
+    const getMedal = (index) => {
+      switch(index) {
+        case 0: return '🥇';
+        case 1: return '🥈';
+        case 2: 
+        case 3:
+        case 4: return '🥉';
+        default: return null;
+      }
+    };
+
     return (
       <>
         <Card 
@@ -158,83 +170,130 @@ const ListingsDisplay = ({
               </Flex>
             ) : (
               <Flex direction="column" gap="0.75rem">
-                {internships.map((job, index) => (
-                  <Card
-                    key={job.id}
-                    padding="1rem"
-                    borderRadius="8px"
-                    backgroundColor="rgba(255,255,255,0.05)"
-                    border="1px solid rgba(102, 126, 234, 0.2)"
-                    style={{ 
-                      cursor: 'pointer',
-                      transition: 'all 0.2s'
-                    }}
-                    onClick={() => handleJobClick(job)}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.08)';
-                      e.currentTarget.style.transform = 'translateX(4px)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)';
-                      e.currentTarget.style.transform = 'translateX(0)';
-                    }}
-                  >
-                    <Flex justifyContent="space-between" alignItems="center">
-                      <Flex direction="column" gap="0.25rem" flex="1">
-                        <Text 
-                          fontWeight="600" 
-                          color="white" 
-                          fontSize="0.95rem"
-                          style={{ 
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap'
-                          }}
-                        >
-                          {job.title}
-                        </Text>
-                        <Text color="rgba(255,255,255,0.7)" fontSize="0.85rem">
-                          {job.company} • {job.location}
-                        </Text>
-                      </Flex>
-                      
-                      <View
-                        style={{
-                          width: '50px',
-                          height: '50px',
-                          borderRadius: '50%',
-                          background: `conic-gradient(${getCompatibilityColor(job.score)} ${job.score * 3.6}deg, rgba(255,255,255,0.1) 0deg)`,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                          marginLeft: '1rem'
-                        }}
-                      >
+                {internships.map((job, index) => {
+                  const medal = getMedal(index);
+                  return (
+                    <Card
+                      key={job.id}
+                      padding="1rem"
+                      borderRadius="8px"
+                      backgroundColor="rgba(255,255,255,0.05)"
+                      border="1px solid rgba(102, 126, 234, 0.2)"
+                      style={{ 
+                        cursor: 'pointer',
+                        transition: 'all 0.2s',
+                        position: 'relative'
+                      }}
+                      onClick={() => handleJobClick(job)}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.08)';
+                        e.currentTarget.style.transform = 'translateX(4px)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)';
+                        e.currentTarget.style.transform = 'translateX(0)';
+                      }}
+                    >
+                      {medal && (
                         <View
                           style={{
-                            width: '42px',
-                            height: '42px',
+                            position: 'absolute',
+                            top: '-8px',
+                            left: '-8px',
+                            width: '28px',
+                            height: '28px',
                             borderRadius: '50%',
-                            background: 'rgba(30, 35, 45, 0.9)',
+                            background: 'rgba(30, 35, 45, 0.95)',
+                            border: '2px solid rgba(255,255,255,0.2)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            border: '1px solid rgba(255,255,255,0.1)'
+                            fontSize: '1.2rem',
+                            zIndex: 1
                           }}
                         >
-                          <Text 
-                            color="white" 
-                            fontWeight="bold" 
-                            fontSize="0.9rem"
-                          >
-                            {job.score}
-                          </Text>
+                          {medal}
                         </View>
-                      </View>
-                    </Flex>
+                      )}
+                      <Flex justifyContent="space-between" alignItems="center">
+                        <Flex direction="column" gap="0.25rem" flex="1">
+                          <Text 
+                            fontWeight="600" 
+                            color="white" 
+                            fontSize="0.95rem"
+                            style={{ 
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {job.title}
+                          </Text>
+                          <Text color="rgba(255,255,255,0.7)" fontSize="0.85rem">
+                            {job.company} • {job.location}
+                          </Text>
+                        </Flex>
+                        
+                        <View
+                          style={{
+                            width: '50px',
+                            height: '50px',
+                            borderRadius: '50%',
+                            background: `conic-gradient(${getCompatibilityColor(job.score)} ${job.score * 3.6}deg, rgba(255,255,255,0.1) 0deg)`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                            marginLeft: '1rem'
+                          }}
+                        >
+                          <View
+                            style={{
+                              width: '42px',
+                              height: '42px',
+                              borderRadius: '50%',
+                              background: 'rgba(30, 35, 45, 0.9)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              border: '1px solid rgba(255,255,255,0.1)'
+                            }}
+                          >
+                            <Text 
+                              color="white" 
+                              fontWeight="bold" 
+                              fontSize="0.9rem"
+                            >
+                              {job.score}
+                            </Text>
+                          </View>
+                        </View>
+                      </Flex>
+                    </Card>
+                  );
+                })}
+                
+                {/* Placeholder text when there are fewer than 5 jobs */}
+                {internships.length > 0 && internships.length < 5 && (
+                  <Card
+                    padding="1rem"
+                    borderRadius="8px"
+                    backgroundColor="rgba(255,255,255,0.03)"
+                    border="1px solid rgba(102, 126, 234, 0.1)"
+                    style={{ 
+                      marginTop: '0.75rem',
+                      textAlign: 'center'
+                    }}
+                  >
+                    <Text 
+                      fontSize="0.85rem" 
+                      color="rgba(255,255,255,0.5)"
+                      style={{ fontStyle: 'italic', lineHeight: '1.4' }}
+                    >
+                      Your highest-scoring job matches appear here (up to 5). Click any job to view detailed compatibility analysis and application advice tailored to your CV.
+                    </Text>
                   </Card>
-                ))}
+                )}
               </Flex>
             )}
           </Flex>

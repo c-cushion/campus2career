@@ -125,7 +125,6 @@ const HomePage = ({ userAttributes }) => {
       
       if (data.cvAnalysis && Array.isArray(data.cvAnalysis.topScored)) {
         setTopScoredJobs(data.cvAnalysis.topScored);
-        // Don't set current score from user stats - only from the dedicated CV analysis API
         console.log('TopScoredJobs structure:', data.cvAnalysis.topScored);
       }
       
@@ -486,8 +485,6 @@ const HomePage = ({ userAttributes }) => {
               </Card>
             </Flex>
           </Card>
-          
-           console.log('HOMEPAGE: topScoredJobs being passed to ListingsDisplay:', JSON.stringify(topScoredJobs, null, 2));
 
           {/* Two-column layout */}
           <Grid
@@ -497,18 +494,141 @@ const HomePage = ({ userAttributes }) => {
             }}
             gap="2rem"
           >
-            
+            {/* Left Column */}
+            <Flex direction="column" gap="2rem">
+              {/* Most Compatible Jobs - NO WRAPPER, let ListingsDisplay handle its own Card */}
+              <ListingsDisplay 
+                variant="compact"
+                maxItems={5}
+                showPagination={false}
+                showSorting={false}
+                showFilters={false}
+                preloadedJobs={topScoredJobs}
+                loadingJobs={loadingStats}
+                cvFileName={cvFileName}  // Pass CV filename to display
+              />
 
-            {/* Left Column - Most Compatible Jobs */}
-            <ListingsDisplay 
-              variant="compact"
-              maxItems={5}
-              showPagination={false}
-              showSorting={false}
-              showFilters={false}
-              preloadedJobs={topScoredJobs}  // Pass the jobs from user stats
-              loadingJobs={loadingStats}
-            />
+              {/* Scoring Guide Card - Always visible */}
+              <Card 
+                borderRadius="12px" 
+                padding="1.5rem"
+                style={{ 
+                  background: 'rgba(30, 35, 45, 0.85)',
+                  backdropFilter: 'blur(20px)',
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+                }}
+              >
+                <Flex direction="column" gap="1rem">
+                  <Heading level={4} style={{ color: 'white', fontSize: '1.1rem' }}>
+                    Scoring Guide
+                  </Heading>
+                  
+                  <Text fontSize="0.85rem" color="rgba(255,255,255,0.6)" marginBottom="0.5rem">
+                    Understanding your ATS compatibility scores
+                  </Text>
+                  
+                  <Flex direction="column" gap="0.75rem">
+                    {/* Excellent Range */}
+                    <Card
+                      backgroundColor="rgba(46, 204, 113, 0.1)"
+                      borderRadius="8px"
+                      padding="0.75rem"
+                      style={{
+                        border: '1px solid rgba(46, 204, 113, 0.2)'
+                      }}
+                    >
+                      <Flex alignItems="flex-start" gap="0.75rem">
+                        <View 
+                          style={{
+                            width: '16px',
+                            height: '16px',
+                            borderRadius: '50%',
+                            backgroundColor: '#2ECC71',
+                            flexShrink: 0,
+                            marginTop: '2px'
+                          }}
+                        />
+                        <Flex direction="column" gap="0.25rem" flex="1">
+                          <Text fontSize="0.9rem" color="white" fontWeight="600">
+                            80-100: Excellent
+                          </Text>
+                          <Text fontSize="0.8rem" color="rgba(255,255,255,0.7)">
+                            Your CV is highly optimised. Strong keyword match, clear structure, and meets ATS requirements. You're ready to apply!
+                          </Text>
+                        </Flex>
+                      </Flex>
+                    </Card>
+
+                    {/* Good Range */}
+                    <Card
+                      backgroundColor="rgba(243, 156, 18, 0.1)"
+                      borderRadius="8px"
+                      padding="0.75rem"
+                      style={{
+                        border: '1px solid rgba(243, 156, 18, 0.2)'
+                      }}
+                    >
+                      <Flex alignItems="flex-start" gap="0.75rem">
+                        <View 
+                          style={{
+                            width: '16px',
+                            height: '16px',
+                            borderRadius: '50%',
+                            backgroundColor: '#F39C12',
+                            flexShrink: 0,
+                            marginTop: '2px'
+                          }}
+                        />
+                        <Flex direction="column" gap="0.25rem" flex="1">
+                          <Text fontSize="0.9rem" color="white" fontWeight="600">
+                            60-79: Good
+                          </Text>
+                          <Text fontSize="0.8rem" color="rgba(255,255,255,0.7)">
+                            Solid foundation with room for improvement. Consider adding more relevant keywords and refining sections.
+                          </Text>
+                        </Flex>
+                      </Flex>
+                    </Card>
+
+                    {/* Needs Work Range */}
+                    <Card
+                      backgroundColor="rgba(231, 76, 60, 0.1)"
+                      borderRadius="8px"
+                      padding="0.75rem"
+                      style={{
+                        border: '1px solid rgba(231, 76, 60, 0.2)'
+                      }}
+                    >
+                      <Flex alignItems="flex-start" gap="0.75rem">
+                        <View 
+                          style={{
+                            width: '16px',
+                            height: '16px',
+                            borderRadius: '50%',
+                            backgroundColor: '#E74C3C',
+                            flexShrink: 0,
+                            marginTop: '2px'
+                          }}
+                        />
+                        <Flex direction="column" gap="0.25rem" flex="1">
+                          <Text fontSize="0.9rem" color="white" fontWeight="600">
+                            0-59: Needs Work
+                          </Text>
+                          <Text fontSize="0.8rem" color="rgba(255,255,255,0.7)">
+                            Major improvements needed. Focus on structure, keywords, and clarity. Use our CV assistance to boost your score.
+                          </Text>
+                        </Flex>
+                      </Flex>
+                    </Card>
+                  </Flex>
+
+                  <Text fontSize="0.75rem" color="rgba(255,255,255,0.5)" textAlign="center" marginTop="0.5rem">
+                    These colours apply to both CV scores and job compatibility ratings
+                  </Text>
+                </Flex>
+              </Card>
+            </Flex>
             
             {/* Right Column - Activity and AI Feedback */}
             <Flex direction="column" gap="2rem">

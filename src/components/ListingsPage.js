@@ -9,9 +9,7 @@ import {
   Card,
   Badge,
   Loader,
-  Alert,
-  TextField,
-  Divider
+  Alert
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 import { fetchAuthSession, getCurrentUser} from 'aws-amplify/auth';
