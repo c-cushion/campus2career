@@ -774,3 +774,58 @@ CloudFront origin had wrong S3 endpoint (had suffix -melp97m957s)
 API Gateway changes weren't deployed to prod stage
 CORS headers were set to localhost instead of production domain
 Cognito callback URLs needed production domains added
+
+
+
+COMMANDS FOR DEPLOYMENT 
+
+npm run build
+
+# Deploy to S3
+aws s3 sync build/ s3://campus2career.co.uk --delete
+
+# Invalidate CloudFront cache to see changes immediately
+aws cloudfront create-invalidation --distribution-id E2EAQWJ6QY5DK7 --paths "/*"
+
+
+
+Problems Identified:
+
+Job titles showing as "Untitled" on HomePage
+No job descriptions in the modal popup
+No CV compatibility feedback displaying
+Modal component duplicated unnecessarily
+
+Solutions Implemented:
+1. Created Unified Modal Component
+
+Merged two modal components into one JobDetailsModal
+Added readOnly prop to control interactive vs read-only modes
+Removed duplicate code and simplified component structure
+
+2. Fixed Data Flow
+
+HomePage fetches data via fetchUserStats() → passes to ListingsDisplay as preloadedJobs
+Stopped ListingsDisplay from fetching its own data (removed redundant API calls)
+Data now flows: Backend → HomePage → ListingsDisplay → Modal
+
+3. Updated Backend Lambda
+
+Added missing fields: description, requirements, industry, locationType
+Fixed fullAnalysis extraction for CV compatibility data
+Mapped jobDetails.title to jobTitle in response
+Properly structured scoreDetails object with all CV analysis fields
+
+4. Fixed Frontend Data Mapping
+
+Changed job.title to job.jobTitle in ListingsDisplay transformation
+Properly mapped scoreDetails structure for compatibility display
+Added fallbacks for various field name formats (key_matches vs keyMatches)
+
+5. Deployment Setup
+
+Build command: npm run build
+S3 sync: aws s3 sync build/ s3://campus2career.co.uk --delete
+CloudFront invalidation: aws cloudfront create-invalidation --distribution-id E2EAQWJ6QY5DK7 --paths "/*"
+
+The core issue was incomplete data from the backend and incorrect field mapping in the frontend.
