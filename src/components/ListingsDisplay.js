@@ -11,6 +11,8 @@ import {
   SelectField
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
+import { fetchAuthSession } from 'aws-amplify/auth';
+import awsConfig from '../aws-exports';
 import JobDetailsModal from './JobDetailsModal';
 
 const ListingsDisplay = ({ 
@@ -79,11 +81,13 @@ const ListingsDisplay = ({
       // ONLY use preloaded jobs - never fetch own data
       if (preloadedJobs && preloadedJobs.length > 0) {
         console.log('Using preloaded jobs from HomePage:', preloadedJobs.length);
+        console.log('LISTINGSDISPLAY: Raw preloadedJobs received:', preloadedJobs);
+        console.log('LISTINGSDISPLAY: First job raw data:', preloadedJobs[0]);
         
         // Transform the preloaded jobs to match our component's expected format
         const transformedJobs = preloadedJobs.slice(0, maxItems || 5).map(job => ({
           id: job.jobId || job.id,
-          title: job.title || 'Untitled',
+          title: job.jobTitle  || 'Untitled',
           company: job.company || '',
           location: job.location || '',
           locationType: job.locationType || 'On-site',
@@ -246,15 +250,15 @@ const ListingsDisplay = ({
             onClose={handleCloseModal}
             onApply={handleApply}
             readOnly={true}
-            compatibilityResult={
-              selectedJob.score > 0 ? {
+            compatibilityResult={selectedJob.compatibilityResult || (
+              selectedJob.score > 0 && selectedJob.scoreDetails ? {
                 score: selectedJob.score,
-                explanation: selectedJob.scoreDetails?.explanation || '',
-                key_matches: selectedJob.scoreDetails?.keyMatches || [],
-                missing_skills: selectedJob.scoreDetails?.missingSkills || [],
-                recommendations: selectedJob.scoreDetails?.recommendations || []
+                explanation: selectedJob.scoreDetails.explanation || '',
+                key_matches: selectedJob.scoreDetails.keyMatches || [],
+                missing_skills: selectedJob.scoreDetails.missingSkills || [],
+                recommendations: selectedJob.scoreDetails.recommendations || []
               } : null
-            }
+            )}
           />
         )}
       </>

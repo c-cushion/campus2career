@@ -487,6 +487,8 @@ const HomePage = ({ userAttributes }) => {
             </Flex>
           </Card>
           
+           console.log('HOMEPAGE: topScoredJobs being passed to ListingsDisplay:', JSON.stringify(topScoredJobs, null, 2));
+
           {/* Two-column layout */}
           <Grid
             templateColumns={{
@@ -495,6 +497,8 @@ const HomePage = ({ userAttributes }) => {
             }}
             gap="2rem"
           >
+            
+
             {/* Left Column - Most Compatible Jobs */}
             <ListingsDisplay 
               variant="compact"

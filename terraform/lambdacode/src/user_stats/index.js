@@ -99,14 +99,24 @@ async function queryScoredJobs(userId) {
                     userId: item.userId,
                     cognitoUserId: item.cognitoUserId,
                     
-                    // Job information from jobDetails
+                    // Job information from jobDetails - INCLUDING DESCRIPTION
                     jobTitle: jobDetails.title || 'Unknown Position',
                     company: jobDetails.company || 'Unknown Company',
                     location: jobDetails.location || 'Location not specified',
+                    description: jobDetails.description || '',  // ADDED - Job description
+                    requirements: jobDetails.requirements || [],  // ADDED - Job requirements
                     
-                    // Score information
+                    // Score information with FULL ANALYSIS
                     score: item.score,
-                    scoreDetails: item.scoreDetails || {},
+                    scoreDetails: {
+                        // Include all compatibility analysis fields
+                        explanation: item.scoreDetails?.explanation || '',
+                        keyMatches: item.scoreDetails?.keyMatches || item.scoreDetails?.key_matches || [],
+                        missingSkills: item.scoreDetails?.missingSkills || item.scoreDetails?.missing_skills || [],
+                        recommendations: item.scoreDetails?.recommendations || [],
+                        // Include raw scoreDetails in case field names vary
+                        raw: item.scoreDetails || {}
+                    },
                     lastScored: item.lastScored,
                     
                     // Additional job details
@@ -114,6 +124,8 @@ async function queryScoredJobs(userId) {
                     experienceLevel: jobDetails.experienceLevel || '',
                     salary: jobDetails.salary || '',
                     url: jobDetails.url || '',
+                    industry: jobDetails.industry || jobDetails.category || '',  // ADDED
+                    locationType: jobDetails.locationType || 'On-site',  // ADDED
                     
                     // Application tracking
                     applicationStatus: item.applicationStatus || 'saved',
