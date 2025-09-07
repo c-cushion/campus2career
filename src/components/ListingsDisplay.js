@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Flex,
   View,
@@ -11,8 +11,6 @@ import {
   SelectField
 } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
-import { fetchAuthSession } from 'aws-amplify/auth';
-import awsConfig from '../aws-exports';
 import JobDetailsModal from './JobDetailsModal';
 
 const ListingsDisplay = ({ 
