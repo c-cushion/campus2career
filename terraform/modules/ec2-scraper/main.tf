@@ -49,6 +49,45 @@ resource "aws_iam_role_policy_attachment" "ssm_managed_instance_core" {
   role       = aws_iam_role.adzuna_scraper_ssm.name
 }
 
+# Joberve scanner permissions (Bedrock, Secrets Manager, CloudWatch Logs)
+resource "aws_iam_role_policy" "joberve_scanner" {
+  name = "joberve-scanner-permissions"
+  role = aws_iam_role.adzuna_scraper_ssm.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "BedrockInvoke"
+        Effect = "Allow"
+        Action = [
+          "bedrock:InvokeModel",
+          "bedrock:Converse"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "SecretsManagerRead"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue"
+        ]
+        Resource = "arn:aws:secretsmanager:eu-west-2:688567268252:secret:genai-hub-joberve-scanner*"
+      },
+      {
+        Sid    = "CloudWatchLogs"
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogGroup",
+          "logs:CreateLogStream",
+          "logs:PutLogEvents"
+        ]
+        Resource = "arn:aws:logs:eu-west-2:688567268252:log-group:/genai-hub/joberve-scanner*"
+      }
+    ]
+  })
+}
+
 # Instance profile
 resource "aws_iam_instance_profile" "adzuna_scraper" {
   name = "adzuna-scraper-profile"

@@ -17,8 +17,17 @@ module "reed_api_secret" {
 
 module "adzuna_api_secret" {
   source = "./modules/secrets-manager"
-  
+
   prefix      = "campus2career"
   secret_name = "adzuna-api-credentials"
   description = "API credentials for Adzuna job search API"
+}
+
+# Joberve scanner Slack webhook
+module "joberve_slack_webhook" {
+  source = "./modules/secrets-manager"
+
+  prefix      = "genai-hub-joberve-scanner"
+  secret_name = "slack-webhook"
+  description = "Slack incoming webhook URL for Joberve contract scanner notifications"
 }
